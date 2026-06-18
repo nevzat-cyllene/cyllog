@@ -74,8 +74,8 @@ function Shell() {
 
   const openEntry = useCallback((date: string) => {
     const existing = getEntryByDate(date);
-    setEditor({ open: true, entry: existing ?? newEntry(date) });
-  }, [getEntryByDate]);
+    setEditor({ open: true, entry: existing ?? newEntry(date, settings) });
+  }, [getEntryByDate, settings]);
 
   const startProject = useCallback(() => setWizardOpen(true), []);
 

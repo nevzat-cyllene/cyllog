@@ -1,4 +1,4 @@
-﻿import {
+import {
   createContext,
   useCallback,
   useContext,
@@ -118,10 +118,13 @@ export function newProject(partial?: Partial<Project>): Project {
   return normalizeProject(partial ?? {});
 }
 
-export function newEntry(date: string): JournalEntry {
+export function newEntry(date: string, settings?: Settings): JournalEntry {
+  const customRoutines = settings?.trackingGoals.map((g) => g.label) || [];
+  const routines = [...new Set([...customRoutines, ...DEFAULT_ROUTINES])];
+
   return normalizeEntry({
     date,
-    routines: defaultRoutines(),
+    routines: routines.map((label) => makeRoutine(label, null)),
   });
 }
 

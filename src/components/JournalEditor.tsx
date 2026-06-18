@@ -146,7 +146,11 @@ export function JournalEditor({
     onClose();
   };
 
-  const presetOptions = ROUTINE_PRESETS.filter((r) => !routineNames.has(r.toLowerCase()));
+  const presetOptions = useMemo(() => {
+    const goals = settings.trackingGoals.map((g) => g.label);
+    const combined = [...new Set([...goals, ...ROUTINE_PRESETS])];
+    return combined.filter((r) => !routineNames.has(r.toLowerCase()));
+  }, [settings.trackingGoals, routineNames]);
 
   return (
     <Modal open={open} onClose={onClose} size="lg">
