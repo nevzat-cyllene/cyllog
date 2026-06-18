@@ -1,0 +1,170 @@
+import type { ProjectStatus, ProjectType, Settings, TrackingGoal } from "./types";
+
+export const APP_NAME = "Cyllog";
+export const APP_TAGLINE = "Rational LifeOS";
+
+export interface StatusMeta {
+  label: string;
+  token: string;
+  dot: string;
+}
+
+export const STATUS_META: Record<ProjectStatus, StatusMeta> = {
+  idea: { label: "Taslak", token: "violet", dot: "#7dd3fc" },
+  planning: { label: "Planlanıyor", token: "info", dot: "#38bdf8" },
+  building: { label: "Aktif", token: "accent", dot: "#60a5fa" },
+  launched: { label: "Paylaşıldı", token: "good", dot: "#8b5cf6" },
+  paused: { label: "Beklemede", token: "faint", dot: "#6b7280" },
+};
+
+export const STATUS_ORDER: ProjectStatus[] = [
+  "idea",
+  "planning",
+  "building",
+  "launched",
+  "paused",
+];
+
+export const TYPE_META: Record<ProjectType, string> = {
+  saas: "SaaS",
+  app: "Mobil uygulama",
+  web: "Web ürünü",
+  product: "Fiziksel ürün",
+  content: "İçerik serisi",
+  creator: "İçerik üreticisi / influencer",
+  research: "Araştırma",
+  education: "Eğitim programı",
+  lesson: "Ders / kazanım planı",
+  event: "Etkinlik",
+  workshop: "Atölye",
+  community: "Topluluk girişimi",
+  health: "Sağlık / yaşam düzeni",
+  career: "Kariyer projesi",
+  finance: "Finansal plan",
+  home: "Ev / yaşam organizasyonu",
+  travel: "Seyahat planı",
+  family: "Aile planı",
+  nonprofit: "Sosyal etki / STK",
+  other: "Diğer",
+};
+
+export const PROJECT_TYPE_OPTIONS: ProjectType[] = [
+  "saas",
+  "app",
+  "web",
+  "content",
+  "creator",
+  "education",
+  "lesson",
+  "event",
+  "workshop",
+  "community",
+  "health",
+  "career",
+  "finance",
+  "home",
+  "travel",
+  "family",
+  "research",
+  "product",
+  "nonprofit",
+  "other",
+];
+
+export const ACCENT_PRESETS = [
+  "#f8fafc",
+  "#dbeafe",
+  "#bfdbfe",
+  "#93c5fd",
+  "#60a5fa",
+  "#38bdf8",
+  "#818cf8",
+  "#a5b4fc",
+];
+
+export interface Scale {
+  value: number;
+  emoji: string;
+  label: string;
+}
+
+export const MOOD_SCALE: Scale[] = [
+  { value: 1, emoji: "🫥", label: "Çok düşük" },
+  { value: 2, emoji: "😕", label: "Düşük" },
+  { value: 3, emoji: "😐", label: "Nötr" },
+  { value: 4, emoji: "🙂", label: "İyi" },
+  { value: 5, emoji: "🧠", label: "Keskin" },
+];
+
+export const ENERGY_SCALE: Scale[] = [
+  { value: 1, emoji: "🔋", label: "Bitkin" },
+  { value: 2, emoji: "😮‍💨", label: "Düşük" },
+  { value: 3, emoji: "😌", label: "Dengeli" },
+  { value: 4, emoji: "⚙️", label: "Üretken" },
+  { value: 5, emoji: "⚡", label: "Yüksek" },
+];
+
+export const SCIENCE_NOTES = [
+  { title: "Ölçüm ilkesi", text: "Kayıt, hafızanın yerine geçmez; ama tekrar eden desenleri sezgiden daha net gösterir." },
+  { title: "Sürtünme", text: "Davranış bozulduğunda sorun çoğu zaman niyette değil, akış tasarımındadır." },
+  { title: "Karar kalitesi", text: "Günün iyi hissettirmesi ile iyi karar ürettirmesi aynı şey olmayabilir; ikisini ayrı izle." },
+  { title: "Örneklem", text: "Tek gün gürültüdür; ritim birkaç hafta içinde anlam kazanır." },
+  { title: "Yürütme", text: "İş yükü hissi yerine teslim izi takip etmek, öznel yanlılığı azaltır." },
+  { title: "Yorum disiplini", text: "Belirtiyi değil paterni yorumla; küçük dalgalanmalar normaldir." },
+];
+
+export function scienceNoteOfDay(): { title: string; text: string } {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 0);
+  const day = Math.floor((now.getTime() - start.getTime()) / 86400000);
+  return SCIENCE_NOTES[day % SCIENCE_NOTES.length];
+}
+
+export const GROK_MODELS = [
+  { id: "grok-4.1-fast", label: "Grok 4.1 Fast · düşük maliyet / hızlı" },
+  { id: "grok-4.3", label: "Grok 4.3 · daha derin yorum" },
+  { id: "grok-3-mini", label: "Grok 3 Mini · ekonomik" },
+];
+
+export const CURRENCIES = ["₺", "$", "€", "£"];
+
+export const ROUTINE_PRESETS = [
+  "Spor / hareket",
+  "Beslenme / diyet",
+  "Kitap okuma",
+  "Derin çalışma",
+  "Yürüyüş",
+  "Meditasyon",
+  "Dil pratiği",
+  "Yazma",
+  "Su tüketimi",
+  "Uyku hijyeni",
+  "Dijital detoks",
+  "Aile zamanı",
+  "Ders çalışma",
+  "Planlama",
+  "Ev düzeni",
+];
+
+export const DEFAULT_ROUTINES = ["Spor / hareket", "Beslenme / diyet", "Kitap okuma"];
+
+export const TRACKING_GOAL_PRESETS: TrackingGoal[] = [
+  { id: "g1", label: "Uyku ritmini korumak", target: "7.5+ saat", cadence: "day", mode: "maintain" },
+  { id: "g2", label: "Hareket sıklığını artırmak", target: "haftada 4 gün", cadence: "week", mode: "increase" },
+  { id: "g3", label: "Nikotin kullanımını azaltmak", target: "kademeli düşüş", cadence: "week", mode: "reduce" },
+  { id: "g4", label: "Alkol sıklığını azaltmak", target: "kontrollü sınır", cadence: "month", mode: "reduce" },
+  { id: "g5", label: "Derin çalışma saatini artırmak", target: "günde 90 dk", cadence: "day", mode: "increase" },
+];
+
+export function routineAccent(index: number): string {
+  return ["#60a5fa", "#93c5fd", "#818cf8", "#a5b4fc", "#38bdf8", "#e2e8f0"][index % 6];
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  name: "",
+  theme: "light",
+  grokApiKey: "",
+  grokModel: "grok-4.1-fast",
+  goals: { sleep: 7.5, journalDaysPerWeek: 7, moveDaysPerWeek: 4 },
+  trackingGoals: [],
+};

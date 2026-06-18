@@ -1,0 +1,162 @@
+export type View =
+  | "dashboard"
+  | "projects"
+  | "project"
+  | "journal"
+  | "analytics"
+  | "settings";
+
+export type ProjectStatus =
+  | "idea"
+  | "planning"
+  | "building"
+  | "launched"
+  | "paused";
+
+export type ProjectType =
+  | "saas"
+  | "app"
+  | "web"
+  | "product"
+  | "content"
+  | "creator"
+  | "research"
+  | "education"
+  | "lesson"
+  | "event"
+  | "workshop"
+  | "community"
+  | "health"
+  | "career"
+  | "finance"
+  | "home"
+  | "travel"
+  | "family"
+  | "nonprofit"
+  | "other";
+
+export interface Milestone {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface ProjectLink {
+  label: string;
+  url: string;
+}
+
+export interface BudgetItem {
+  id: string;
+  label: string;
+  amount: number;
+  currency: string;
+}
+
+export type AttachmentKind = "note" | "image" | "document" | "video" | "link";
+
+export interface ProjectAttachment {
+  id: string;
+  kind: AttachmentKind;
+  title: string;
+  url: string;
+  content: string;
+  mimeType: string;
+  sizeKb: number | null;
+  createdAt: string;
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  pitch: string;
+  description: string;
+  type: ProjectType;
+  status: ProjectStatus;
+  progress: number;
+  budget: number | null;
+  spent: number | null;
+  currency: string;
+  deadline: string | null;
+  problem: string;
+  solution: string;
+  audience: string;
+  revenueModel: string;
+  successMetric: string;
+  assumptions: string;
+  positioning: string;
+  notes: string;
+  tags: string[];
+  milestones: Milestone[];
+  links: ProjectLink[];
+  attachments: ProjectAttachment[];
+  budgetItems: BudgetItem[];
+  sectionData: Record<string, string>;
+  logo: string;
+  tagline: string;
+  accent: string;
+  createdAt: string;
+  updatedAt: string;
+  archived: boolean;
+}
+
+export interface RoutineMetric {
+  id: string;
+  label: string;
+  value: number | null;
+}
+
+export interface JournalEntry {
+  id: string;
+  date: string;
+  bedtime: string;
+  wakeTime: string;
+  sleepHours: number | null;
+  sleepQuality: number | null;
+  sleepNote: string;
+  routines: RoutineMetric[];
+  sports: number | null;
+  diction: number | null;
+  nutrition: number | null;
+  mood: number | null;
+  energy: number | null;
+  focus: number | null;
+  tangibleOutput: boolean | null;
+  wins: string;
+  comment: string;
+  nextDay: string;
+  gratitude: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GoalCadence = "day" | "week" | "month";
+export type GoalMode = "increase" | "reduce" | "maintain";
+
+export interface TrackingGoal {
+  id: string;
+  label: string;
+  target: string;
+  cadence: GoalCadence;
+  mode: GoalMode;
+}
+
+export interface Settings {
+  name: string;
+  theme: "dark" | "light";
+  grokApiKey: string;
+  grokModel: string;
+  goals: {
+    sleep: number;
+    journalDaysPerWeek: number;
+    moveDaysPerWeek: number;
+  };
+  trackingGoals: TrackingGoal[];
+}
+
+export interface AppData {
+  projects: Project[];
+  journal: JournalEntry[];
+  settings: Settings;
+  version: number;
+}

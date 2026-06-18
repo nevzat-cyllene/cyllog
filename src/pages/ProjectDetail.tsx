@@ -1,0 +1,1170 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Bot,
+  CalendarClock,
+  Check,
+  Coins,
+  Copy,
+  Edit3,
+  ExternalLink,
+  Eye,
+  FileText,
+  Image as ImageIcon,
+  Link2,
+  NotebookText,
+  Paperclip,
+  Plus,
+  Share2,
+  Tag as TagIcon,
+  UploadCloud,
+  Video,
+  X,
+} from "lucide-react";
+import type { AttachmentKind, BudgetItem, Project, ProjectType } from "../lib/types";
+import { useData } from "../lib/storage";
+import {
+  CURRENCIES,
+  STATUS_META,
+  STATUS_ORDER,
+} from "../lib/content";
+import { uploadProjectFile } from "../lib/supabase";
+import { formatLong } from "../lib/date";
+import { projectCoach } from "../lib/ai";
+import { AIPanel } from "../components/AIPanel";
+import {
+  Badge,
+  Button,
+  Card,
+  Field,
+  Input,
+  ProgressBar,
+  Select,
+  Slider,
+  Textarea,
+} from "../components/ui";
+import { cn } from "../utils/cn";
+import { projectGuide } from "../lib/projectGuides";
+import { Brand, LogoMark } from "../components/Brand";
+
+interface ProjectSectionItem {
+  id: string;
+  label: string;
+  icon: typeof Bot;
+  isCustom?: boolean;
+}
+
+type SectionId = string;
+
+function projectSections(type: ProjectType): ProjectSectionItem[] {
+  if (["saas", "app"].includes(type)) {
+    return [
+      { id: "vision", label: "Proje amacı", icon: NotebookText },
+      { id: "segment", label: "Segment & ürün", icon: Bot },
+      { id: "market", label: "Pazar analizi", icon: FileText },
+      { id: "competitors", label: "Rakip analizi", icon: Copy },
+      { id: "finance", label: "Bütçe & finansman", icon: Coins },
+      { id: "marketing", label: "Pazarlama & reklam", icon: Share2 },
+      { id: "ops", label: "Yol haritası", icon: CalendarClock },
+      { id: "metrics", label: "Metrikler", icon: Bot },
+      { id: "notes", label: "Notlar", icon: FileText },
+      { id: "ai", label: "Yorum", icon: Bot },
+    ];
+  }
+  if (type === "web") {
+    return [
+      { id: "vision", label: "Amaç", icon: NotebookText },
+      { id: "segment", label: "Ziyaretçi & akış", icon: Bot },
+      { id: "market", label: "Pazar / benzer siteler", icon: FileText },
+      { id: "marketing", label: "CTA & tanıtım", icon: Share2 },
+      { id: "finance", label: "Bütçe", icon: Coins },
+      { id: "ops", label: "Sayfa planı", icon: CalendarClock },
+      { id: "metrics", label: "Dönüşüm metrikleri", icon: Bot },
+      { id: "media", label: "Ekler", icon: Paperclip },
+      { id: "notes", label: "Notlar", icon: FileText },
+    ];
+  }
+  if (["creator", "content"].includes(type)) {
+    return [
+      { id: "vision", label: "İçerik amacı", icon: NotebookText },
+      { id: "segment", label: "Kitle & format", icon: Bot },
+      { id: "marketing", label: "Dağıtım kanalları", icon: Share2 },
+      { id: "finance", label: "Gelir / sponsor", icon: Coins },
+      { id: "ops", label: "İçerik takvimi", icon: CalendarClock },
+      { id: "metrics", label: "Performans", icon: Bot },
+      { id: "media", label: "Ekler", icon: Paperclip },
+      { id: "notes", label: "Notlar", icon: FileText },
+    ];
+  }
+  if (["event", "workshop", "lesson", "education"].includes(type)) {
+    return [
+      { id: "vision", label: "Etkinlik amacı", icon: NotebookText },
+      { id: "segment", label: "Katılımcı & akış", icon: Bot },
+      { id: "ops", label: "Program planı", icon: CalendarClock },
+      { id: "finance", label: "Bütçe / kaynak", icon: Coins },
+      { id: "marketing", label: "Duyuru & katılım", icon: Share2 },
+      { id: "materials", label: "Materyaller", icon: Paperclip },
+      { id: "metrics", label: "Başarı ölçümü", icon: Bot },
+      { id: "notes", label: "Notlar", icon: FileText },
+    ];
+  }
+  if (type === "travel") {
+    return [
+      { id: "vision", label: "Seyahat amacı", icon: NotebookText },
+      { id: "segment", label: "Rota & katılımcı", icon: Bot },
+      { id: "ops", label: "Günlük plan", icon: CalendarClock },
+      { id: "finance", label: "Bütçe", icon: Coins },
+      { id: "materials", label: "Rezervasyonlar", icon: Paperclip },
+      { id: "metrics", label: "Kontrol listesi", icon: Bot },
+      { id: "notes", label: "Notlar", icon: FileText },
+    ];
+  }
+  return [
+    { id: "vision", label: "Amaç & vizyon", icon: NotebookText },
+    { id: "segment", label: "Bağlam", icon: Bot },
+    { id: "finance", label: "Bütçe", icon: Coins },
+    { id: "ops", label: "Yürütme", icon: CalendarClock },
+    { id: "media", label: "Ekler", icon: Paperclip },
+    { id: "notes", label: "Notlar", icon: FileText },
+    { id: "ai", label: "Yorum", icon: Bot },
+  ];
+}
+
+function ProjectLogo({
+  project,
+  editMode,
+  onChange,
+  onUpload,
+  uploadState,
+}: {
+  project: Project;
+  editMode: boolean;
+  onChange: (url: string) => void;
+  onUpload: (file: File | null) => void;
+  uploadState: { loading: boolean; msg: string; ok?: boolean };
+}) {
+  if (project.logo) {
+    return (
+      <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-line bg-panel2">
+        <img src={project.logo} alt="Proje logosu" className="h-full w-full object-cover" />
+        {editMode && (
+          <button
+            onClick={() => onChange("")}
+            className="absolute right-0 top-0 m-0.5 rounded-full bg-panel/90 p-0.5 text-faint shadow"
+            title="Logoyu kaldır"
+          >
+            <X size={12} />
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (editMode) {
+    return (
+      <label
+        className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-dashed border-line bg-canvas2/45 text-faint transition-colors hover:border-accent/35 hover:text-ink"
+        title="Logo yükle"
+      >
+        {uploadState.loading ? <UploadCloud size={16} /> : <ImageIcon size={16} />}
+        <input
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => void onUpload(e.target.files?.[0] ?? null)}
+        />
+      </label>
+    );
+  }
+  return (
+    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line bg-panel2/55">
+      <LogoMark compact />
+    </div>
+  );
+}
+
+export function ProjectDetail({
+  projectId,
+  onBack,
+  onHome,
+  onShare,
+}: {
+  projectId: string;
+  onBack: () => void;
+  onHome: () => void;
+  onShare: () => void;
+}) {
+  const { getProject, updateProject, settings } = useData();
+  const project = getProject(projectId);
+  const [editMode, setEditMode] = useState(false);
+  const baseSections = useMemo(() => projectSections(project?.type ?? "other"), [project?.type]);
+  const [activeSection, setActiveSection] = useState<SectionId>("vision");
+  const sidebarHoverTimer = useRef<number | null>(null);
+  const [newMilestone, setNewMilestone] = useState("");
+  const [newTag, setNewTag] = useState("");
+  const [newSectionName, setNewSectionName] = useState("");
+  const [newLink, setNewLink] = useState({ label: "", url: "" });
+  const [newAsset, setNewAsset] = useState<{ kind: AttachmentKind; title: string; url: string; content: string }>({
+    kind: "link",
+    title: "",
+    url: "",
+    content: "",
+  });
+  const [uploadState, setUploadState] = useState<{ loading: boolean; msg: string; ok?: boolean }>({
+    loading: false,
+    msg: "",
+  });
+  const [newBudget, setNewBudget] = useState<{ label: string; amount: string; currency: string }>({
+    label: "",
+    amount: "",
+    currency: "₺",
+  });
+  const [expandedBudgetId, setExpandedBudgetId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (sidebarHoverTimer.current !== null) {
+        window.clearTimeout(sidebarHoverTimer.current);
+      }
+    };
+  }, []);
+
+  if (!project) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Card className="p-10 text-center">
+          <p className="text-muted">Proje bulunamadı.</p>
+          <Button className="mt-4" variant="soft" onClick={onBack}>
+            Projelere dön
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  const p = project;
+  const guide = projectGuide(p.type);
+  const set = <K extends keyof typeof p>(k: K, v: (typeof p)[K]) =>
+    updateProject(p.id, { [k]: v } as Partial<typeof p>);
+  const getExtra = (key: string) => p.sectionData?.[key] ?? "";
+  const setExtra = (key: string, value: string) =>
+    set("sectionData", { ...(p.sectionData ?? {}), [key]: value });
+  const doneM = p.milestones.filter((m) => m.done).length;
+
+  const hiddenSections: string[] = Array.isArray(p.sectionData?.hiddenSections) ? p.sectionData!.hiddenSections : [];
+  const customSections: { id: string; label: string }[] = Array.isArray(p.sectionData?.customSections) ? p.sectionData!.customSections : [];
+  
+  const allSections = [
+    ...baseSections.filter((s) => !hiddenSections.includes(s.id)),
+    ...customSections.map(s => ({ id: s.id, label: s.label, icon: FileText as any, isCustom: true }))
+  ];
+
+  const clearSidebarHover = () => {
+    if (sidebarHoverTimer.current !== null) {
+      window.clearTimeout(sidebarHoverTimer.current);
+      sidebarHoverTimer.current = null;
+    }
+  };
+
+  const activateSection = (section: SectionId) => {
+    clearSidebarHover();
+    setActiveSection(section);
+  };
+
+  const previewSection = (section: SectionId) => {
+    if (editMode || section === activeSection) return;
+    clearSidebarHover();
+    sidebarHoverTimer.current = window.setTimeout(() => {
+      setActiveSection(section);
+      sidebarHoverTimer.current = null;
+    }, 55);
+  };
+
+  const toggleSectionHide = (id: string) => {
+    if (hiddenSections.includes(id)) {
+      setExtra("hiddenSections", hiddenSections.filter((x) => x !== id) as any);
+    } else {
+      setExtra("hiddenSections", [...hiddenSections, id] as any);
+      if (activeSection === id) setActiveSection("vision");
+    }
+  };
+
+  const addCustomSection = () => {
+    const t = newSectionName.trim();
+    if (!t) return;
+    const id = `custom_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+    setExtra("customSections", [...customSections, { id, label: t }] as any);
+    setNewSectionName("");
+    setActiveSection(id);
+  };
+
+  const removeCustomSection = (id: string) => {
+    setExtra("customSections", customSections.filter((x) => x.id !== id) as any);
+    if (activeSection === id) setActiveSection("vision");
+  };
+
+  const addMilestone = () => {
+    const t = newMilestone.trim();
+    if (!t) return;
+    set("milestones", [...p.milestones, { id: cryptoId(), title: t, done: false }]);
+    setNewMilestone("");
+  };
+
+  const addTag = () => {
+    const t = newTag.trim().toLowerCase();
+    if (!t || p.tags.includes(t)) return;
+    set("tags", [...p.tags, t]);
+    setNewTag("");
+  };
+
+  const addLink = () => {
+    const url = newLink.url.trim();
+    if (!url) return;
+    set("links", [...p.links, { label: newLink.label.trim() || url, url }]);
+    setNewLink({ label: "", url: "" });
+  };
+
+  const addBudgetItem = () => {
+    const label = newBudget.label.trim();
+    const amount = Number(newBudget.amount);
+    if (!label || Number.isNaN(amount) || amount <= 0) return;
+    const items: BudgetItem[] = [
+      ...(p.budgetItems ?? []),
+      { id: cryptoId(), label, amount, currency: newBudget.currency },
+    ];
+    set("budgetItems", items);
+    setNewBudget({ label: "", amount: "", currency: newBudget.currency });
+  };
+
+  const removeBudgetItem = (id: string) => {
+    set("budgetItems", (p.budgetItems ?? []).filter((b) => b.id !== id));
+  };
+
+  const addAttachment = () => {
+    if (newAsset.kind === "note") {
+      if (!newAsset.title.trim() && !newAsset.content.trim()) return;
+    } else if (!newAsset.url.trim()) {
+      return;
+    }
+    set("attachments", [
+      {
+        id: cryptoId(),
+        kind: newAsset.kind,
+        title: newAsset.title.trim() || fallbackTitle(newAsset.kind),
+        url: newAsset.url.trim(),
+        content: newAsset.content.trim(),
+        mimeType: newAsset.kind === "note" ? "text/plain" : "external/url",
+        sizeKb: null,
+        createdAt: new Date().toISOString(),
+      },
+      ...p.attachments,
+    ]);
+    setNewAsset({ kind: "link", title: "", url: "", content: "" });
+  };
+
+  const onFileUpload = async (file: File | null) => {
+    if (!file) return;
+    setUploadState({ loading: true, msg: "Yükleniyor…" });
+    try {
+      const uploaded = await uploadProjectFile(file, p.id);
+      const kind: AttachmentKind = file.type.startsWith("image/") ? "image" : "document";
+      set("attachments", [
+        {
+          id: cryptoId(),
+          kind,
+          title: file.name,
+          url: uploaded.url,
+          content: "",
+          mimeType: uploaded.mimeType,
+          sizeKb: uploaded.sizeKb,
+          createdAt: new Date().toISOString(),
+        },
+        ...p.attachments,
+      ]);
+      setUploadState({ loading: false, ok: true, msg: "Yüklendi ✓" });
+      setTimeout(() => setUploadState({ loading: false, msg: "" }), 2600);
+    } catch (e) {
+      setUploadState({ loading: false, ok: false, msg: (e as Error).message });
+    }
+  };
+
+  return (
+    <div className="relative min-h-screen w-full bg-canvas">
+      {editMode && <AmbientProjectShapes accent={p.accent} />}
+
+      {/* Floating Actions (Left) */}
+      <div className="fixed left-6 top-3 z-50 flex items-center gap-2">
+        <button
+          onClick={onHome}
+          className="shrink-0 rounded-2xl border border-line bg-panel/88 px-2.5 py-1.5 text-left shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85"
+          title="Ana Sayfa"
+        >
+          <Brand />
+        </button>
+        <button
+          onClick={onBack}
+          className="flex h-[54px] items-center gap-2 rounded-2xl border border-line bg-panel/88 px-4 text-sm font-semibold text-muted shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85 hover:text-ink"
+        >
+          <ArrowLeft size={16} />
+          <span>Projeler</span>
+        </button>
+      </div>
+
+      {/* Floating Actions */}
+      <div className="fixed right-6 top-3 z-50 flex items-center gap-2">
+        <button
+          onClick={() => setEditMode((v) => !v)}
+          className="flex h-[54px] items-center gap-2 rounded-2xl border border-line bg-panel/88 px-4 text-sm font-semibold text-muted shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85 hover:text-ink"
+        >
+          {editMode ? <Check size={14} /> : <Edit3 size={14} />}
+          {editMode ? "Kaydet" : "Düzenle"}
+        </button>
+        <Button variant="primary" size="md" onClick={onShare} className="shadow-soft">
+          <Share2 size={16} /> Paylaş
+        </Button>
+      </div>
+
+      <div className="mx-auto flex h-full max-w-[1600px] flex-col gap-4 px-6 pb-24 pt-[34px] lg:px-10">
+        {/* Top Bar (Notion-like project header) */}
+        <div className="mx-auto flex w-full max-w-3xl translate-x-0 items-center gap-4 rounded-xl border border-line2/55 bg-canvas2/72 px-4 py-3 shadow-[0_18px_70px_-42px_rgba(2,8,23,.92)] backdrop-blur-md lg:translate-x-10">
+          <ProjectLogo project={p} editMode={editMode} onChange={(url) => set("logo", url)} onUpload={onFileUpload} uploadState={uploadState} />
+          <div className="min-w-0 flex-1">
+            <input
+              value={p.title}
+              onChange={(e) => set("title", e.target.value)}
+              readOnly={!editMode}
+              placeholder="Proje adı"
+              className={cn(
+                "w-full bg-transparent text-[21px] font-semibold tracking-tight outline-none",
+                editMode ? "text-ink" : "text-ink/95"
+              )}
+            />
+            <input
+              value={p.tagline}
+              onChange={(e) => set("tagline", e.target.value)}
+              readOnly={!editMode}
+              placeholder={editMode ? "Kısa bilgi (örn. bu proje ne için var?)" : ""}
+              className={cn(
+                "mt-0.5 w-full bg-transparent text-[15px] outline-none",
+                editMode ? "text-muted placeholder:text-faint" : "text-faint"
+              )}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge dot={STATUS_META[p.status].dot}>{STATUS_META[p.status].label}</Badge>
+            {p.deadline && (
+              <span className="hidden text-[11px] text-faint md:inline">
+                {formatLong(p.deadline)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <aside className="mt-5 pl-5 lg:-mt-[42px] lg:translate-x-6 lg:pl-0">
+            <div className="sticky top-[76px] space-y-1">
+              {allSections.map((item) => {
+                const Icon = item.icon;
+                const active = item.id === activeSection;
+                return (
+                  <div key={item.id} className="relative group w-full">
+                    <button
+                      onClick={() => activateSection(item.id)}
+                      onMouseEnter={() => previewSection(item.id)}
+                      onMouseLeave={clearSidebarHover}
+                      className={cn(
+                        "group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-[13.5px] transition-all duration-150 ease-[cubic-bezier(.2,.8,.2,1)]",
+                        editMode && "pr-9",
+                        active
+                          ? "translate-x-1 border-accent/24 bg-panel2/85 text-ink shadow-[0_18px_48px_-38px_rgba(96,165,250,.68)]"
+                          : "border-transparent text-muted hover:translate-x-0.5 hover:border-accent/24 hover:bg-panel2/70 hover:text-ink"
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "grid h-7 w-7 place-items-center rounded-lg border bg-canvas2 transition-colors",
+                          active ? "border-accent/20 text-accent" : "border-line text-faint group-hover:border-accent/35 group-hover:bg-accent/10 group-hover:text-accent"
+                        )}
+                      >
+                        <Icon size={14} />
+                      </span>
+                      <span>{item.label}</span>
+                    </button>
+                    {editMode && (
+                      <button
+                        onClick={() => item.isCustom ? removeCustomSection(item.id) : toggleSectionHide(item.id)}
+                        className="absolute right-2 top-1/2 z-10 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-md border border-line bg-panel text-[10px] text-faint shadow-sm transition-colors hover:border-red-500 hover:text-red-500"
+                        title={item.isCustom ? "Alanı Sil" : "Alanı Gizle"}
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {editMode && (
+                <div className="mt-2 flex items-center gap-2 pt-2 border-t border-line">
+                   <Input value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustomSection()} placeholder="Yeni alan adı" className="flex-1 text-[13px] h-8" />
+                   <Button variant="soft" size="icon" onClick={addCustomSection} className="h-8 w-8"><Plus size={14}/></Button>
+                </div>
+              )}
+            </div>
+          </aside>
+
+          <div className="relative mx-auto w-full max-w-3xl lg:translate-x-10">
+            <NotionContent
+              key={activeSection}
+              section={activeSection}
+              guide={guide}
+              editMode={editMode}
+              render={renderSection}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  function renderSection() {
+    if (activeSection.startsWith("custom_")) {
+      const cSec = customSections.find(s => s.id === activeSection);
+      return (
+        <div className="space-y-7 animate-in fade-in slide-in-from-bottom-2">
+          <EditableBlock
+            editing={editMode}
+            label={cSec?.label || "Özel Alan"}
+            value={getExtra(activeSection)}
+            placeholder="İçerik girmek için buraya tıkla..."
+            onChange={(v) => setExtra(activeSection, v)}
+          />
+        </div>
+      );
+    }
+    switch (activeSection) {
+      case "vision":
+        return (
+          <div className="space-y-7">
+            <EditableBlock
+              editing={editMode}
+              label="Uzun açıklama"
+              value={p.description}
+              placeholder={guide.descriptionPlaceholder}
+              onChange={(v) => set("description", v)}
+            />
+            <EditableBlock
+              editing={editMode}
+              label="Başarı ölçüsü"
+              value={p.successMetric}
+              placeholder={guide.successMetricPlaceholder}
+              onChange={(v) => set("successMetric", v)}
+            />
+            <EditableBlock
+              editing={editMode}
+              label="Konumlandırma & alternatifler"
+              value={p.positioning}
+              placeholder="Kullanıcı bugün bunu neyle çözüyor? Senin yaklaşımın neden daha net / daha düşük sürtünmeli?"
+              onChange={(v) => set("positioning", v)}
+            />
+          </div>
+        );
+      case "segment":
+        return (
+          <div className="space-y-7">
+            <EditableBlock editing={editMode} label={guide.problemLabel} value={p.problem} placeholder={guide.problemPlaceholder} onChange={(v) => set("problem", v)} />
+            <EditableBlock editing={editMode} label={guide.solutionLabel} value={p.solution} placeholder={guide.solutionPlaceholder} onChange={(v) => set("solution", v)} />
+            <EditableBlock editing={editMode} label={guide.audienceLabel} value={p.audience} placeholder={guide.audiencePlaceholder} onChange={(v) => set("audience", v)} />
+            <EditableBlock editing={editMode} label={guide.valueLabel} value={p.revenueModel} placeholder={guide.valuePlaceholder} onChange={(v) => set("revenueModel", v)} />
+            <EditableBlock editing={editMode} label="Kritik varsayımlar" value={p.assumptions} placeholder="Hangi varsayım kırılırsa proje anlamını kaybeder?" onChange={(v) => set("assumptions", v)} />
+          </div>
+        );
+      case "finance": {
+        const items = p.budgetItems ?? [];
+        const totalsByCurrency = items.reduce<Record<string, number>>((acc, item) => {
+          acc[item.currency] = (acc[item.currency] ?? 0) + item.amount;
+          return acc;
+        }, {});
+        return (
+          <div className="space-y-8">
+            <div className="grid gap-x-10 gap-y-6 sm:grid-cols-3">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.16em] text-faint">Hedef tarih</div>
+                {editMode ? (
+                  <Input type="date" value={p.deadline ?? ""} onChange={(e) => set("deadline", e.target.value || null)} className="mt-1" />
+                ) : (
+                  <div className="mt-1 text-base font-medium text-ink">{p.deadline ? formatLong(p.deadline) : "—"}</div>
+                )}
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.16em] text-faint">Kalem sayısı</div>
+                <div className="mt-1 text-base font-medium text-ink">{items.length}</div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.16em] text-faint">Toplam bütçe</div>
+                <div className="mt-1 text-base font-medium text-ink">
+                  {Object.keys(totalsByCurrency).length === 0
+                    ? "—"
+                    : Object.entries(totalsByCurrency)
+                        .map(([cur, amt]) => `${amt.toLocaleString("tr-TR")} ${cur}`)
+                        .join(" · ")}
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="mb-3 flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
+                <Coins size={13} /> Bütçe kalemleri
+              </div>
+
+              <div className="divide-y divide-line border-y border-line">
+                {items.length === 0 && (
+                  <p className="py-4 text-[13px] text-faint">
+                    Henüz kalem yok. Örn. “Server / altyapı maliyeti”, “Pazarlama ve reklam”, “Tasarım” gibi giderleri tek tek ekleyebilirsin.
+                  </p>
+                )}
+                {items.map((item) => {
+                  const detail = getExtra(`budget-detail-${item.id}`).trim();
+                  const expanded = expandedBudgetId === item.id;
+                  return (
+                    <div key={item.id} className="py-2">
+                      <button
+                        type="button"
+                        onClick={() => detail && setExpandedBudgetId(expanded ? null : item.id)}
+                        className={cn(
+                          "flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-all",
+                          detail && "hover:bg-panel2/55 hover:text-ink"
+                        )}
+                      >
+                        <span className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-canvas2 text-faint">
+                          <Coins size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[14.5px] text-ink">{item.label}</span>
+                          {detail && (
+                            <span className="mt-0.5 block text-[11px] text-faint">
+                              {expanded ? "Açıklamayı kapat" : "Gerekçe ve kapsamı gör"}
+                            </span>
+                          )}
+                        </span>
+                        <span className="shrink-0 text-[14.5px] font-medium text-ink">
+                          {item.amount.toLocaleString("tr-TR")} {item.currency}
+                        </span>
+                        {editMode && (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeBudgetItem(item.id);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                removeBudgetItem(item.id);
+                              }
+                            }}
+                            className="text-faint hover:text-accent2"
+                          >
+                            <X size={14} />
+                          </span>
+                        )}
+                      </button>
+                      {detail && expanded && (
+                        <div className="mx-2 mb-2 mt-1 rounded-xl border border-line bg-canvas2/45 px-4 py-3 text-[13px] leading-relaxed text-muted">
+                          {detail.split("\n").map((line, idx) => (
+                            <p key={idx} className={cn(idx > 0 && "mt-2")}>
+                              {line}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {editMode && (
+                <div className="mt-4 grid gap-2 sm:grid-cols-[1fr_140px_90px_auto]">
+                  <Input
+                    value={newBudget.label}
+                    onChange={(e) => setNewBudget({ ...newBudget, label: e.target.value })}
+                    onKeyDown={(e) => e.key === "Enter" && addBudgetItem()}
+                    placeholder="Gider adı (örn. Server maliyeti)"
+                  />
+                  <Input
+                    type="number"
+                    value={newBudget.amount}
+                    onChange={(e) => setNewBudget({ ...newBudget, amount: e.target.value })}
+                    onKeyDown={(e) => e.key === "Enter" && addBudgetItem()}
+                    placeholder="Tutar"
+                  />
+                  <Select value={newBudget.currency} onChange={(e) => setNewBudget({ ...newBudget, currency: e.target.value })}>
+                    {CURRENCIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button variant="primary" size="md" onClick={addBudgetItem}>
+                    <Plus size={15} /> Ekle
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      }
+      case "market":
+        return (
+          <div className="space-y-7">
+            <EditableBlock editing={editMode} label="Pazar / bağlam büyüklüğü" value={getExtra("market-size")} placeholder="Bu alan ne kadar büyük, niş mi geniş mi, talep nereden doğuyor?" onChange={(v) => setExtra("market-size", v)} />
+            <EditableBlock editing={editMode} label="Mevcut alternatifler" value={getExtra("alternatives")} placeholder="Kullanıcı bugün bunu hangi araç, alışkanlık veya manuel süreçle çözüyor?" onChange={(v) => setExtra("alternatives", v)} />
+            <EditableBlock editing={editMode} label="Fırsat penceresi" value={getExtra("opportunity")} placeholder="Neden şimdi? Teknoloji, davranış, pazar veya dağıtım tarafında hangi pencere var?" onChange={(v) => setExtra("opportunity", v)} />
+          </div>
+        );
+      case "competitors":
+        return (
+          <div className="space-y-7">
+            <EditableBlock editing={editMode} label="Doğrudan rakipler" value={getExtra("direct-competitors")} placeholder="Aynı problemi benzer biçimde çözen ürünler / kişiler / hizmetler…" onChange={(v) => setExtra("direct-competitors", v)} />
+            <EditableBlock editing={editMode} label="Dolaylı rakipler" value={getExtra("indirect-competitors")} placeholder="Excel, Notion, WhatsApp, manuel takip, ajans, danışman gibi alternatif davranışlar…" onChange={(v) => setExtra("indirect-competitors", v)} />
+            <EditableBlock editing={editMode} label="Farklılaşma" value={getExtra("differentiation")} placeholder="Neyi daha net, hızlı, düşük sürtünmeli veya daha güvenilir yapıyorsun?" onChange={(v) => setExtra("differentiation", v)} />
+            <EditableBlock editing={editMode} label="Savunulabilirlik" value={getExtra("moat")} placeholder="Veri, dağıtım, topluluk, marka, iş akışı entegrasyonu gibi avantajlar…" onChange={(v) => setExtra("moat", v)} />
+          </div>
+        );
+      case "marketing":
+        return (
+          <div className="space-y-7">
+            <EditableBlock editing={editMode} label="Kanal stratejisi" value={getExtra("channels")} placeholder="Organik arama, sosyal medya, topluluk, partnerlik, reklam, e-posta, etkinlik…" onChange={(v) => setExtra("channels", v)} />
+            <EditableBlock editing={editMode} label="Mesaj / yaratıcı açı" value={getExtra("message")} placeholder="İnsanların ilgisini çekecek ana vaat, içerik açısı veya reklam fikri ne?" onChange={(v) => setExtra("message", v)} />
+            <EditableBlock editing={editMode} label="Deneme kampanyası" value={getExtra("campaign")} placeholder="İlk test kampanyası nasıl olacak? Bütçe, hedef, süre, ölçüm…" onChange={(v) => setExtra("campaign", v)} />
+          </div>
+        );
+      case "metrics":
+        return (
+          <div className="space-y-7">
+            <EditableBlock editing={editMode} label="Birincil metrik" value={getExtra("primary-metric")} placeholder="Bu projenin gerçekten çalıştığını hangi tek metrik gösterir?" onChange={(v) => setExtra("primary-metric", v)} />
+            <EditableBlock editing={editMode} label="İkincil sinyaller" value={getExtra("secondary-metrics")} placeholder="Retention, dönüşüm, tekrar kullanım, katılım, memnuniyet, teslim süresi…" onChange={(v) => setExtra("secondary-metrics", v)} />
+            <EditableBlock editing={editMode} label="Risk göstergeleri" value={getExtra("risk-signals")} placeholder="Hangi sinyaller projenin yanlış yolda olduğunu gösterir?" onChange={(v) => setExtra("risk-signals", v)} />
+          </div>
+        );
+      case "materials":
+        return (
+          <div className="space-y-7">
+            <EditableBlock editing={editMode} label="Gerekli kaynaklar" value={getExtra("materials")} placeholder="Materyal, rezervasyon, doküman, ekipman, kişi, bağlantı veya hazırlık listesi…" onChange={(v) => setExtra("materials", v)} />
+            <EditableBlock editing={editMode} label="Kontrol listesi" value={getExtra("checklist")} placeholder="Başlamadan önce kapanması gereken maddeler…" onChange={(v) => setExtra("checklist", v)} />
+          </div>
+        );
+      case "ops":
+        return (
+          <div className="space-y-7">
+            {editMode && (
+              <div>
+                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Durum hattı</div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {STATUS_ORDER.map((s, i) => {
+                    const active = p.status === s;
+                    const meta = STATUS_META[s];
+                    return (
+                      <button
+                        key={s}
+                        onClick={() => set("status", s)}
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[12px] font-medium transition-colors",
+                          active ? "border-transparent text-slate-950" : "border-line text-muted hover:text-ink"
+                        )}
+                        style={active ? { background: meta.dot } : undefined}
+                      >
+                        {i + 1}. {meta.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <div>
+              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">İlerleme</div>
+              {editMode ? (
+                <Slider value={p.progress} min={0} max={100} accent={p.accent} onChange={(v) => set("progress", v)} />
+              ) : (
+                <ProgressBar value={p.progress} accent={`linear-gradient(90deg, ${p.accent}, #f8fafc)`} />
+              )}
+              <p className="mt-2 text-[12px] text-faint">{doneM}/{p.milestones.length || 0} kilometretaşı tamamlandı</p>
+            </div>
+            {editMode && (
+              <div>
+                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Yeni kilometretaşı</div>
+                <div className="mt-2 flex gap-2">
+                  <Input value={newMilestone} onChange={(e) => setNewMilestone(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addMilestone()} placeholder="Yeni kilometretaşı ekle…" />
+                  <Button variant="soft" size="icon" onClick={addMilestone}>
+                    <Plus size={16} />
+                  </Button>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {p.milestones.map((m) => (
+                    <div key={m.id} className="flex items-center gap-2.5 border-b border-line py-2">
+                      <button
+                        onClick={() => set("milestones", p.milestones.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)))}
+                        className={cn(
+                          "grid h-5 w-5 place-items-center rounded-md border transition-colors",
+                          m.done ? "border-accent bg-accent/15 text-accent" : "border-line2 text-transparent hover:border-accent"
+                        )}
+                      >
+                        <Check size={13} />
+                      </button>
+                      <span className={cn("flex-1 text-[14.5px]", m.done && "line-through text-muted")}>{m.title}</span>
+                      <button onClick={() => set("milestones", p.milestones.filter((x) => x.id !== m.id))} className="text-faint hover:text-accent2">
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div>
+              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Etiketler</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {p.tags.map((t) => (
+                  <span key={t} className="inline-flex items-center gap-1 rounded-full border border-line bg-panel2/60 px-2 py-0.5 text-[12px]">
+                    <TagIcon size={11} className="text-faint" /> {t}
+                    {editMode && (
+                      <button onClick={() => set("tags", p.tags.filter((x) => x !== t))} className="text-faint hover:text-accent2">
+                        <X size={12} />
+                      </button>
+                    )}
+                  </span>
+                ))}
+              </div>
+              {editMode && (
+                <div className="mt-2 flex gap-2">
+                  <Input value={newTag} onChange={(e) => setNewTag(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addTag(); } }} placeholder="etiket ekle" />
+                  <Button variant="soft" size="icon" onClick={addTag}>
+                    <Plus size={16} />
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      case "media":
+        return (
+          <div className="space-y-7">
+            <div>
+              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Bağlantılar</div>
+              <div className="mt-2 divide-y divide-line border-y border-line">
+                {p.links.length === 0 && <p className="py-3 text-[13px] text-faint">Henüz bağlantı yok.</p>}
+                {p.links.map((l, i) => (
+                  <a
+                    key={i}
+                    href={l.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-3 py-3 hover:text-accent"
+                  >
+                    <span className="text-faint">
+                      <ExternalLink size={14} />
+                    </span>
+                    <span className="flex-1 truncate text-[14.5px] text-ink">{l.label}</span>
+                    {editMode && (
+                      <button
+                        onClick={(e) => {
+                          e.preventDefault();
+                          set("links", p.links.filter((_, j) => j !== i));
+                        }}
+                        className="text-faint hover:text-accent2"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </a>
+                ))}
+              </div>
+              {editMode && (
+                <div className="mt-3 flex gap-2">
+                  <Input value={newLink.label} onChange={(e) => setNewLink({ ...newLink, label: e.target.value })} placeholder="Etiket" className="flex-1" />
+                  <Input value={newLink.url} onChange={(e) => setNewLink({ ...newLink, url: e.target.value })} onKeyDown={(e) => e.key === "Enter" && addLink()} placeholder="https://" className="flex-[2]" />
+                  <Button variant="soft" size="icon" onClick={addLink}>
+                    <Plus size={16} />
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {editMode && (
+              <div>
+                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Yeni ek</div>
+                <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <Field label="Tür">
+                    <Select value={newAsset.kind} onChange={(e) => setNewAsset({ ...newAsset, kind: e.target.value as AttachmentKind })}>
+                      <option value="note">Not</option>
+                      <option value="image">Görsel URL</option>
+                      <option value="document">Belge URL</option>
+                      <option value="video">Video URL</option>
+                      <option value="link">Link</option>
+                    </Select>
+                  </Field>
+                  <Field label="Başlık">
+                    <Input value={newAsset.title} onChange={(e) => setNewAsset({ ...newAsset, title: e.target.value })} placeholder="Ek başlığı" />
+                  </Field>
+                </div>
+                {newAsset.kind === "note" ? (
+                  <Field label="İçerik" className="mt-3">
+                    <Textarea value={newAsset.content} onChange={(e) => setNewAsset({ ...newAsset, content: e.target.value })} placeholder="Kısa proje notu, gözlem, karar gerekçesi…" className="min-h-[110px]" />
+                  </Field>
+                ) : (
+                  <Field label={newAsset.kind === "video" ? "Video URL (YouTube / Loom / Drive)" : "URL"} className="mt-3">
+                    <Input value={newAsset.url} onChange={(e) => setNewAsset({ ...newAsset, url: e.target.value })} placeholder="https://" />
+                  </Field>
+                )}
+                <div className="mt-3 flex justify-end">
+                  <Button variant="outline" size="md" onClick={addAttachment}>
+                    <Plus size={15} /> Ekle
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {editMode && (
+              <div>
+                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Dosya yükle</div>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                  Görsel ve belge upload Supabase üstünden yapılır. Video için dış link yaklaşımı korunur.
+                </p>
+                <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line2 bg-canvas2/45 px-4 py-5 text-sm text-muted transition-colors hover:border-accent/35 hover:text-ink">
+                  <UploadCloud size={16} /> Görsel / belge seç
+                  <input
+                    type="file"
+                    accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.txt"
+                    className="hidden"
+                    onChange={(e) => void onFileUpload(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+                {uploadState.msg && (
+                  <p className={cn("mt-3 text-[12px]", uploadState.ok ? "text-accent" : "text-accent2")}>
+                    {uploadState.msg}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div>
+              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Ekler</div>
+              <div className="mt-2 divide-y divide-line border-y border-line">
+                {p.attachments.length === 0 && <p className="py-3 text-[13px] text-faint">Henüz ek yok.</p>}
+                {p.attachments.map((asset) => (
+                  <AttachmentLine
+                    key={asset.id}
+                    asset={asset}
+                    editable={editMode}
+                    onRemove={() => set("attachments", p.attachments.filter((a) => a.id !== asset.id))}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      case "notes":
+        return editMode ? (
+          <Textarea
+            value={p.notes}
+            onChange={(e) => set("notes", e.target.value)}
+            placeholder="Projeyle ilgili gözlem, karar gerekçesi, kullanıcı geri bildirimi, sonraki versiyon notları…"
+            className="min-h-[220px]"
+          />
+        ) : (
+          <p className="text-[15.5px] leading-relaxed text-ink/90">{p.notes.trim() || "—"}</p>
+        );
+      case "ai":
+        return (
+          <AIPanel
+            title="Cyllog Project Review"
+            description="Kayıt yapısından türetilen yorum; istersen Grok ile ikinci dil katmanı eklenir."
+            actionLabel="Projeyi değerlendir"
+            accent={p.accent}
+            run={() => projectCoach(settings, p)}
+          />
+        );
+      default:
+        return null;
+    }
+  }
+}
+
+function NotionContent({
+  section,
+  guide,
+  editMode,
+  render,
+}: {
+  section: SectionId;
+  guide: ReturnType<typeof projectGuide>;
+  editMode: boolean;
+  render: () => React.ReactNode;
+}) {
+  return (
+    <article className="mx-auto w-full max-w-3xl animate-fade">
+      <header className="mb-8">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent/80">
+          {sectionLabel(section)}
+        </div>
+        <h1 className="mt-2 font-display text-4xl font-semibold leading-[1.1] tracking-[-0.04em]">
+          {sectionTitle(section, guide)}
+        </h1>
+        {sectionSubtitle(section, guide) && (
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">{sectionSubtitle(section, guide)}</p>
+        )}
+        {!editMode && (
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-line bg-canvas2/45 px-3 py-1 text-[11px] text-faint">
+            sunum görünümü
+          </div>
+        )}
+      </header>
+      <div className="space-y-7 text-[15.5px] leading-relaxed text-ink/90">{render()}</div>
+    </article>
+  );
+}
+
+function EditableBlock({
+  editing,
+  label,
+  value,
+  placeholder,
+  onChange,
+  minHeight = "min-h-[120px]",
+  className,
+}: {
+  editing: boolean;
+  label: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+  minHeight?: string;
+  className?: string;
+}) {
+  if (editing) {
+    return (
+      <Field label={label} className={className}>
+        <Textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={minHeight} />
+      </Field>
+    );
+  }
+  const text = value.trim();
+  return (
+    <section className={className}>
+      <h2 className="flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-[0.14em] text-ink/70">
+        <span className="h-3.5 w-[3px] rounded-full bg-accent/70" />
+        {label}
+      </h2>
+      <p className="mt-2.5 pl-[11px] text-[15.5px] leading-relaxed text-ink/90">{text || "—"}</p>
+    </section>
+  );
+}
+
+function AttachmentLine({
+  asset,
+  onRemove,
+  editable,
+}: {
+  asset: { id: string; kind: AttachmentKind; title: string; url: string; content: string; sizeKb: number | null; createdAt: string };
+  onRemove: () => void;
+  editable: boolean;
+}) {
+  const Icon =
+    asset.kind === "image"
+      ? ImageIcon
+      : asset.kind === "document"
+        ? FileText
+        : asset.kind === "video"
+          ? Video
+          : asset.kind === "note"
+            ? NotebookText
+            : Link2;
+  return (
+    <div className="flex items-start gap-3 py-3">
+      <span className="mt-1 text-faint">
+        <Icon size={16} />
+      </span>
+      <div className="flex-1">
+        <div className="text-[14.5px] font-medium text-ink">{asset.title}</div>
+        <div className="mt-0.5 text-[11px] text-faint">
+          {formatLong(asset.createdAt.slice(0, 10))}
+          {asset.sizeKb ? ` · ${asset.sizeKb} KB` : ""}
+        </div>
+        {asset.kind === "note" ? (
+          <p className="mt-1 max-w-prose text-[14.5px] leading-relaxed text-muted">{asset.content}</p>
+        ) : asset.url ? (
+          <a href={asset.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[13px] text-accent hover:underline">
+            Aç <ExternalLink size={12} />
+          </a>
+        ) : null}
+      </div>
+      {editable && (
+        <button onClick={onRemove} className="text-faint hover:text-accent2">
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function AmbientProjectShapes({ accent }: { accent: string }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+      <div className="absolute left-[8%] top-[16%] h-40 w-56 rounded-[32px] border border-white/6 bg-white/[0.02] shadow-[0_30px_80px_-50px_rgba(96,165,250,.45)] [animation:floatA_16s_ease-in-out_infinite]" />
+      <div className="absolute right-[10%] top-[24%] h-28 w-44 rounded-[26px] border bg-white/[0.02] [animation:floatB_18s_ease-in-out_infinite]" style={{ borderColor: `${accent}22` }} />
+      <div className="absolute left-[22%] bottom-[14%] h-32 w-52 rounded-[28px] border border-white/6 bg-white/[0.02] [animation:floatC_20s_ease-in-out_infinite]" />
+    </div>
+  );
+}
+
+function fallbackTitle(kind: AttachmentKind): string {
+  return { note: "Not", image: "Görsel", document: "Belge", video: "Video", link: "Bağlantı" }[kind];
+}
+
+function cryptoId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function sectionLabel(section: SectionId): string {
+  if (section === "vision") return "Amaç & vizyon";
+  if (section === "segment") return "Segment & bağlam";
+  if (section === "market") return "Pazar analizi";
+  if (section === "competitors") return "Rakip analizi";
+  if (section === "finance") return "Bütçe & finansman";
+  if (section === "marketing") return "Pazarlama & reklam";
+  if (section === "ops") return "Yürütme sistemi";
+  if (section === "metrics") return "Metrikler";
+  if (section === "materials") return "Kaynaklar & kontrol";
+  if (section === "media") return "Medya & ekler";
+  if (section === "notes") return "Notlar";
+  if (section === "ai") return "Cyllog yorumu";
+  return "Bölüm";
+}
+
+function sectionTitle(section: SectionId, guide: ReturnType<typeof projectGuide>): string {
+  if (section === "vision") return "Amaç & vizyon";
+  if (section === "segment") return guide.segmentTitle;
+  if (section === "market") return "Pazar analizi";
+  if (section === "competitors") return "Rakip analizi";
+  if (section === "finance") return "Bütçe & finansman";
+  if (section === "marketing") return "Pazarlama & reklam";
+  if (section === "ops") return "Yürütme sistemi";
+  if (section === "metrics") return "Metrikler";
+  if (section === "materials") return "Kaynaklar & kontrol";
+  if (section === "media") return "Medya & ekler";
+  if (section === "notes") return "Notlar";
+  return "Cyllog yorumu";
+}
+
+function sectionSubtitle(section: SectionId, guide: ReturnType<typeof projectGuide>): string {
+  if (section === "vision") return "bağlam, çıktı ve pozisyonlama";
+  if (section === "segment") return guide.segmentSubtitle;
+  if (section === "market") return "talep, alternatifler ve fırsat penceresi";
+  if (section === "competitors") return "doğrudan / dolaylı rakipler ve farklılaşma";
+  if (section === "finance") return "maliyet, zaman ve kaynak görünürlüğü";
+  if (section === "marketing") return "kanal, mesaj ve ilk test kampanyası";
+  if (section === "ops") return "ilerleme, kilometretaşları ve etiketler";
+  if (section === "metrics") return "başarı sinyalleri ve risk göstergeleri";
+  if (section === "materials") return "hazırlık listesi, rezervasyon, kaynak ve kontrol";
+  if (section === "media") return "bağlantılar, notlar, görseller, belgeler";
+  if (section === "notes") return "karar gerekçesi, sahadan gözlem, ek düşünceler";
+  return "kayıttan türetilen ikinci bakış";
+}

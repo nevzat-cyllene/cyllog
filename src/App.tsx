@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "./lib/supabase";
+import { Auth } from "./components/Auth";
+import { DataProvider, newEntry, useData } from "./lib/storage";
+import type { JournalEntry, Project, View } from "./lib/types";
+import { Sidebar, MobileNav, type NavState } from "./components/Sidebar";
+import { Topbar } from "./components/Topbar";
+import { JournalEditor } from "./components/JournalEditor";
+import { ShareModal } from "./components/ShareModal";
+import { NewProjectWizard } from "./components/NewProjectWizard";
+import { Dashboard } from "./pages/Dashboard";
+import { Projects } from "./pages/Projects";
+import { ProjectDetail } from "./pages/ProjectDetail";
+import { Journal } from "./pages/Journal";
+import { Analytics } from "./pages/Analytics";
+import { Settings } from "./pages/Settings";
+import { cn } from "./utils/cn";
+
+function Shell() {
+  const { settings, updateSettings, addProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
+
+  const [nav, setNav] = useState<NavState>({ view: "dashboard" });
+  const [editor, setEditor] = useState<{ open: boolean; entry: JournalEntry | null }>({ open: false, entry: null });
+  const [share, setShare] = useState<{ open: boolean; project: Project | null }>({ open: false, project: null });
+  const [wizardOpen, setWizardOpen] = useState(false);
+
+  const navigate = useCallback((view: View, opts?: { projectId?: string; date?: string }) => {
+    setNav({ view, projectId: opts?.projectId, date: opts?.date });
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const openEntry = useCallback((date: string) => {
+    const existing = getEntryByDate(date);
+    setEditor({ open: true, entry: existing ?? newEntry(date) });
+  }, [getEntryByDate]);
+
+  const startProject = useCallback(() => setWizardOpen(true), []);
+
+  const createProject = useCallback((partial: Partial<Project>) => {
+    const p = addProject(partial);
+    navigate("project", { projectId: p.id });
+  }, [addProject, navigate]);
+
+  const openProject = useCallback((id: string) => navigate("project", { projectId: id }), [navigate]);
+
+  const toggleTheme = useCallback(
+    () => updateSettings({ theme: settings.theme === "dark" ? "light" : "dark" }),
+    [settings.theme, updateSettings]
+  );
+
+  const openShare = useCallback((id: string) => setShare({ open: true, project: getProject(id) ?? null }), [getProject]);
+
+  const titles: Record<View, string> = {
+    dashboard: "Ana sayfa",
+    projects: "Projeler",
+    project: nav.projectId ? getProject(nav.projectId)?.title || "Proje" : "Proje",
+    journal: "Günlük",
+    analytics: "İnceleme",
+    settings: "Ayarlar",
+  };
+
+  const isProjectView = nav.view === "project";
+
+  return (
+    <div className="relative z-10 flex min-h-screen">
+      {!isProjectView && <Sidebar nav={nav} onNavigate={(v) => navigate(v)} />}
+
+      <div className={cn("flex min-w-0 flex-1 flex-col", isProjectView ? "w-full" : "")}>
+        <main className={cn("flex-1 px-4 pb-24 pt-2 sm:px-6 lg:pb-10", isProjectView ? "w-full max-w-none p-0" : "mx-auto w-full max-w-6xl")}>
+          {!isProjectView && (
+            <Topbar
+              title={titles[nav.view]}
+              onNewProject={startProject}
+              onNewEntry={() => openEntry(getToday())}
+              theme={settings.theme}
+              onToggleTheme={toggleTheme}
+              onHome={() => navigate("dashboard")}
+            />
+          )}
+
+          <div className="animate-rise" key={nav.view + (nav.projectId ?? "")}>
+            {nav.view === "dashboard" && (
+              <Dashboard onOpenProject={openProject} onNewProject={startProject} onOpenEntry={openEntry} onNavigate={(v) => navigate(v)} />
+            )}
+            {nav.view === "projects" && <Projects onOpenProject={openProject} onNewProject={startProject} />}
+            {nav.view === "project" && nav.projectId && (
+              <ProjectDetail projectId={nav.projectId} onBack={() => navigate("projects")} onHome={() => navigate("dashboard")} onShare={() => openShare(nav.projectId!)} />
+            )}
+            {nav.view === "journal" && <Journal onOpenEntry={openEntry} />}
+            {nav.view === "analytics" && <Analytics />}
+            {nav.view === "settings" && <Settings />}
+          </div>
+        </main>
+      </div>
+
+      {!isProjectView && <MobileNav nav={nav} onNavigate={(v) => navigate(v)} />}
+
+      <JournalEditor
+        open={editor.open}
+        entry={editor.entry}
+        settings={settings}
+        onClose={() => setEditor((e) => ({ ...e, open: false }))}
+        onSave={(entry) => upsertEntry(entry)}
+        onDelete={(id) => deleteEntry(id)}
+      />
+
+      <ShareModal open={share.open} project={share.project} onClose={() => setShare((s) => ({ ...s, open: false }))} />
+
+      <NewProjectWizard open={wizardOpen} onClose={() => setWizardOpen(false)} onCreate={createProject} />
+    </div>
+  );
+}
+
+function getToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export default function App() {
+  const [session, setSession] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  if (loading) {
+    return <div className="min-h-screen bg-canvas grid place-items-center"><div className="animate-spin h-8 w-8 border-2 border-line2 border-t-accent rounded-full" /></div>;
+  }
+
+  if (!session) {
+    return (
+      <div className="relative">
+        <Auth onAuthSuccess={() => {}} />
+        {import.meta.env.DEV && (
+          <button 
+            onClick={() => setSession({ user: { id: 'dev-bypass' } })}
+            className="absolute bottom-4 right-4 text-[11px] text-faint hover:text-ink px-3 py-1 border border-line rounded-md"
+          >
+            Bypass Auth (Dev)
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <DataProvider>
+      <Shell />
+    </DataProvider>
+  );
+}

@@ -1,0 +1,295 @@
+import { useEffect, useMemo, useState } from "react";
+import { Check, Clock, Moon, Plus, Trash2, X } from "lucide-react";
+import type { JournalEntry, RoutineMetric, Settings } from "../lib/types";
+import { Button, Field, Input, Modal, Select, Slider, Textarea } from "./ui";
+import { DEFAULT_ROUTINES, ENERGY_SCALE, MOOD_SCALE, ROUTINE_PRESETS, routineAccent } from "../lib/content";
+import { estimateSleep, formatLong, relativeDay } from "../lib/date";
+import { namedRoutineValue } from "../lib/insights";
+import { cn } from "../utils/cn";
+
+const FOCUS_SCALE = [
+  { value: 1, emoji: "🌫️", label: "Dağınık" },
+  { value: 2, emoji: "↔️", label: "Zor" },
+  { value: 3, emoji: "🙂", label: "Orta" },
+  { value: 4, emoji: "🎯", label: "Net" },
+  { value: 5, emoji: "🧲", label: "Akış" },
+];
+
+function ScalePicker({
+  scale,
+  value,
+  onChange,
+}: {
+  scale: { value: number; emoji: string; label: string }[];
+  value: number | null;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="flex gap-1.5">
+      {scale.map((s) => (
+        <button
+          key={s.value}
+          onClick={() => onChange(s.value)}
+          title={s.label}
+          className={cn(
+            "flex flex-1 flex-col items-center gap-1 rounded-[20px] border py-2.5 transition-all duration-200 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[0.985]",
+            value === s.value ? "border-accent/55 bg-accent/12 shadow-[0_14px_44px_-28px_rgba(96,165,250,.55)] ring-1 ring-accent/20" : "border-line bg-canvas2 hover:border-accent/22 hover:bg-panel2/75"
+          )}
+        >
+          <span className="text-lg">{s.emoji}</span>
+          <span className="text-[10px] text-faint">{s.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RoutineSlider({
+  label,
+  value,
+  index,
+  onChange,
+  onRemove,
+}: {
+  label: string;
+  value: number;
+  index: number;
+  onChange: (v: number) => void;
+  onRemove?: () => void;
+}) {
+  const accent = routineAccent(index);
+  return (
+    <div className="rounded-2xl border border-line bg-canvas2/55 p-3.5 shadow-soft">
+      <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
+        <div className="min-w-0">
+          <div className="truncate font-medium text-ink">{label}</div>
+          <div className="text-[11px] text-faint">0–10 öz-değerlendirme</div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-line bg-panel2 px-2 py-0.5 text-[12px] font-semibold" style={{ color: accent }}>
+            {value}/10
+          </span>
+          {onRemove && (
+            <button onClick={onRemove} className="rounded-lg p-1 text-faint transition-colors hover:bg-panel2 hover:text-accent2" aria-label="Rutini kaldır">
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+      <Slider value={value} min={0} max={10} onChange={onChange} accent={accent} />
+    </div>
+  );
+}
+
+function makeMetric(label: string, value: number | null = 4): RoutineMetric {
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), label, value };
+}
+
+export function JournalEditor({
+  open,
+  entry,
+  settings,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  open: boolean;
+  entry: JournalEntry | null;
+  settings: Settings;
+  onClose: () => void;
+  onSave: (e: JournalEntry) => void;
+  onDelete: (id: string) => void;
+}) {
+  const [draft, setDraft] = useState<JournalEntry | null>(entry);
+  const [presetToAdd, setPresetToAdd] = useState(DEFAULT_ROUTINES[0]);
+  const [customRoutine, setCustomRoutine] = useState("");
+
+  useEffect(() => {
+    setDraft(entry);
+    setPresetToAdd(DEFAULT_ROUTINES[0]);
+    setCustomRoutine("");
+  }, [entry, open]);
+
+  const routineNames = useMemo(() => new Set((draft?.routines ?? []).map((r) => r.label.toLowerCase())), [draft]);
+
+  if (!draft) return null;
+
+  const set = <K extends keyof JournalEntry>(k: K, v: JournalEntry[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
+
+  const sleep = estimateSleep(draft.bedtime, draft.wakeTime);
+  const sleepGoal = settings.goals.sleep;
+  const sleepBadge = sleep == null ? null : sleep >= sleepGoal ? "good" : sleep >= sleepGoal - 1 ? "warn" : "low";
+
+  const setRoutineValue = (id: string, value: number) => {
+    set("routines", draft.routines.map((r) => (r.id === id ? { ...r, value } : r)));
+  };
+  const removeRoutine = (id: string) => {
+    set("routines", draft.routines.filter((r) => r.id !== id));
+  };
+  const addRoutine = (label: string) => {
+    const clean = label.trim();
+    if (!clean || routineNames.has(clean.toLowerCase())) return;
+    set("routines", [...draft.routines, makeMetric(clean)]);
+  };
+
+  const save = () => {
+    const sports = namedRoutineValue(draft, ["spor", "hareket", "yürüyüş", "egzersiz"]);
+    const nutrition = namedRoutineValue(draft, ["beslen", "diyet", "su"]);
+    const diction = namedRoutineValue(draft, ["diksiyon", "pratik"]);
+    onSave({
+      ...draft,
+      sleepHours: sleep ?? draft.sleepHours,
+      sports,
+      nutrition,
+      diction,
+    });
+    onClose();
+  };
+
+  const presetOptions = ROUTINE_PRESETS.filter((r) => !routineNames.has(r.toLowerCase()));
+
+  return (
+    <Modal open={open} onClose={onClose} size="lg">
+      <div className="max-h-[88vh] overflow-y-auto px-5 pb-5 pt-6 sm:px-7">
+        <div className="mb-1 flex items-center gap-2">
+          <Moon size={18} className="text-accent" />
+          <h2 className="text-lg font-semibold">Günlük kaydı</h2>
+        </div>
+        <p className="mb-6 text-[13px] text-faint">{relativeDay(draft.date)} · {formatLong(draft.date)}</p>
+
+        <Section title="Uyku" hint="dünün gecesi">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Yatış">
+              <Input type="time" value={draft.bedtime} onChange={(e) => set("bedtime", e.target.value)} />
+            </Field>
+            <Field label="Kalkış">
+              <Input type="time" value={draft.wakeTime} onChange={(e) => set("wakeTime", e.target.value)} />
+            </Field>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <ClockButtons onPick={(b, w) => { set("bedtime", b); set("wakeTime", w); }} />
+            {sleep != null && (
+              <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-medium", sleepBadge === "good" && "bg-good/15 text-good", sleepBadge === "warn" && "bg-warn/15 text-warn", sleepBadge === "low" && "bg-accent2/15 text-accent2")}>
+                ~{sleep} saat
+              </span>
+            )}
+          </div>
+          <div className="mt-4">
+            <RoutineSlider label="Uyku kalitesi" value={draft.sleepQuality ?? 5} index={0} onChange={(v) => set("sleepQuality", v)} />
+          </div>
+          <Field label="Uyku değerlendirmesi" className="mt-3">
+            <Textarea placeholder="Uyku bölündü mü, akşam rutini nasıldı, sabah nasıl kalktın…" value={draft.sleepNote} onChange={(e) => set("sleepNote", e.target.value)} />
+          </Field>
+        </Section>
+
+        <Section title="Rutinler" hint="dinamik · 0–10">
+          <div className="space-y-3.5">
+            {draft.routines.map((routine, index) => (
+              <RoutineSlider
+                key={routine.id}
+                label={routine.label}
+                value={routine.value ?? 4}
+                index={index}
+                onChange={(v) => setRoutineValue(routine.id, v)}
+                onRemove={draft.routines.length > 1 ? () => removeRoutine(routine.id) : undefined}
+              />
+            ))}
+          </div>
+
+          <div className="mt-4 rounded-2xl border border-dashed border-line2 bg-canvas2/35 p-3.5">
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+              <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                <Select value={presetToAdd} onChange={(e) => setPresetToAdd(e.target.value)}>
+                  {presetOptions.length ? presetOptions.map((p) => <option key={p} value={p}>{p}</option>) : <option>Tüm presetler eklendi</option>}
+                </Select>
+                <Button variant="outline" size="md" onClick={() => addRoutine(presetToAdd)} disabled={!presetOptions.length}>
+                  <Plus size={15} /> Preset ekle
+                </Button>
+              </div>
+            </div>
+            <div className="mt-2 flex gap-2">
+              <Input value={customRoutine} onChange={(e) => setCustomRoutine(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRoutine(customRoutine); setCustomRoutine(""); } }} placeholder="Kendi rutinini yaz… (örn. piyano, proje okuması)" />
+              <Button variant="soft" size="md" onClick={() => { addRoutine(customRoutine); setCustomRoutine(""); }}>
+                <Plus size={15} /> Manuel
+              </Button>
+            </div>
+          </div>
+        </Section>
+
+        <Section title="Bugünün hali">
+          <div className="space-y-4">
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Ruh hali</p>
+              <ScalePicker scale={MOOD_SCALE} value={draft.mood} onChange={(v) => set("mood", v)} />
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Enerji</p>
+              <ScalePicker scale={ENERGY_SCALE} value={draft.energy} onChange={(v) => set("energy", v)} />
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Odak</p>
+              <ScalePicker scale={FOCUS_SCALE} value={draft.focus} onChange={(v) => set("focus", v)} />
+            </div>
+            <p className="rounded-2xl border border-line bg-canvas2/45 px-3 py-2 text-[12px] leading-relaxed text-faint">
+              “Somut çıktı” alanına bir şey yazarsan kayıt arka planda otomatik olarak çıktı üretildi diye işaretlenir.
+            </p>
+          </div>
+        </Section>
+
+        <Section title="Notlar">
+          <div className="space-y-3">
+            <Field label="Somut çıktı" hint="kısa">
+              <Textarea placeholder="Bugün ele aldığım görünür 1–3 çıktı…" value={draft.wins} onChange={(e) => set("wins", e.target.value)} className="min-h-[56px]" />
+            </Field>
+            <Field label="Değerlendirme" hint="ne yaptım, ne oldu?">
+              <Textarea placeholder="Bugün ne yaptım, zihnim nasıldı, sistem nerede sürtündü, çıktı ile efor uyumlu muydu…" value={draft.comment} onChange={(e) => set("comment", e.target.value)} />
+            </Field>
+            <Field label="Yarın için plan" hint="net & ölçülebilir">
+              <Textarea placeholder="İlk hareket ne, en önemli teslim nedir, ilk 25 dakikada ne bitecek…" value={draft.nextDay} onChange={(e) => set("nextDay", e.target.value)} />
+            </Field>
+          </div>
+        </Section>
+
+        <div className="mt-6 flex items-center gap-2 border-t border-line pt-4">
+          <Button variant="danger" size="md" onClick={() => { onDelete(draft.id); onClose(); }}>
+            <Trash2 size={16} /> Sil
+          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="ghost" size="md" onClick={onClose}><X size={16} /> Kapat</Button>
+            <Button variant="primary" size="md" onClick={save}><Check size={16} /> Kaydet</Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-6 rounded-3xl border border-line bg-canvas2/35 p-4 shadow-soft">
+      <div className="mb-3 flex items-baseline justify-between">
+        <h3 className="text-[13px] font-semibold uppercase tracking-wide text-faint">{title}</h3>
+        {hint && <span className="text-[11px] text-faint">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function ClockButtons({ onPick }: { onPick: (bed: string, wake: string) => void }) {
+  const presets = [
+    { label: "Erken", bed: "23:00", wake: "06:30" },
+    { label: "Normal", bed: "00:00", wake: "07:00" },
+    { label: "Geç", bed: "01:30", wake: "08:30" },
+  ];
+  return (
+    <>
+      {presets.map((p) => (
+        <button key={p.label} onClick={() => onPick(p.bed, p.wake)} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel2 px-2.5 py-1 text-[12px] text-muted hover:text-ink">
+          <Clock size={12} /> {p.label}
+        </button>
+      ))}
+    </>
+  );
+}
+
