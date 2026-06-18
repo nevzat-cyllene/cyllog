@@ -193,7 +193,7 @@ export function ProjectDetail({
   onHome: () => void;
   onShare: () => void;
 }) {
-  const { getProject, updateProject, settings } = useData();
+  const { getProject, updateProject, deleteProject, settings } = useData();
   const project = getProject(projectId);
   const [editMode, setEditMode] = useState(false);
   const baseSections = useMemo(() => projectSections(project?.type ?? "other"), [project?.type]);
@@ -502,9 +502,19 @@ export function ProjectDetail({
                 );
               })}
               {editMode && (
-                <div className="mt-2 flex items-center gap-2 pt-2 border-t border-line">
-                   <Input value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustomSection()} placeholder="Yeni alan adı" className="flex-1 text-[13px] h-8" />
-                   <Button variant="soft" size="icon" onClick={addCustomSection} className="h-8 w-8"><Plus size={14}/></Button>
+                <div className="mt-2 flex flex-col gap-2 pt-2 border-t border-line">
+                  <div className="flex items-center gap-2">
+                    <Input value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustomSection()} placeholder="Yeni alan adı" className="flex-1 text-[13px] h-8" />
+                    <Button variant="soft" size="icon" onClick={addCustomSection} className="h-8 w-8"><Plus size={14}/></Button>
+                  </div>
+                  <Button variant="danger" size="sm" onClick={() => {
+                    if (window.confirm("Bu projeyi kalıcı olarak silmek istediğinize emin misiniz?")) {
+                      deleteProject(p.id);
+                      onHome();
+                    }
+                  }} className="mt-4 w-full h-9 border-dashed">
+                    Projeyi Sil
+                  </Button>
                 </div>
               )}
             </div>
@@ -1053,7 +1063,7 @@ function EditableBlock({
         <span className="h-3.5 w-[3px] rounded-full bg-accent/70" />
         {label}
       </h2>
-      <p className="mt-2.5 pl-[11px] text-[15.5px] leading-relaxed text-ink/90">{text || "—"}</p>
+      <p className="mt-2.5 pl-[11px] text-[15.5px] leading-relaxed text-ink/90 whitespace-pre-wrap">{text || "—"}</p>
     </section>
   );
 }
