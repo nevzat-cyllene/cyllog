@@ -502,32 +502,40 @@ export function ProjectDetail({
                 );
               })}
               {editMode && (
-                <div className="mt-2 flex flex-col gap-2 pt-2 border-t border-line">
-                  <div className="flex items-center gap-2">
-                    <Input value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustomSection()} placeholder="Yeni alan adı" className="flex-1 text-[13px] h-8" />
-                    <Button variant="soft" size="icon" onClick={addCustomSection} className="h-8 w-8"><Plus size={14}/></Button>
-                  </div>
-                  <Button variant="danger" size="sm" onClick={() => {
-                    if (window.confirm("Bu projeyi kalıcı olarak silmek istediğinize emin misiniz?")) {
-                      deleteProject(p.id);
-                      onHome();
-                    }
-                  }} className="mt-4 w-full h-9 border-dashed">
-                    Projeyi Sil
-                  </Button>
+                <div className="mt-2 flex items-center gap-2 pt-2 border-t border-line">
+                  <Input value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustomSection()} placeholder="Yeni alan adı" className="flex-1 text-[13px] h-8" />
+                  <Button variant="soft" size="icon" onClick={addCustomSection} className="h-8 w-8"><Plus size={14}/></Button>
                 </div>
               )}
             </div>
           </aside>
 
-          <div className="relative mx-auto w-full max-w-3xl lg:translate-x-10">
-            <NotionContent
-              key={activeSection}
-              section={activeSection}
-              guide={guide}
-              editMode={editMode}
-              render={renderSection}
-            />
+          <div className="relative mx-auto w-full max-w-3xl flex flex-col min-h-[70vh] lg:translate-x-10">
+            <div className="flex-1">
+              <NotionContent
+                key={activeSection}
+                section={activeSection}
+                guide={guide}
+                editMode={editMode}
+                render={renderSection}
+              />
+            </div>
+            {editMode && (
+              <div className="mt-24 mb-4 flex items-center justify-between rounded-2xl border border-red-500/20 bg-red-500/5 px-6 py-5 shadow-sm">
+                <div>
+                  <h4 className="text-[14px] font-semibold text-red-500/90">Tehlikeli Bölge</h4>
+                  <p className="mt-1 text-[13px] text-muted">Bu projeyi ve içindeki tüm verileri kalıcı olarak siler.</p>
+                </div>
+                <Button variant="danger" size="md" onClick={() => {
+                  if (window.confirm("Bu projeyi kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!")) {
+                    deleteProject(p.id);
+                    onHome();
+                  }
+                }} className="border-red-500/30 bg-panel text-red-500 hover:bg-red-500/10">
+                  Projeyi Sil
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>
