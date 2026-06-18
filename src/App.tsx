@@ -19,14 +19,57 @@ import { cn } from "./utils/cn";
 function Shell() {
   const { settings, updateSettings, addProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
 
-  const [nav, setNav] = useState<NavState>({ view: "dashboard" });
+  const [nav, setNav] = useState<NavState>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const view = (params.get("view") as View) || "dashboard";
+      const projectId = params.get("projectId") || undefined;
+      const date = params.get("date") || undefined;
+      
+      // Update initial history state if empty
+      window.history.replaceState({ nav: { view, projectId, date } }, "", window.location.href);
+      return { view, projectId, date };
+    }
+    return { view: "dashboard" };
+  });
+
   const [editor, setEditor] = useState<{ open: boolean; entry: JournalEntry | null }>({ open: false, entry: null });
   const [share, setShare] = useState<{ open: boolean; project: Project | null }>({ open: false, project: null });
   const [wizardOpen, setWizardOpen] = useState(false);
 
+  // Sync back/forward buttons
+  useEffect(() => {
+    const handlePopState = (e: PopStateEvent) => {
+      if (e.state && e.state.nav) {
+        setNav(e.state.nav);
+      } else {
+        const params = new URLSearchParams(window.location.search);
+        setNav({
+          view: (params.get("view") as View) || "dashboard",
+          projectId: params.get("projectId") || undefined,
+          date: params.get("date") || undefined,
+        });
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
   const navigate = useCallback((view: View, opts?: { projectId?: string; date?: string }) => {
-    setNav({ view, projectId: opts?.projectId, date: opts?.date });
+    const newNav = { view, projectId: opts?.projectId, date: opts?.date };
+    setNav(newNav);
     window.scrollTo({ top: 0 });
+
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("view", view);
+      if (opts?.projectId) url.searchParams.set("projectId", opts.projectId);
+      else url.searchParams.delete("projectId");
+      if (opts?.date) url.searchParams.set("date", opts.date);
+      else url.searchParams.delete("date");
+
+      window.history.pushState({ nav: newNav }, "", url.toString());
+    }
   }, []);
 
   const openEntry = useCallback((date: string) => {
