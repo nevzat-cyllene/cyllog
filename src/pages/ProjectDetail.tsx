@@ -17,6 +17,7 @@ import {
   Plus,
   Share2,
   Tag as TagIcon,
+  Trash2,
   UploadCloud,
   Video,
   X,
@@ -491,11 +492,15 @@ export function ProjectDetail({
                     </button>
                     {editMode && (
                       <button
-                        onClick={() => item.isCustom ? removeCustomSection(item.id) : toggleSectionHide(item.id)}
-                        className="absolute right-2 top-1/2 z-10 grid h-5 w-5 -translate-y-1/2 place-items-center rounded-md border border-line bg-panel text-[10px] text-faint shadow-sm transition-colors hover:border-red-500 hover:text-red-500"
+                        onClick={() => {
+                          if (window.confirm(`"${item.label}" sekmesini kaldırmak istediğinize emin misiniz?`)) {
+                            item.isCustom ? removeCustomSection(item.id) : toggleSectionHide(item.id);
+                          }
+                        }}
+                        className="absolute right-2 top-1/2 z-10 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md border border-red-500/20 bg-red-500/10 text-[12px] text-red-500 shadow-sm transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
                         title={item.isCustom ? "Alanı Sil" : "Alanı Gizle"}
                       >
-                        <X size={12} />
+                        <Trash2 size={12} />
                       </button>
                     )}
                   </div>
