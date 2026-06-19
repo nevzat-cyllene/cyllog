@@ -995,16 +995,31 @@ export function ProjectDetail({
         ) : (
           <p className="text-[15.5px] leading-relaxed text-ink/90">{p.notes.trim() || "—"}</p>
         );
-      case "ai":
+      case "ai": {
+        const hasData = (p.description + p.problem + p.solution + p.audience + p.notes).length > 60;
+        
+        if (!hasData) {
+          return (
+            <div className="rounded-2xl border border-line bg-canvas2/35 p-8 text-center shadow-soft animate-in fade-in">
+              <Bot size={28} className="mx-auto mb-3 text-faint" />
+              <h3 className="text-sm font-semibold text-ink">Yeterli veri yok</h3>
+              <p className="mt-2 mx-auto max-w-sm text-[13px] leading-relaxed text-muted">
+                Proje vizyonu, hedef kitle veya pazar analizi bölümlerine yeterli veri girildiğinde Cyllog otomatik olarak sistem açıkları için analiz yapacaktır.
+              </p>
+            </div>
+          );
+        }
+
         return (
           <AIPanel
-            title="Proje Rasyonel Analizi"
-            description="Projenin güncel ilerlemesi, eksik metrikleri ve pazar riskleri üzerinden otomatik sentez üretilir."
-            actionLabel="Sentez üret"
+            title="Cyllog Analizi"
+            description="Projenin güncel ilerlemesi, eksik metrikleri ve pazar riskleri üzerinden otomatik sentez."
+            autoRun
             accent={p.accent}
             run={() => projectCoach(settings, p)}
           />
         );
+      }
       default:
         return null;
     }

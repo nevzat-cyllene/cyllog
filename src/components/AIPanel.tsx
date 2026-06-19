@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Bot, RefreshCw, Sparkles } from "lucide-react";
 import type { AIResult } from "../lib/ai";
 import { Button, Card, Spinner } from "./ui";
@@ -19,12 +19,20 @@ export function AIPanel({
 }: {
   title: string;
   description?: string;
-  actionLabel: ReactNode;
+  actionLabel?: ReactNode;
   run: () => Promise<AIResult>;
   accent?: string;
+  autoRun?: boolean;
 }) {
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(autoRun || false);
   const [result, setResult] = useState<AIResult | null>(null);
+
+  useEffect(() => {
+    if (autoRun) {
+      execute();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRun]);
 
   const execute = async () => {
     setLoading(true);
@@ -58,7 +66,7 @@ export function AIPanel({
         </div>
       </div>
 
-      {!result && !loading && (
+      {!result && !loading && !autoRun && (
         <Button variant="soft" size="md" className="mt-4 w-full" onClick={execute}>
           <Sparkles size={15} /> {actionLabel}
         </Button>
