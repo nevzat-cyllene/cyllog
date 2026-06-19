@@ -16,6 +16,7 @@ export function AIPanel({
   actionLabel,
   run,
   accent = "var(--color-accent)",
+  autoRun = false,
 }: {
   title: string;
   description?: string;
