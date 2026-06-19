@@ -83,12 +83,12 @@ export function Sidebar({
       </nav>
 
       <div className="mt-auto pt-8 pb-2 flex flex-col items-center gap-3 text-center">
-        <div className="w-24 opacity-60 transition-all hover:opacity-100 grayscale hover:grayscale-0">
+        <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-24 opacity-60 transition-all hover:opacity-100 grayscale hover:grayscale-0">
           <CylleneTechLogo />
-        </div>
+        </a>
         <div className="text-[10px] text-faint leading-tight">
           <p>Tüm hakları saklıdır.</p>
-          <p>Bu bir Cyllene Tech ürünüdür.</p>
+          <p>Bu bir <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="hover:text-ink transition-colors">Cyllene Tech</a> ürünüdür.</p>
         </div>
       </div>
     </aside>
