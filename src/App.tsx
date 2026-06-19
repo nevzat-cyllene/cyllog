@@ -15,6 +15,7 @@ import { Journal } from "./pages/Journal";
 import { Analytics } from "./pages/Analytics";
 import { Settings } from "./pages/Settings";
 import { cn } from "./utils/cn";
+import { CylleneTechLogo } from "./components/CylleneTechLogo";
 
 function Shell() {
   const { settings, updateSettings, addProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
@@ -133,6 +134,18 @@ function Shell() {
             {nav.view === "analytics" && <Analytics />}
             {nav.view === "settings" && <Settings />}
           </div>
+
+          {!isProjectView && (
+            <div className="mt-12 flex flex-col items-center gap-3 pb-8 text-center lg:hidden">
+              <div className="w-20 opacity-60 transition-all hover:opacity-100 grayscale hover:grayscale-0">
+                <CylleneTechLogo />
+              </div>
+              <div className="text-[10px] text-faint leading-tight">
+                <p>Tüm hakları saklıdır.</p>
+                <p>Bu bir Cyllene Tech ürünüdür.</p>
+              </div>
+            </div>
+          )}
         </main>
       </div>
 

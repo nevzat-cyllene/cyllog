@@ -8,6 +8,7 @@ import {
 import type { View } from "../lib/types";
 import { cn } from "../utils/cn";
 import { Brand } from "./Brand";
+import { CylleneTechLogo } from "./CylleneTechLogo";
 
 export interface NavState {
   view: View;
@@ -71,7 +72,7 @@ export function Sidebar({
                   {it.view === "dashboard" && "bugün, odak, görünür çıktı"}
                   {it.view === "projects" && "ürün, ders, etkinlik, plan"}
                   {it.view === "journal" && "uyku, rutin, değerlendirme"}
-                  {it.view === "analytics" && "örüüntü, korelasyon, trend"}
+                  {it.view === "analytics" && "örüntü, korelasyon, trend"}
                   {it.view === "settings" && "yedek, AI, tema, cloud"}
                 </div>
               </div>
@@ -81,6 +82,15 @@ export function Sidebar({
         })}
       </nav>
 
+      <div className="mt-auto pt-8 pb-2 flex flex-col items-center gap-3 text-center">
+        <div className="w-24 opacity-60 transition-all hover:opacity-100 grayscale hover:grayscale-0">
+          <CylleneTechLogo />
+        </div>
+        <div className="text-[10px] text-faint leading-tight">
+          <p>Tüm hakları saklıdır.</p>
+          <p>Bu bir Cyllene Tech ürünüdür.</p>
+        </div>
+      </div>
     </aside>
   );
 }
