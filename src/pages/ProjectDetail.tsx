@@ -58,8 +58,9 @@ interface ProjectSectionItem {
 type SectionId = string;
 
 function projectSections(type: ProjectType): ProjectSectionItem[] {
+  let sections: ProjectSectionItem[] = [];
   if (["saas", "app"].includes(type)) {
-    return [
+    sections = [
       { id: "vision", label: "Proje amacı", icon: NotebookText },
       { id: "segment", label: "Segment & ürün", icon: Bot },
       { id: "market", label: "Pazar analizi", icon: FileText },
@@ -69,11 +70,9 @@ function projectSections(type: ProjectType): ProjectSectionItem[] {
       { id: "ops", label: "Yol haritası", icon: CalendarClock },
       { id: "metrics", label: "Metrikler", icon: Bot },
       { id: "notes", label: "Notlar", icon: FileText },
-      { id: "ai", label: "Yorum", icon: Bot },
     ];
-  }
-  if (type === "web") {
-    return [
+  } else if (type === "web") {
+    sections = [
       { id: "vision", label: "Amaç", icon: NotebookText },
       { id: "segment", label: "Ziyaretçi & akış", icon: Bot },
       { id: "market", label: "Pazar / benzer siteler", icon: FileText },
@@ -84,9 +83,8 @@ function projectSections(type: ProjectType): ProjectSectionItem[] {
       { id: "media", label: "Ekler", icon: Paperclip },
       { id: "notes", label: "Notlar", icon: FileText },
     ];
-  }
-  if (["creator", "content"].includes(type)) {
-    return [
+  } else if (["creator", "content"].includes(type)) {
+    sections = [
       { id: "vision", label: "İçerik amacı", icon: NotebookText },
       { id: "segment", label: "Kitle & format", icon: Bot },
       { id: "marketing", label: "Dağıtım kanalları", icon: Share2 },
@@ -96,9 +94,8 @@ function projectSections(type: ProjectType): ProjectSectionItem[] {
       { id: "media", label: "Ekler", icon: Paperclip },
       { id: "notes", label: "Notlar", icon: FileText },
     ];
-  }
-  if (["event", "workshop", "lesson", "education"].includes(type)) {
-    return [
+  } else if (["event", "workshop", "lesson", "education"].includes(type)) {
+    sections = [
       { id: "vision", label: "Etkinlik amacı", icon: NotebookText },
       { id: "segment", label: "Katılımcı & akış", icon: Bot },
       { id: "ops", label: "Program planı", icon: CalendarClock },
@@ -108,9 +105,8 @@ function projectSections(type: ProjectType): ProjectSectionItem[] {
       { id: "metrics", label: "Başarı ölçümü", icon: Bot },
       { id: "notes", label: "Notlar", icon: FileText },
     ];
-  }
-  if (type === "travel") {
-    return [
+  } else if (type === "travel") {
+    sections = [
       { id: "vision", label: "Seyahat amacı", icon: NotebookText },
       { id: "segment", label: "Rota & katılımcı", icon: Bot },
       { id: "ops", label: "Günlük plan", icon: CalendarClock },
@@ -119,16 +115,19 @@ function projectSections(type: ProjectType): ProjectSectionItem[] {
       { id: "metrics", label: "Kontrol listesi", icon: Bot },
       { id: "notes", label: "Notlar", icon: FileText },
     ];
+  } else {
+    sections = [
+      { id: "vision", label: "Amaç & vizyon", icon: NotebookText },
+      { id: "segment", label: "Bağlam", icon: Bot },
+      { id: "finance", label: "Bütçe", icon: Coins },
+      { id: "ops", label: "Yürütme", icon: CalendarClock },
+      { id: "media", label: "Ekler", icon: Paperclip },
+      { id: "notes", label: "Notlar", icon: FileText },
+    ];
   }
-  return [
-    { id: "vision", label: "Amaç & vizyon", icon: NotebookText },
-    { id: "segment", label: "Bağlam", icon: Bot },
-    { id: "finance", label: "Bütçe", icon: Coins },
-    { id: "ops", label: "Yürütme", icon: CalendarClock },
-    { id: "media", label: "Ekler", icon: Paperclip },
-    { id: "notes", label: "Notlar", icon: FileText },
-    { id: "ai", label: "Yorum", icon: Bot },
-  ];
+  
+  sections.push({ id: "ai", label: "Cyllog Analizi", icon: Bot });
+  return sections;
 }
 
 function ProjectLogo({
@@ -220,6 +219,8 @@ export function ProjectDetail({
     currency: "₺",
   });
   const [expandedBudgetId, setExpandedBudgetId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmProjectDelete, setConfirmProjectDelete] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -491,17 +492,44 @@ export function ProjectDetail({
                       <span>{item.label}</span>
                     </button>
                     {editMode && (
-                      <button
-                        onClick={() => {
-                          if (window.confirm(`"${item.label}" sekmesini kaldırmak istediğinize emin misiniz?`)) {
-                            item.isCustom ? removeCustomSection(item.id) : toggleSectionHide(item.id);
-                          }
-                        }}
-                        className="absolute right-2 top-1/2 z-10 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-md border border-red-500/20 bg-red-500/10 text-[12px] text-red-500 shadow-sm transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
-                        title={item.isCustom ? "Alanı Sil" : "Alanı Gizle"}
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      <div className="absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1">
+                        {confirmDeleteId === item.id ? (
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                item.isCustom ? removeCustomSection(item.id) : toggleSectionHide(item.id);
+                                setConfirmDeleteId(null);
+                              }}
+                              className="grid h-6 w-6 place-items-center rounded-md border border-red-500 bg-red-500 text-white shadow-sm transition-colors hover:bg-red-600"
+                              title="Evet, sil"
+                            >
+                              <Check size={12} />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteId(null);
+                              }}
+                              className="grid h-6 w-6 place-items-center rounded-md border border-line bg-panel text-faint shadow-sm transition-colors hover:text-ink"
+                              title="İptal"
+                            >
+                              <X size={12} />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDeleteId(item.id);
+                            }}
+                            className="grid h-6 w-6 place-items-center rounded-md border border-red-500/20 bg-red-500/10 text-[12px] text-red-500 shadow-sm transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
+                            title={item.isCustom ? "Alanı Sil" : "Alanı Gizle"}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
@@ -531,14 +559,21 @@ export function ProjectDetail({
                   <h4 className="text-[14px] font-semibold text-red-500/90">Tehlikeli Bölge</h4>
                   <p className="mt-1 text-[13px] text-muted">Bu projeyi ve içindeki tüm verileri kalıcı olarak siler.</p>
                 </div>
-                <Button variant="danger" size="md" onClick={() => {
-                  if (window.confirm("Bu projeyi kalıcı olarak silmek istediğinize emin misiniz? Bu işlem geri alınamaz!")) {
-                    deleteProject(p.id);
-                    onHome();
-                  }
-                }} className="border-red-500/30 bg-panel text-red-500 hover:bg-red-500/10">
-                  Projeyi Sil
-                </Button>
+                {confirmProjectDelete ? (
+                  <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="sm" onClick={() => setConfirmProjectDelete(false)}>İptal</Button>
+                    <Button variant="danger" size="sm" onClick={() => {
+                      deleteProject(p.id);
+                      onHome();
+                    }} className="border-red-500/30 bg-red-500 text-white hover:bg-red-600">
+                      Evet, Kalıcı Olarak Sil
+                    </Button>
+                  </div>
+                ) : (
+                  <Button variant="danger" size="md" onClick={() => setConfirmProjectDelete(true)} className="border-red-500/30 bg-panel text-red-500 hover:bg-red-500/10">
+                    Projeyi Sil
+                  </Button>
+                )}
               </div>
             )}
           </div>
