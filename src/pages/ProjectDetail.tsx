@@ -540,6 +540,24 @@ export function ProjectDetail({
                   <Button variant="soft" size="icon" onClick={addCustomSection} className="h-8 w-8"><Plus size={14}/></Button>
                 </div>
               )}
+              {editMode && hiddenSections.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-line">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-faint mb-2">Gizlenenler</div>
+                  {baseSections.filter((s) => hiddenSections.includes(s.id)).map(item => {
+                    const Icon = item.icon;
+                    return (
+                      <div key={item.id} className="flex items-center justify-between py-1.5 px-3 mt-1 rounded-lg border border-line bg-canvas2/50 opacity-60 transition-opacity hover:opacity-100">
+                        <div className="flex items-center gap-2 text-[12.5px] text-muted">
+                          <Icon size={13} /> {item.label}
+                        </div>
+                        <button onClick={() => toggleSectionHide(item.id)} className="text-accent hover:text-accent/80 p-1" title="Geri Getir">
+                          <Plus size={14} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </aside>
 
