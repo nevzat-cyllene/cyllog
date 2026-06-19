@@ -993,9 +993,9 @@ export function ProjectDetail({
       case "ai":
         return (
           <AIPanel
-            title="Cyllog Project Review"
-            description="Kayıt yapısından türetilen yorum; istersen Grok ile ikinci dil katmanı eklenir."
-            actionLabel="Projeyi değerlendir"
+            title="Proje Rasyonel Analizi"
+            description="Projenin güncel ilerlemesi, eksik metrikleri ve pazar riskleri üzerinden otomatik sentez üretilir."
+            actionLabel="Sentez üret"
             accent={p.accent}
             run={() => projectCoach(settings, p)}
           />
