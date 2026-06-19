@@ -1031,7 +1031,8 @@ export function ProjectDetail({
           <p className="text-[15.5px] leading-relaxed text-ink/90">{p.notes.trim() || "—"}</p>
         );
       case "ai": {
-        const hasData = (p.description + p.problem + p.solution + p.audience + p.notes).length > 60;
+        const dataStr = (p.description || "") + (p.problem || "") + (p.solution || "") + (p.audience || "") + (p.notes || "") + (p.revenueModel || "") + (p.successMetric || "") + (p.positioning || "") + (p.assumptions || "");
+        const hasData = dataStr.length > 20;
         
         if (!hasData) {
           return (
