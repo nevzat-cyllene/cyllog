@@ -582,7 +582,7 @@ export function ProjectDetail({
                     <Button variant="ghost" size="sm" onClick={() => setConfirmProjectDelete(false)}>İptal</Button>
                     <Button variant="danger" size="sm" onClick={() => {
                       deleteProject(p.id);
-                      onHome();
+                      onBack();
                     }} className="border-red-500/30 bg-red-500 text-white hover:bg-red-600">
                       Evet, Kalıcı Olarak Sil
                     </Button>
