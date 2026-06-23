@@ -333,12 +333,28 @@ export function ProjectDetail({
       ...(p.budgetItems ?? []),
       { id: cryptoId(), label, amount, currency: newBudget.currency },
     ];
-    set("budgetItems", items);
+    saveBudgetItems(items);
     setNewBudget({ label: "", amount: "", currency: newBudget.currency });
   };
 
   const removeBudgetItem = (id: string) => {
-    set("budgetItems", (p.budgetItems ?? []).filter((b) => b.id !== id));
+    saveBudgetItems((p.budgetItems ?? []).filter((b) => b.id !== id));
+  };
+
+  const updateBudgetItem = (id: string, patch: Partial<BudgetItem>) => {
+    saveBudgetItems(
+      (p.budgetItems ?? []).map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+  };
+
+  const saveBudgetItems = (items: BudgetItem[]) => {
+    const totalInProjectCurrency = items
+      .filter((item) => item.currency === p.currency)
+      .reduce((total, item) => total + item.amount, 0);
+    updateProject(p.id, {
+      budgetItems: items,
+      budget: totalInProjectCurrency || null,
+    });
   };
 
   const addAttachment = () => {
@@ -699,7 +715,47 @@ export function ProjectDetail({
                 {items.map((item) => {
                   const detail = getExtra(`budget-detail-${item.id}`).trim();
                   const expanded = expandedBudgetId === item.id;
-                  return (
+                  return editMode ? (
+                    <div key={item.id} className="flex items-center gap-2 px-2 py-2">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-canvas2 text-faint">
+                        <Coins size={14} />
+                      </span>
+                      <Input
+                        value={item.label}
+                        onChange={(e) => updateBudgetItem(item.id, { label: e.target.value })}
+                        aria-label="Bütçe kalemi adı"
+                        className="min-w-0 flex-1"
+                      />
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.amount}
+                        onChange={(e) => updateBudgetItem(item.id, { amount: Math.max(0, Number(e.target.value) || 0) })}
+                        aria-label="Bütçe kalemi tutarı"
+                        className="w-32 shrink-0"
+                      />
+                      <Select
+                        value={item.currency}
+                        onChange={(e) => updateBudgetItem(item.id, { currency: e.target.value })}
+                        aria-label="Para birimi"
+                        className="w-20 shrink-0"
+                      >
+                        {CURRENCIES.map((currency) => (
+                          <option key={currency} value={currency}>{currency}</option>
+                        ))}
+                      </Select>
+                      <button
+                        type="button"
+                        onClick={() => removeBudgetItem(item.id)}
+                        className="shrink-0 p-2 text-faint transition-colors hover:text-accent2"
+                        title="Kalemi sil"
+                        aria-label={`${item.label} kalemini sil`}
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                  ) : (
                     <div key={item.id} className="py-2">
                       <button
                         type="button"
@@ -723,26 +779,6 @@ export function ProjectDetail({
                         <span className="shrink-0 text-[14.5px] font-medium text-ink">
                           {item.amount.toLocaleString("tr-TR")} {item.currency}
                         </span>
-                        {editMode && (
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              removeBudgetItem(item.id);
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                removeBudgetItem(item.id);
-                              }
-                            }}
-                            className="text-faint hover:text-accent2"
-                          >
-                            <X size={14} />
-                          </span>
-                        )}
                       </button>
                       {detail && expanded && (
                         <div className="mx-2 mb-2 mt-1 rounded-xl border border-line bg-canvas2/45 px-4 py-3 text-[13px] leading-relaxed text-muted">

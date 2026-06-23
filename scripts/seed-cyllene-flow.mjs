@@ -61,8 +61,8 @@ function cylleneFlowProject(userId, existingId) {
       "Cyllene Flow bir CRM, klasik chatbot veya yalnızca randevu aracı değildir. Ana katmanı, WhatsApp mesajını işletme için takip edilebilir bir operasyona dönüştüren AI destekli lead qualification ve operations layer'dır. İlk sürüm WhatsApp odaklı ilerler; mesajı alır, niyeti yorumlar, müşteriyi CRM kartına işler, skorlar, randevu ön talebi oluşturur ve gerektiğinde insan ekibe devreder.",
     type: "saas",
     status: "planning",
-    progress: 18,
-    budget: 500000,
+    progress: 90,
+    budget: 250000,
     spent: null,
     currency: "₺",
     deadline: null,
@@ -94,14 +94,14 @@ function cylleneFlowProject(userId, existingId) {
     links: [],
     attachments: [],
     budgetItems: [
-      { id: "cyllene-b1", label: "Şirket kuruluşu, muhasebe, e-imza, resmi işlemler", amount: 40000, currency: "₺" },
-      { id: "cyllene-b2", label: "Domain, hosting, veritabanı, yazılım altyapısı", amount: 35000, currency: "₺" },
-      { id: "cyllene-b3", label: "AI API, WhatsApp Business API, test ve otomasyon araçları", amount: 60000, currency: "₺" },
-      { id: "cyllene-b4", label: "Landing page, marka tasarımı, demo panel, satış sunumu", amount: 60000, currency: "₺" },
-      { id: "cyllene-b5", label: "Reklam, sosyal medya, Google/Meta test bütçesi", amount: 120000, currency: "₺" },
-      { id: "cyllene-b6", label: "Satış görüşmeleri, saha ziyareti, ulaşım, müşteri bulma", amount: 40000, currency: "₺" },
-      { id: "cyllene-b7", label: "Sekreter / müşteri operasyon desteği", amount: 90000, currency: "₺" },
-      { id: "cyllene-b8", label: "Muhasebe, vergi, KDV, fatura ve operasyonel tampon", amount: 55000, currency: "₺" },
+      { id: "cyllene-b1", label: "Şirket kuruluşu, muhasebe, e-imza, resmi işlemler", amount: 20000, currency: "₺" },
+      { id: "cyllene-b2", label: "Domain, hosting, veritabanı, yazılım altyapısı", amount: 17500, currency: "₺" },
+      { id: "cyllene-b3", label: "AI API, WhatsApp Business API, test ve otomasyon araçları", amount: 30000, currency: "₺" },
+      { id: "cyllene-b4", label: "Landing page, marka tasarımı, demo panel, satış sunumu", amount: 30000, currency: "₺" },
+      { id: "cyllene-b5", label: "Reklam, sosyal medya, Google/Meta test bütçesi", amount: 60000, currency: "₺" },
+      { id: "cyllene-b6", label: "Satış görüşmeleri, saha ziyareti, ulaşım, müşteri bulma", amount: 20000, currency: "₺" },
+      { id: "cyllene-b7", label: "Sekreter / müşteri operasyon desteği", amount: 45000, currency: "₺" },
+      { id: "cyllene-b8", label: "Muhasebe, vergi, KDV, fatura ve operasyonel tampon", amount: 27500, currency: "₺" },
     ],
     sectionData: {
       hiddenSections: ["ai"],
@@ -143,21 +143,21 @@ function cylleneFlowProject(userId, existingId) {
       custom_cyllene_lead:
         "CRM kartı: ad/telefon, sorulan hizmet, mesaj zamanı, randevu isteği, lead skoru, takip tarihi ve durum: sıcak / ılık / soğuk / uygunsuz.\n\nLead skoru: randevu istedi +30, belge/röntgen gönderdi +20, telefon paylaştı +20, bütçe veya tarih belirtti +15, sadece fiyat sordu -20, alakasız mesaj -30.\n\nİnsan devralma: Autopilot modunda AI cevap verir. Human Takeover modunda ekip konuşmayı devralır; AI cevap vermez, sadece mesajları kaydeder.",
       "budget-detail-cyllene-b1":
-        "Bu kalem şirketin satış yapabilir ve fatura kesebilir hale gelmesi için ayrıldı. Limited/şahıs kuruluş masrafları, mali müşavir başlangıç işlemleri, e-imza/e-fatura kurulumu, vergi dairesi ve resmi başvuru süreçleri bu paketin içindedir.\n\n40.000 TL tutar; tek seferlik kuruluş giderleri ile ilk dönem muhasebe/resmi işlem tamponunu birlikte düşünür. Yatırımcı açısından bu kalem yazılım geliştirme değil, ürünün yasal olarak satılabilir hale gelmesi için zorunlu operasyon zeminidir.",
+        "Bu kalem şirketin satış yapabilir ve fatura kesebilir hale gelmesi için ayrıldı. Şahıs şirketiyle yalın başlangıç, mali müşavir, e-imza/e-fatura ve resmi başvuru maliyetlerini kapsar.\n\n20.000 TL, tek seferlik kuruluş giderleri ile ilk dönem resmi işlem tamponu için yeterli bir başlangıç payıdır.",
       "budget-detail-cyllene-b2":
-        "Bu bütçe domain, hosting, veritabanı, backend çalışma ortamı, dosya/log saklama, monitoring ve MVP altyapı servisleri için ayrıldı. WhatsApp mesajları, CRM kartları, lead skorları ve randevu talepleri güvenilir bir veri katmanında tutulmalıdır.\n\n35.000 TL, ilk pilot dönem için yüksek trafikli kurumsal altyapı değil; kontrollü MVP, test ortamı ve düşük/orta hacimli pilot kullanım için ayrılmış gerçekçi başlangıç altyapısıdır.",
+        "Bu bütçe domain, hosting, veritabanı, backend çalışma ortamı, dosya/log saklama ve monitoring için ayrıldı.\n\n17.500 TL; yönetilen servisler ve düşük/orta hacimli pilotla başlanarak ilk dönem altyapı maliyetini kontrollü tutar.",
       "budget-detail-cyllene-b3":
-        "Bu kalem AI API kullanımı, WhatsApp Business API/entegrasyon giderleri, otomasyon araçları, test numaraları ve mesaj akışı denemelerini kapsar. Ürünün ana değeri mesaj niyetini anlamak, doğru cevap üretmek ve CRM'e işlenebilir veri çıkarmaktır; bu yüzden API/test bütçesi çekirdek maliyettir.\n\n60.000 TL, pilot öncesi denemeler, prompt/akış kalibrasyonu ve gerçek müşteri konuşmalarında güvenilirlik testi için ayrıldı. Bu kalem doğrudan ürün doğrulama maliyetidir.",
+        "Bu kalem AI API, WhatsApp Business API/entegrasyonu, otomasyon araçları ve test numaralarını kapsar.\n\n30.000 TL; kullanım limitleri ve pilot sayısı kontrollü tutularak prompt/akış kalibrasyonu için yeterli çekirdek doğrulama bütçesidir.",
       "budget-detail-cyllene-b4":
-        "Bu bütçe satışa çıkabilecek görünür varlıkları kapsar: landing page, temel marka kimliği, demo panel, ürün ekranları, satış sunumu ve kısa demo anlatımı. Klinik/güzellik işletmelerine sadece teknik vaat değil, görülebilir ve anlaşılır bir çözüm sunmak gerekir.\n\n60.000 TL; tasarım, metin, demo arayüzü ve satış materyalini birlikte kapsayacak şekilde ayrıldı. Yatırımcı açısından bu kalem ürünün pazara anlatılabilir hale gelmesini sağlar.",
+        "Bu bütçe landing page, temel marka kimliği, demo panel, ürün ekranları ve satış sunumu için ayrıldı.\n\n30.000 TL; hazır tasarım altyapısı ve odaklı tek sektör demosu kullanılarak ürünün pazara anlatılabilir hale gelmesini sağlar.",
       "budget-detail-cyllene-b5":
-        "Bu kalem Meta/Google reklam testleri, sosyal medya denemeleri, kreatif üretimi ve küçük ölçekli lead toplama kampanyaları için ayrıldı. Cyllene Flow'un hedef kitlesi reklam veren işletmeler olduğu için pazar mesajı gerçek kampanya verisiyle test edilmelidir.\n\n120.000 TL, tek seferde büyük kampanya harcaması değil; farklı mesaj, sektör ve teklif varyasyonlarını test etmek için kontrollü deney bütçesidir. Amaç ilk pilot görüşmelerini ve hangi vaadin çalıştığını ölçmektir.",
+        "Bu kalem Meta/Google testleri, sosyal medya kreatifleri ve kontrollü lead toplama kampanyaları içindir.\n\n60.000 TL; iki-üç mesaj ve teklif varyasyonunu test etmek, ilk pilot görüşmelerini üretmek için yeterli deney bütçesidir.",
       "budget-detail-cyllene-b6":
-        "Bu bütçe saha görüşmeleri, klinik/güzellik merkezi ziyaretleri, ulaşım, satış toplantıları, demo hazırlığı ve müşteri bulma operasyonu için ayrıldı. Bu ürün yalnızca online formla satılacak kadar basit değildir; ilk müşterilerde güven, demo ve yüz yüze problem doğrulama önemlidir.\n\n40.000 TL, ilk 10-20 görüşme ve pilot müşteri bulma süreci için düşük ama gerekli bir satış geliştirme tamponudur.",
+        "Bu bütçe saha görüşmeleri, klinik/güzellik merkezi ziyaretleri, ulaşım ve demo hazırlığı içindir.\n\n20.000 TL; görüşmeleri bölgesel yoğunlaştırıp uzaktan demoyla destekleyerek ilk 10–20 satış görüşmesi için yeterli tutulur.",
       "budget-detail-cyllene-b7":
-        "Bu kalem pilot dönemde konuşmaları izlemek, müşteri operasyonunu anlamak, sekreter akışlarını gözlemlemek ve gerektiğinde manuel destek vermek için ayrıldı. İnsan devralma modu ve gerçek işletme kullanımı, sadece yazılımla değil operasyon gözlemiyle doğrulanır.\n\n90.000 TL; birkaç aylık yarı zamanlı operasyon desteği, müşteri takibi, kurulum sonrası eğitim ve pilotlarda canlı süreç kontrolünü kapsar. Ürünün sahadaki gerçek davranışını anlamak için kritik kalemdir.",
+        "Bu kalem pilot dönemde konuşmaları izlemek, müşteri operasyonunu anlamak, kurulum sonrası eğitim vermek ve gerektiğinde manuel destek sağlamak içindir.\n\n45.000 TL; çekirdek ekibin doğrudan katılımıyla desteklenmiş sınırlı yarı zamanlı operasyon kapasitesi sağlar.",
       "budget-detail-cyllene-b8":
-        "Bu kalem KDV, fatura, beklenmeyen resmi giderler, fiyat değişimleri, API/araç kullanım sapmaları ve küçük operasyonel riskler için ayrılmış tampondur. Erken aşama projelerde tüm maliyetleri kuru kuruya net tahmin etmek yanıltıcı olur; tampon bütçe nakit akışını korur.\n\n55.000 TL, toplam 500.000 TL plan içinde yaklaşık yüzde 11 operasyonel güvenlik alanı bırakır. Bu oran erken MVP ve pilot satış süreci için makul bir risk tamponudur.",
+        "Bu kalem KDV, fatura, beklenmeyen resmi giderler, API kullanım sapmaları ve küçük operasyonel riskler için tampondur.\n\n27.500 TL, toplam 250.000 TL planın yüzde 11'ini koruyarak yalın MVP bütçesinde makul güvenlik alanı bırakır.",
     },
     logo: "",
     accent: "#38bdf8",
