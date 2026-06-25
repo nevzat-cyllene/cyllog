@@ -464,9 +464,14 @@ export function ProjectDetail({
       <div className="fixed right-6 top-3 z-50 flex items-center gap-2">
         <button
           onClick={() => setEditMode((v) => !v)}
-          className="flex h-[54px] items-center gap-2 rounded-2xl border border-line bg-panel/88 px-4 text-sm font-semibold text-muted shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85 hover:text-ink"
+          className={cn(
+            "flex h-[54px] items-center gap-2 rounded-2xl border px-4 text-sm font-semibold shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px]",
+            editMode
+              ? "border-transparent grad-accent text-slate-950 shadow-[0_4px_24px_-8px_rgba(96,165,250,0.6)] hover:brightness-105 active:brightness-95"
+              : "border-line bg-panel/88 text-muted hover:border-accent/35 hover:bg-panel2/85 hover:text-ink"
+          )}
         >
-          {editMode ? <Check size={14} /> : <Edit3 size={14} />}
+          {editMode ? <Check size={16} strokeWidth={2.5} /> : <Edit3 size={16} />}
           {editMode ? "Kaydet" : "Düzenle"}
         </button>
         <Button variant="primary" size="md" onClick={onShare} className="shadow-soft">
@@ -1303,19 +1308,47 @@ function EditableBlock({
   minHeight?: string;
   className?: string;
 }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!editing) setConfirmDelete(false);
+  }, [editing]);
+
   if (editing) {
     return (
       <div className={cn("group block space-y-1.5", className)}>
-        <div className="flex items-center justify-between text-[13px] font-medium text-muted">
+        <div className="flex items-center justify-between text-[13px] font-medium text-muted h-6">
           <span>{label}</span>
           {onDelete && (
-            <button
-              onClick={onDelete}
-              className="opacity-0 group-hover:opacity-100 text-[11.5px] font-medium text-faint transition-all px-2 py-0.5 rounded-md hover:bg-black/5 hover:text-ink dark:hover:bg-white/10"
-              title="Alanı sil"
-            >
-              Kaldır
-            </button>
+            <div className={cn(
+              "flex items-center gap-1 transition-opacity", 
+              confirmDelete ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            )}>
+              {confirmDelete ? (
+                <>
+                  <button
+                    onClick={onDelete}
+                    className="flex items-center gap-1 text-[11px] font-medium bg-red-500 text-white transition-all px-2 py-0.5 rounded-md hover:bg-red-600 shadow-sm"
+                  >
+                    <Check size={11} strokeWidth={3} /> Kaldır
+                  </button>
+                  <button
+                    onClick={() => setConfirmDelete(false)}
+                    className="flex items-center gap-1 text-[11px] font-medium text-faint transition-all px-2 py-0.5 rounded-md hover:bg-black/5 hover:text-ink dark:hover:bg-white/10"
+                  >
+                    İptal
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  className="text-[11.5px] font-medium text-faint transition-all px-2 py-0.5 rounded-md hover:bg-red-500/10 hover:text-red-500"
+                  title="Alanı sil"
+                >
+                  Kaldır
+                </button>
+              )}
+            </div>
           )}
         </div>
         <Textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={minHeight} />
