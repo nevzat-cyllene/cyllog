@@ -1437,9 +1437,7 @@ function EditableBlock({
   value,
   placeholder,
   onChange,
-  onDelete,
   hidden,
-  minHeight = "min-h-[120px]",
   className,
 }: {
   editing: boolean;
@@ -1452,92 +1450,39 @@ function EditableBlock({
   minHeight?: string;
   className?: string;
 }) {
-  const [localEditing, setLocalEditing] = useState(false);
-  const text = value.trim();
-
-  // If we just added a new field or it's empty, we might want it to be editable by default if the page is editing
-  // But let's only force it to be a textarea if it's completely empty AND we are in global editMode
-  const isEditingNow = editing && (localEditing || !text);
-
   if (hidden) return null;
 
-  if (isEditingNow) {
-    return (
-      <div className={cn("group block space-y-1.5", className)}>
-        <div className="flex items-center justify-between text-[13px] font-medium text-muted h-6">
-          <span>{label}</span>
-          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
-            {onDelete && (
-              <button
-                onClick={onDelete}
-                className="text-[11.5px] font-medium text-faint px-2 py-0.5 rounded-md hover:bg-red-500/10 hover:text-red-500"
-                title="Alanı Kaldır"
-              >
-                Kaldır
-              </button>
-            )}
-            {text && (
-              <button
-                onClick={() => setLocalEditing(false)}
-                className="text-[11.5px] font-medium text-faint px-2 py-0.5 rounded-md hover:bg-accent/10 hover:text-accent"
-              >
-                Tamam
-              </button>
-            )}
-          </div>
-        </div>
-        <Textarea 
-          value={value} 
-          onChange={(e) => onChange(e.target.value)} 
-          placeholder={placeholder} 
-          className={minHeight}
-          autoFocus={localEditing}
-          onBlur={() => { if (text) setLocalEditing(false); }}
-        />
-      </div>
-    );
-  }
-
   return (
-    <section 
-      className={cn("group relative", className)} 
-      onDoubleClick={() => { if (editing) setLocalEditing(true); }}
-    >
-      <div className="flex items-center justify-between h-6">
-        <h2 className="flex items-center gap-2 text-[12.5px] font-semibold uppercase tracking-[0.14em] text-ink/70">
-          <span className="h-3.5 w-[3px] rounded-full bg-accent/70" />
-          {label}
-        </h2>
-        {editing && (
-          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all">
-            <button
-              onClick={() => setLocalEditing(true)}
-              className="text-faint hover:text-accent p-1 rounded-md hover:bg-accent/10"
-              title="Düzenle"
-            >
-              <Edit3 size={13} />
-            </button>
-            {onDelete && (
-              <button
-                onClick={onDelete}
-                className="text-faint hover:text-red-500 p-1 rounded-md hover:bg-red-500/10"
-                title="Kaldır"
-              >
-                Kaldır
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      <p 
-        className={cn(
-          "mt-2 pl-[11px] text-[15.5px] leading-relaxed text-ink/90 whitespace-pre-wrap",
-          editing && "cursor-text hover:bg-black/5 dark:hover:bg-white/5 rounded-md p-2 -ml-2 -mt-1 transition-colors"
-        )}
-        onClick={() => { if (editing) setLocalEditing(true); }}
-      >
-        {text || "—"}
-      </p>
+    <section className={cn("relative", className)}>
+      <h2 className="flex items-center gap-2 text-[14px] font-bold text-ink/90">
+        <span className="h-4 w-[3px] rounded-full bg-accent/80" />
+        {label}
+      </h2>
+      {editing ? (
+        <div className="mt-1.5 pl-[11px]">
+          <textarea
+            value={value}
+            onChange={(e) => {
+              e.target.style.height = "auto";
+              e.target.style.height = e.target.scrollHeight + "px";
+              onChange(e.target.value);
+            }}
+            placeholder={placeholder}
+            className="w-full resize-none overflow-hidden bg-transparent border-none p-0 focus:outline-none focus:ring-0 text-[15.5px] leading-relaxed text-ink/90 placeholder:text-muted/50"
+            rows={1}
+            ref={(node) => {
+              if (node) {
+                node.style.height = "auto";
+                node.style.height = node.scrollHeight + "px";
+              }
+            }}
+          />
+        </div>
+      ) : (
+        <p className="mt-1.5 pl-[11px] text-[15.5px] leading-relaxed text-ink/90 whitespace-pre-wrap">
+          {value.trim() || "—"}
+        </p>
+      )}
     </section>
   );
 }
