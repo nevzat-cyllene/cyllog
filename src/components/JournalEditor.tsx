@@ -101,12 +101,11 @@ export function JournalEditor({
   onDelete: (id: string) => void;
 }) {
   const [draft, setDraft] = useState<JournalEntry | null>(entry);
-  const [presetToAdd, setPresetToAdd] = useState(DEFAULT_ROUTINES[0]);
+  const [presetToAdd, setPresetToAdd] = useState("");
   const [customRoutine, setCustomRoutine] = useState("");
 
   useEffect(() => {
     setDraft(entry);
-    setPresetToAdd(DEFAULT_ROUTINES[0]);
     setCustomRoutine("");
   }, [entry, open]);
 
@@ -117,6 +116,16 @@ export function JournalEditor({
     const combined = [...new Set([...goals, ...ROUTINE_PRESETS])];
     return combined.filter((r) => !routineNames.has(r.toLowerCase()));
   }, [settings.trackingGoals, routineNames]);
+
+  useEffect(() => {
+    if (presetOptions.length > 0) {
+      if (!presetOptions.includes(presetToAdd)) {
+        setPresetToAdd(presetOptions[0]);
+      }
+    } else {
+      setPresetToAdd("");
+    }
+  }, [presetOptions, presetToAdd]);
 
   if (!draft) return null;
 
@@ -282,7 +291,7 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 
 function ClockButtons({ onPick }: { onPick: (bed: string, wake: string) => void }) {
   const presets = [
-    { label: "Erken", bed: "23:00", wake: "06:30" },
+    { label: "Erken", bed: "23:00", wake: "05:00" },
     { label: "Normal", bed: "00:00", wake: "07:00" },
     { label: "Geç", bed: "01:30", wake: "08:30" },
   ];
