@@ -225,7 +225,14 @@ export function ProjectDetail({
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [editingSectionName, setEditingSectionName] = useState("");
   const [newFieldName, setNewFieldName] = useState("");
-  const [confirmFieldDelete, setConfirmFieldDelete] = useState<{ id: string; isCustom: boolean; label: string } | null>(null);
+  const setConfirmFieldDelete = (info: { id: string; isCustom: boolean; label: string } | null) => {
+    if (!info) return;
+    if (info.isCustom) {
+      setExtra("sectionCustomFields", sectionCustomFields.filter(x => x.id !== info.id) as any);
+    } else {
+      setExtra("hiddenFields", [...hiddenFields, info.id] as any);
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -703,41 +710,7 @@ export function ProjectDetail({
             )}
           </div>
         </div>
-      <Modal open={!!confirmFieldDelete} onClose={() => setConfirmFieldDelete(null)} size="sm">
-        <div className="p-6">
-          <div className="mb-4 flex items-center gap-3 text-red-500">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-500/10">
-              <Trash2 size={20} />
-            </div>
-            <h3 className="text-lg font-semibold text-ink">Alanı Sil</h3>
-          </div>
-          <p className="text-[14.5px] leading-relaxed text-muted">
-            <strong className="text-ink font-medium">{confirmFieldDelete?.label}</strong> alanını silmek istediğinize emin misiniz? 
-            {!confirmFieldDelete?.isCustom && " Bu alan varsayılan bir alandır, dilediğiniz zaman sayfanın altındaki gizlenenler bölümünden geri getirebilirsiniz."}
-          </p>
-          <div className="mt-8 flex items-center justify-end gap-3">
-            <Button variant="ghost" onClick={() => setConfirmFieldDelete(null)}>
-              İptal
-            </Button>
-            <Button
-              variant="danger"
-              className="bg-red-500 text-white hover:bg-red-600 border-red-500 shadow-sm"
-              onClick={() => {
-                if (confirmFieldDelete) {
-                  if (confirmFieldDelete.isCustom) {
-                    setExtra("sectionCustomFields", sectionCustomFields.filter(x => x.id !== confirmFieldDelete.id) as any);
-                  } else {
-                    setExtra("hiddenFields", [...hiddenFields, confirmFieldDelete.id] as any);
-                  }
-                  setConfirmFieldDelete(null);
-                }
-              }}
-            >
-              Evet, Kaldır
-            </Button>
-          </div>
-        </div>
-      </Modal>
+
       </div>
     </div>
   );
@@ -1437,6 +1410,7 @@ function EditableBlock({
   value,
   placeholder,
   onChange,
+  onSilentDelete,
   hidden,
   className,
 }: {
@@ -1445,9 +1419,8 @@ function EditableBlock({
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
-  onDelete?: () => void;
+  onSilentDelete?: () => void;
   hidden?: boolean;
-  minHeight?: string;
   className?: string;
 }) {
   if (hidden) return null;
@@ -1466,6 +1439,11 @@ function EditableBlock({
               e.target.style.height = "auto";
               e.target.style.height = e.target.scrollHeight + "px";
               onChange(e.target.value);
+            }}
+            onBlur={(e) => {
+              if (!e.target.value.trim() && onSilentDelete) {
+                onSilentDelete();
+              }
             }}
             placeholder={placeholder}
             className="w-full resize-none overflow-hidden bg-transparent border-none p-0 focus:outline-none focus:ring-0 text-[15.5px] leading-relaxed text-ink/90 placeholder:text-muted/50"
