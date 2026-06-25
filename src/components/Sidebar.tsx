@@ -83,7 +83,7 @@ export function Sidebar({
       </nav>
 
       <div className="mt-auto pt-8 pb-2 flex flex-col items-center gap-3 text-center">
-        <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-24 opacity-90 transition-opacity hover:opacity-100">
+        <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-32 opacity-90 transition-opacity hover:opacity-100">
           <CylleneTechLogo />
         </a>
         <div className="text-[10px] text-faint leading-tight">
