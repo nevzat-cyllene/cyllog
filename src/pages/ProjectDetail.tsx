@@ -558,7 +558,10 @@ export function ProjectDetail({
                       )}
                     </button>
                     {editMode && (
-                      <div className="absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1">
+                      <div className={cn(
+                        "absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 transition-opacity",
+                        confirmDeleteId === item.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                      )}>
                         {confirmDeleteId === item.id ? (
                           <>
                             <button
@@ -567,10 +570,10 @@ export function ProjectDetail({
                                 item.isCustom ? removeCustomSection(item.id) : toggleSectionHide(item.id);
                                 setConfirmDeleteId(null);
                               }}
-                              className="grid h-6 w-6 place-items-center rounded-md border border-red-500 bg-red-500 text-white shadow-sm transition-colors hover:bg-red-600"
-                              title="Evet, sil"
+                              className="grid h-6 w-6 place-items-center rounded-md bg-red-500 text-white shadow-sm transition-colors hover:bg-red-600"
+                              title="Evet, onayla"
                             >
-                              <Check size={12} />
+                              <Check size={13} strokeWidth={2.5} />
                             </button>
                             <button
                               onClick={(e) => {
@@ -580,7 +583,7 @@ export function ProjectDetail({
                               className="grid h-6 w-6 place-items-center rounded-md border border-line bg-panel text-faint shadow-sm transition-colors hover:text-ink"
                               title="İptal"
                             >
-                              <X size={12} />
+                              <X size={13} strokeWidth={2.5} />
                             </button>
                           </>
                         ) : (
@@ -590,20 +593,20 @@ export function ProjectDetail({
                                 e.stopPropagation();
                                 startRenameSection(item.id, item.label);
                               }}
-                              className="grid h-6 w-6 place-items-center rounded-md border border-line bg-panel text-faint shadow-sm transition-colors hover:text-ink"
+                              className="grid h-6 w-6 place-items-center rounded-md text-faint transition-colors hover:bg-black/5 hover:text-ink dark:hover:bg-white/10"
                               title="Yeniden adlandır"
                             >
-                              <Edit3 size={12} />
+                              <Edit3 size={13} strokeWidth={2.5} />
                             </button>
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setConfirmDeleteId(item.id);
                               }}
-                              className="grid h-6 w-6 place-items-center rounded-md border border-red-500/20 bg-red-500/10 text-[12px] text-red-500 shadow-sm transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
+                              className="grid h-6 w-6 place-items-center rounded-md text-faint transition-colors hover:bg-red-500/10 hover:text-red-500"
                               title={item.isCustom ? "Alanı Sil" : "Alanı Gizle"}
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={13} strokeWidth={2.5} />
                             </button>
                           </>
                         )}
