@@ -224,6 +224,7 @@ export function ProjectDetail({
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [editingSectionName, setEditingSectionName] = useState("");
   const [newFieldName, setNewFieldName] = useState("");
+  const [confirmFieldDelete, setConfirmFieldDelete] = useState<{ id: string; isCustom: boolean; label: string } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -258,6 +259,7 @@ export function ProjectDetail({
   const hiddenSections: string[] = Array.isArray(p.sectionData?.hiddenSections) ? p.sectionData!.hiddenSections : [];
   const customSections: { id: string; label: string }[] = Array.isArray(p.sectionData?.customSections) ? p.sectionData!.customSections : [];
   const sectionCustomFields: { id: string; sectionId: string; label: string }[] = Array.isArray(p.sectionData?.sectionCustomFields) ? p.sectionData!.sectionCustomFields : [];
+  const hiddenFields: string[] = Array.isArray(p.sectionData?.hiddenFields) ? p.sectionData!.hiddenFields : [];
 
   const addSectionCustomField = () => {
     const t = newFieldName.trim();
@@ -446,36 +448,49 @@ export function ProjectDetail({
       <div className="fixed left-6 top-3 z-50 flex items-center gap-2">
         <button
           onClick={onHome}
-          className="shrink-0 rounded-2xl border border-line bg-panel/88 px-2.5 py-1.5 text-left shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85"
+          className="shrink-0 flex h-10 items-center justify-center rounded-xl border border-line bg-panel/88 px-3 shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85"
           title="Ana Sayfa"
         >
           <Brand />
         </button>
-        <button
+        <Button
+          variant="soft"
+          size="md"
           onClick={onBack}
-          className="flex h-[54px] items-center gap-2 rounded-2xl border border-line bg-panel/88 px-4 text-sm font-semibold text-muted shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85 hover:text-ink"
+          className="bg-panel/88 shadow-soft backdrop-blur-md border border-line hover:border-accent/35"
         >
           <ArrowLeft size={16} />
-          <span>Projeler</span>
-        </button>
+          <span className="hidden sm:inline">Projeler</span>
+        </Button>
       </div>
 
       {/* Floating Actions */}
       <div className="fixed right-6 top-3 z-50 flex items-center gap-2">
-        <button
+        <Button
+          variant={editMode ? "primary" : "soft"}
+          size="md"
           onClick={() => setEditMode((v) => !v)}
           className={cn(
-            "flex h-[54px] items-center gap-2 rounded-2xl border px-4 text-sm font-semibold shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px]",
+            "shadow-soft backdrop-blur-md transition-all border",
             editMode
-              ? "border-transparent grad-accent text-slate-950 shadow-[0_4px_24px_-8px_rgba(96,165,250,0.6)] hover:brightness-105 active:brightness-95"
-              : "border-line bg-panel/88 text-muted hover:border-accent/35 hover:bg-panel2/85 hover:text-ink"
+              ? "border-transparent shadow-[0_4px_24px_-8px_rgba(96,165,250,0.6)]"
+              : "border-line bg-panel/88 hover:border-accent/35"
           )}
         >
           {editMode ? <Check size={16} strokeWidth={2.5} /> : <Edit3 size={16} />}
           {editMode ? "Kaydet" : "Düzenle"}
-        </button>
-        <Button variant="primary" size="md" onClick={onShare} className="shadow-soft">
-          <Share2 size={16} /> Paylaş
+        </Button>
+        <Button 
+          variant={editMode ? "outline" : "primary"} 
+          size="md" 
+          onClick={onShare} 
+          className={cn(
+            "shadow-soft backdrop-blur-md transition-all",
+            !editMode && "shadow-[0_4px_24px_-8px_rgba(96,165,250,0.6)]",
+            editMode && "bg-panel/88 border-line hover:border-accent/35"
+          )}
+        >
+          <Share2 size={16} /> <span className="hidden sm:inline">Paylaş</span>
         </Button>
       </div>
 
@@ -687,7 +702,41 @@ export function ProjectDetail({
             )}
           </div>
         </div>
-      </div>
+      <Modal open={!!confirmFieldDelete} onClose={() => setConfirmFieldDelete(null)} size="sm">
+        <div className="p-6">
+          <div className="mb-4 flex items-center gap-3 text-red-500">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-red-500/10">
+              <Trash2 size={20} />
+            </div>
+            <h3 className="text-lg font-semibold text-ink">Alanı Sil</h3>
+          </div>
+          <p className="text-[14.5px] leading-relaxed text-muted">
+            <strong className="text-ink font-medium">{confirmFieldDelete?.label}</strong> alanını silmek istediğinize emin misiniz? 
+            {!confirmFieldDelete?.isCustom && " Bu alan varsayılan bir alandır, dilediğiniz zaman sayfanın altındaki gizlenenler bölümünden geri getirebilirsiniz."}
+          </p>
+          <div className="mt-8 flex items-center justify-end gap-3">
+            <Button variant="ghost" onClick={() => setConfirmFieldDelete(null)}>
+              İptal
+            </Button>
+            <Button
+              variant="danger"
+              className="bg-red-500 text-white hover:bg-red-600 border-red-500 shadow-sm"
+              onClick={() => {
+                if (confirmFieldDelete) {
+                  if (confirmFieldDelete.isCustom) {
+                    setExtra("sectionCustomFields", sectionCustomFields.filter(x => x.id !== confirmFieldDelete.id) as any);
+                  } else {
+                    setExtra("hiddenFields", [...hiddenFields, confirmFieldDelete.id] as any);
+                  }
+                  setConfirmFieldDelete(null);
+                }
+              }}
+            >
+              Evet, Kaldır
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 
@@ -705,7 +754,7 @@ export function ProjectDetail({
               value={getExtra(f.id)}
               placeholder="Bu alan için notlar..."
               onChange={(v) => setExtra(f.id, v)}
-              onDelete={() => setExtra("sectionCustomFields", sectionCustomFields.filter(x => x.id !== f.id) as any)}
+              onDelete={() => setConfirmFieldDelete({ id: f.id, isCustom: true, label: f.label })}
             />
           </div>
         ))}
@@ -762,6 +811,8 @@ export function ProjectDetail({
               value={p.description}
               placeholder={guide.descriptionPlaceholder}
               onChange={(v) => set("description", v)}
+              hidden={hiddenFields.includes("description")}
+              onDelete={() => setConfirmFieldDelete({ id: "description", isCustom: false, label: "Uzun açıklama" })}
             />
             <EditableBlock
               editing={editMode}
@@ -769,6 +820,8 @@ export function ProjectDetail({
               value={p.successMetric}
               placeholder={guide.successMetricPlaceholder}
               onChange={(v) => set("successMetric", v)}
+              hidden={hiddenFields.includes("successMetric")}
+              onDelete={() => setConfirmFieldDelete({ id: "successMetric", isCustom: false, label: "Başarı ölçüsü" })}
             />
             <EditableBlock
               editing={editMode}
@@ -776,17 +829,19 @@ export function ProjectDetail({
               value={p.positioning}
               placeholder="Kullanıcı bugün bunu neyle çözüyor? Senin yaklaşımın neden daha net / daha düşük sürtünmeli?"
               onChange={(v) => set("positioning", v)}
+              hidden={hiddenFields.includes("positioning")}
+              onDelete={() => setConfirmFieldDelete({ id: "positioning", isCustom: false, label: "Konumlandırma & alternatifler" })}
             />
           </div>
         );
       case "segment":
         return (
           <div className="space-y-7">
-            <EditableBlock editing={editMode} label={guide.problemLabel} value={p.problem} placeholder={guide.problemPlaceholder} onChange={(v) => set("problem", v)} />
-            <EditableBlock editing={editMode} label={guide.solutionLabel} value={p.solution} placeholder={guide.solutionPlaceholder} onChange={(v) => set("solution", v)} />
-            <EditableBlock editing={editMode} label={guide.audienceLabel} value={p.audience} placeholder={guide.audiencePlaceholder} onChange={(v) => set("audience", v)} />
-            <EditableBlock editing={editMode} label={guide.valueLabel} value={p.revenueModel} placeholder={guide.valuePlaceholder} onChange={(v) => set("revenueModel", v)} />
-            <EditableBlock editing={editMode} label="Kritik varsayımlar" value={p.assumptions} placeholder="Hangi varsayım kırılırsa proje anlamını kaybeder?" onChange={(v) => set("assumptions", v)} />
+            <EditableBlock editing={editMode} label={guide.problemLabel} value={p.problem} placeholder={guide.problemPlaceholder} onChange={(v) => set("problem", v)} hidden={hiddenFields.includes("problem")} onDelete={() => setConfirmFieldDelete({ id: "problem", isCustom: false, label: guide.problemLabel })} />
+            <EditableBlock editing={editMode} label={guide.solutionLabel} value={p.solution} placeholder={guide.solutionPlaceholder} onChange={(v) => set("solution", v)} hidden={hiddenFields.includes("solution")} onDelete={() => setConfirmFieldDelete({ id: "solution", isCustom: false, label: guide.solutionLabel })} />
+            <EditableBlock editing={editMode} label={guide.audienceLabel} value={p.audience} placeholder={guide.audiencePlaceholder} onChange={(v) => set("audience", v)} hidden={hiddenFields.includes("audience")} onDelete={() => setConfirmFieldDelete({ id: "audience", isCustom: false, label: guide.audienceLabel })} />
+            <EditableBlock editing={editMode} label={guide.valueLabel} value={p.revenueModel} placeholder={guide.valuePlaceholder} onChange={(v) => set("revenueModel", v)} hidden={hiddenFields.includes("revenueModel")} onDelete={() => setConfirmFieldDelete({ id: "revenueModel", isCustom: false, label: guide.valueLabel })} />
+            <EditableBlock editing={editMode} label="Kritik varsayımlar" value={p.assumptions} placeholder="Hangi varsayım kırılırsa proje anlamını kaybeder?" onChange={(v) => set("assumptions", v)} hidden={hiddenFields.includes("assumptions")} onDelete={() => setConfirmFieldDelete({ id: "assumptions", isCustom: false, label: "Kritik varsayımlar" })} />
           </div>
         );
       case "finance": {
@@ -1296,6 +1351,7 @@ function EditableBlock({
   placeholder,
   onChange,
   onDelete,
+  hidden,
   minHeight = "min-h-[120px]",
   className,
 }: {
@@ -1305,14 +1361,11 @@ function EditableBlock({
   placeholder: string;
   onChange: (value: string) => void;
   onDelete?: () => void;
+  hidden?: boolean;
   minHeight?: string;
   className?: string;
 }) {
-  const [confirmDelete, setConfirmDelete] = useState(false);
-
-  useEffect(() => {
-    if (!editing) setConfirmDelete(false);
-  }, [editing]);
+  if (hidden) return null;
 
   if (editing) {
     return (
@@ -1320,35 +1373,13 @@ function EditableBlock({
         <div className="flex items-center justify-between text-[13px] font-medium text-muted h-6">
           <span>{label}</span>
           {onDelete && (
-            <div className={cn(
-              "flex items-center gap-1 transition-opacity", 
-              confirmDelete ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-            )}>
-              {confirmDelete ? (
-                <>
-                  <button
-                    onClick={onDelete}
-                    className="flex items-center gap-1 text-[11px] font-medium bg-red-500 text-white transition-all px-2 py-0.5 rounded-md hover:bg-red-600 shadow-sm"
-                  >
-                    <Check size={11} strokeWidth={3} /> Kaldır
-                  </button>
-                  <button
-                    onClick={() => setConfirmDelete(false)}
-                    className="flex items-center gap-1 text-[11px] font-medium text-faint transition-all px-2 py-0.5 rounded-md hover:bg-black/5 hover:text-ink dark:hover:bg-white/10"
-                  >
-                    İptal
-                  </button>
-                </>
-              ) : (
-                <button
-                  onClick={() => setConfirmDelete(true)}
-                  className="text-[11.5px] font-medium text-faint transition-all px-2 py-0.5 rounded-md hover:bg-red-500/10 hover:text-red-500"
-                  title="Alanı sil"
-                >
-                  Kaldır
-                </button>
-              )}
-            </div>
+            <button
+              onClick={onDelete}
+              className="opacity-0 group-hover:opacity-100 text-[11.5px] font-medium text-faint transition-all px-2 py-0.5 rounded-md hover:bg-red-500/10 hover:text-red-500"
+              title="Alanı Kaldır"
+            >
+              Kaldır
+            </button>
           )}
         </div>
         <Textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={minHeight} />
