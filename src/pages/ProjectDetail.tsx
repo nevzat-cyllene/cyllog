@@ -223,6 +223,7 @@ export function ProjectDetail({
   const [confirmProjectDelete, setConfirmProjectDelete] = useState(false);
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [editingSectionName, setEditingSectionName] = useState("");
+  const [newFieldName, setNewFieldName] = useState("");
 
   useEffect(() => {
     return () => {
@@ -256,6 +257,15 @@ export function ProjectDetail({
 
   const hiddenSections: string[] = Array.isArray(p.sectionData?.hiddenSections) ? p.sectionData!.hiddenSections : [];
   const customSections: { id: string; label: string }[] = Array.isArray(p.sectionData?.customSections) ? p.sectionData!.customSections : [];
+  const sectionCustomFields: { id: string; sectionId: string; label: string }[] = Array.isArray(p.sectionData?.sectionCustomFields) ? p.sectionData!.sectionCustomFields : [];
+
+  const addSectionCustomField = () => {
+    const t = newFieldName.trim();
+    if (!t) return;
+    const id = `field_${Date.now()}`;
+    setExtra("sectionCustomFields", [...sectionCustomFields, { id, sectionId: activeSection, label: t }] as any);
+    setNewFieldName("");
+  };
   
   const allSections = [
     ...baseSections.filter((s) => !hiddenSections.includes(s.id)).map(s => ({
@@ -636,7 +646,12 @@ export function ProjectDetail({
                 section={activeSection}
                 guide={guide}
                 editMode={editMode}
-                render={renderSection}
+                render={() => (
+                  <div className="flex flex-col">
+                    {renderSection()}
+                    {renderCustomFields()}
+                  </div>
+                )}
               />
             </div>
             {editMode && (
@@ -667,6 +682,62 @@ export function ProjectDetail({
       </div>
     </div>
   );
+
+  function renderCustomFields() {
+    const fields = sectionCustomFields.filter(f => f.sectionId === activeSection);
+    if (!fields.length && !editMode) return null;
+
+    return (
+      <div className="mt-8 space-y-7 pt-2">
+        {fields.map(f => (
+          <div key={f.id} className="relative group">
+            <EditableBlock
+              editing={editMode}
+              label={f.label}
+              value={getExtra(f.id)}
+              placeholder="Bu alan için notlar..."
+              onChange={(v) => setExtra(f.id, v)}
+            />
+            {editMode && (
+              <button
+                onClick={() => {
+                  setExtra("sectionCustomFields", sectionCustomFields.filter(x => x.id !== f.id) as any);
+                }}
+                className="absolute -right-3 top-0 opacity-0 group-hover:opacity-100 p-1 text-faint hover:text-red-500 transition-all"
+                title="Alanı sil"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+        {editMode && (
+          <div className="mt-6 flex items-center gap-2 border-t border-line/40 pt-4">
+            <Input 
+              value={newFieldName} 
+              onChange={(e) => setNewFieldName(e.target.value)} 
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addSectionCustomField();
+                }
+              }}
+              placeholder="Bu sekmeye yeni bir alt başlık ekle (örn. Hedef Kitle, Notlar...)" 
+              className="flex-1 text-[13px] h-9" 
+            />
+            <Button 
+              variant="soft" 
+              size="sm" 
+              onClick={addSectionCustomField} 
+              className="h-9"
+            >
+              <Plus size={14} className="mr-1"/> Ekle
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   function renderSection() {
     if (activeSection.startsWith("custom_")) {
