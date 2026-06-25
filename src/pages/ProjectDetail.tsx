@@ -1411,6 +1411,8 @@ function EditableBlock({
   hidden?: boolean;
   className?: string;
 }) {
+  const titleRef = useRef<HTMLInputElement>(null);
+
   if (hidden) return null;
 
   return (
@@ -1419,14 +1421,13 @@ function EditableBlock({
         <span className="h-4 w-[3px] rounded-full bg-accent/80 shrink-0" />
         {editing ? (
           <input
+            ref={titleRef}
             defaultValue={label}
             spellCheck={false}
             className="text-[14px] font-bold text-ink/90 bg-transparent border-none p-0 focus:outline-none focus:ring-0 w-full"
             onBlur={(e) => {
-              if (!e.target.value.trim() && onDelete) {
+              if (!e.target.value.trim() && !value.trim() && onDelete) {
                 onDelete();
-              } else {
-                e.target.value = label;
               }
             }}
           />
@@ -1445,7 +1446,8 @@ function EditableBlock({
               onChange(e.target.value);
             }}
             onBlur={(e) => {
-              if (!e.target.value.trim() && onDelete) {
+              const titleEmpty = titleRef.current ? !titleRef.current.value.trim() : false;
+              if (!e.target.value.trim() && titleEmpty && onDelete) {
                 onDelete();
               }
             }}
