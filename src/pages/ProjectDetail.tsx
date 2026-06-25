@@ -744,12 +744,75 @@ export function ProjectDetail({
 
   function renderCustomFields() {
     const fields = sectionCustomFields.filter(f => f.sectionId === activeSection);
-    if (!fields.length && !editMode) return null;
+    
+    // Default fields for the active section that are currently hidden
+    const activeSectionDefaultFields = (() => {
+      switch (activeSection) {
+        case "vision":
+          return [
+            { id: "description", label: "Uzun açıklama" },
+            { id: "successMetric", label: "Başarı ölçüsü" },
+            { id: "positioning", label: "Konumlandırma & alternatifler" },
+          ];
+        case "segment":
+          return [
+            { id: "problem", label: guide.problemLabel },
+            { id: "solution", label: guide.solutionLabel },
+            { id: "audience", label: guide.audienceLabel },
+            { id: "revenueModel", label: guide.valueLabel },
+            { id: "assumptions", label: "Kritik varsayımlar" },
+          ];
+        case "finance":
+          return [
+            { id: "finance-notes", label: "Gelir Modeli & Finansal Notlar" },
+          ];
+        case "market":
+          return [
+            { id: "market-size", label: "Pazar / bağlam büyüklüğü" },
+            { id: "alternatives", label: "Mevcut alternatifler" },
+            { id: "opportunity", label: "Fırsat penceresi" },
+          ];
+        case "competitors":
+          return [
+            { id: "direct-competitors", label: "Doğrudan rakipler" },
+            { id: "indirect-competitors", label: "Dolaylı rakipler" },
+            { id: "differentiation", label: "Farklılaşma" },
+            { id: "moat", label: "Savunulabilirlik" },
+          ];
+        case "marketing":
+          return [
+            { id: "channels", label: "Kanal stratejisi" },
+            { id: "message", label: "Mesaj / yaratıcı açı" },
+            { id: "campaign", label: "Deneme kampanyası" },
+          ];
+        case "metrics":
+          return [
+            { id: "primary-metric", label: "Birincil metrik" },
+            { id: "secondary-metrics", label: "İkincil sinyaller" },
+            { id: "risk-signals", label: "Risk göstergeleri" },
+          ];
+        case "materials":
+          return [
+            { id: "materials", label: "Gerekli kaynaklar" },
+            { id: "checklist", label: "Kontrol listesi" },
+          ];
+        case "notes":
+          return [
+            { id: "notes", label: "Notlar" },
+          ];
+        default:
+          return [];
+      }
+    })();
+
+    const activeHiddenDefaultFields = activeSectionDefaultFields.filter(f => hiddenFields.includes(f.id));
+
+    if (!fields.length && !activeHiddenDefaultFields.length && !editMode) return null;
 
     return (
       <div className="mt-8 space-y-7 pt-2">
         {fields.map(f => (
-          <div key={f.id} className="relative">
+          <div key={f.id} className="relative animate-in fade-in slide-in-from-bottom-1 duration-150">
             <EditableBlock
               editing={editMode}
               label={f.label}
@@ -760,6 +823,24 @@ export function ProjectDetail({
             />
           </div>
         ))}
+        
+        {editMode && activeHiddenDefaultFields.length > 0 && (
+          <div className="mt-6 border-t border-line/45 pt-5 animate-in fade-in">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-faint mb-3">Gizlenen Varsayılan Alanlar</div>
+            <div className="flex flex-wrap gap-2">
+              {activeHiddenDefaultFields.map(f => (
+                <button
+                  key={f.id}
+                  onClick={() => setExtra("hiddenFields", hiddenFields.filter(id => id !== f.id) as any)}
+                  className="flex items-center gap-1.5 rounded-xl border border-line bg-panel/40 hover:bg-accent/10 hover:text-accent hover:border-accent/30 px-3 py-1.5 text-[12.5px] font-medium text-muted transition-all duration-150"
+                >
+                  <Plus size={13} /> {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {editMode && (
           <div className="mt-6 flex items-center gap-2 border-t border-line/40 pt-4">
             <Input 
@@ -1272,15 +1353,17 @@ export function ProjectDetail({
           </div>
         );
       case "notes":
-        return editMode ? (
-          <Textarea
+        return (
+          <EditableBlock
+            editing={editMode}
+            label="Notlar"
             value={p.notes}
-            onChange={(e) => set("notes", e.target.value)}
             placeholder="Projeyle ilgili gözlem, karar gerekçesi, kullanıcı geri bildirimi, sonraki versiyon notları…"
-            className="min-h-[220px]"
+            onChange={(v) => set("notes", v)}
+            hidden={hiddenFields.includes("notes")}
+            onDelete={() => setConfirmFieldDelete({ id: "notes", isCustom: false, label: "Notlar" })}
+            minHeight="min-h-[220px]"
           />
-        ) : (
-          <p className="text-[15.5px] leading-relaxed text-ink/90">{p.notes.trim() || "—"}</p>
         );
       case "ai": {
         const dataStr = (p.description || "") + (p.problem || "") + (p.solution || "") + (p.audience || "") + (p.notes || "") + (p.revenueModel || "") + (p.successMetric || "") + (p.positioning || "") + (p.assumptions || "");
