@@ -737,6 +737,7 @@ export function ProjectDetail({
           </div>
         </div>
       </Modal>
+      </div>
     </div>
   );
 
@@ -1014,6 +1015,8 @@ export function ProjectDetail({
                 value={getExtra("finance-notes")} 
                 placeholder="Gelir beklentisi, sponsorluk, fon bulma planları veya diğer finansal detaylar buraya eklenebilir..." 
                 onChange={(v) => setExtra("finance-notes", v)} 
+                hidden={hiddenFields.includes("finance-notes")}
+                onDelete={() => setConfirmFieldDelete({ id: "finance-notes", isCustom: false, label: "Gelir Modeli & Finansal Notlar" })}
               />
             </div>
           </div>
@@ -1022,41 +1025,41 @@ export function ProjectDetail({
       case "market":
         return (
           <div className="space-y-7">
-            <EditableBlock editing={editMode} label="Pazar / bağlam büyüklüğü" value={getExtra("market-size")} placeholder="Bu alan ne kadar büyük, niş mi geniş mi, talep nereden doğuyor?" onChange={(v) => setExtra("market-size", v)} />
-            <EditableBlock editing={editMode} label="Mevcut alternatifler" value={getExtra("alternatives")} placeholder="Kullanıcı bugün bunu hangi araç, alışkanlık veya manuel süreçle çözüyor?" onChange={(v) => setExtra("alternatives", v)} />
-            <EditableBlock editing={editMode} label="Fırsat penceresi" value={getExtra("opportunity")} placeholder="Neden şimdi? Teknoloji, davranış, pazar veya dağıtım tarafında hangi pencere var?" onChange={(v) => setExtra("opportunity", v)} />
+            <EditableBlock editing={editMode} label="Pazar / bağlam büyüklüğü" value={getExtra("market-size")} placeholder="Bu alan ne kadar büyük, niş mi geniş mi, talep nereden doğuyor?" onChange={(v) => setExtra("market-size", v)} hidden={hiddenFields.includes("market-size")} onDelete={() => setConfirmFieldDelete({ id: "market-size", isCustom: false, label: "Pazar / bağlam büyüklüğü" })} />
+            <EditableBlock editing={editMode} label="Mevcut alternatifler" value={getExtra("alternatives")} placeholder="Kullanıcı bugün bunu hangi araç, alışkanlık veya manuel süreçle çözüyor?" onChange={(v) => setExtra("alternatives", v)} hidden={hiddenFields.includes("alternatives")} onDelete={() => setConfirmFieldDelete({ id: "alternatives", isCustom: false, label: "Mevcut alternatifler" })} />
+            <EditableBlock editing={editMode} label="Fırsat penceresi" value={getExtra("opportunity")} placeholder="Neden şimdi? Teknoloji, davranış, pazar veya dağıtım tarafında hangi pencere var?" onChange={(v) => setExtra("opportunity", v)} hidden={hiddenFields.includes("opportunity")} onDelete={() => setConfirmFieldDelete({ id: "opportunity", isCustom: false, label: "Fırsat penceresi" })} />
           </div>
         );
       case "competitors":
         return (
           <div className="space-y-7">
-            <EditableBlock editing={editMode} label="Doğrudan rakipler" value={getExtra("direct-competitors")} placeholder="Aynı problemi benzer biçimde çözen ürünler / kişiler / hizmetler…" onChange={(v) => setExtra("direct-competitors", v)} />
-            <EditableBlock editing={editMode} label="Dolaylı rakipler" value={getExtra("indirect-competitors")} placeholder="Excel, Notion, WhatsApp, manuel takip, ajans, danışman gibi alternatif davranışlar…" onChange={(v) => setExtra("indirect-competitors", v)} />
-            <EditableBlock editing={editMode} label="Farklılaşma" value={getExtra("differentiation")} placeholder="Neyi daha net, hızlı, düşük sürtünmeli veya daha güvenilir yapıyorsun?" onChange={(v) => setExtra("differentiation", v)} />
-            <EditableBlock editing={editMode} label="Savunulabilirlik" value={getExtra("moat")} placeholder="Veri, dağıtım, topluluk, marka, iş akışı entegrasyonu gibi avantajlar…" onChange={(v) => setExtra("moat", v)} />
+            <EditableBlock editing={editMode} label="Doğrudan rakipler" value={getExtra("direct-competitors")} placeholder="Aynı problemi benzer biçimde çözen ürünler / kişiler / hizmetler…" onChange={(v) => setExtra("direct-competitors", v)} hidden={hiddenFields.includes("direct-competitors")} onDelete={() => setConfirmFieldDelete({ id: "direct-competitors", isCustom: false, label: "Doğrudan rakipler" })} />
+            <EditableBlock editing={editMode} label="Dolaylı rakipler" value={getExtra("indirect-competitors")} placeholder="Excel, Notion, WhatsApp, manuel takip, ajans, danışman gibi alternatif davranışlar…" onChange={(v) => setExtra("indirect-competitors", v)} hidden={hiddenFields.includes("indirect-competitors")} onDelete={() => setConfirmFieldDelete({ id: "indirect-competitors", isCustom: false, label: "Dolaylı rakipler" })} />
+            <EditableBlock editing={editMode} label="Farklılaşma" value={getExtra("differentiation")} placeholder="Neyi daha net, hızlı, düşük sürtünmeli veya daha güvenilir yapıyorsun?" onChange={(v) => setExtra("differentiation", v)} hidden={hiddenFields.includes("differentiation")} onDelete={() => setConfirmFieldDelete({ id: "differentiation", isCustom: false, label: "Farklılaşma" })} />
+            <EditableBlock editing={editMode} label="Savunulabilirlik" value={getExtra("moat")} placeholder="Veri, dağıtım, topluluk, marka, iş akışı entegrasyonu gibi avantajlar…" onChange={(v) => setExtra("moat", v)} hidden={hiddenFields.includes("moat")} onDelete={() => setConfirmFieldDelete({ id: "moat", isCustom: false, label: "Savunulabilirlik" })} />
           </div>
         );
       case "marketing":
         return (
           <div className="space-y-7">
-            <EditableBlock editing={editMode} label="Kanal stratejisi" value={getExtra("channels")} placeholder="Organik arama, sosyal medya, topluluk, partnerlik, reklam, e-posta, etkinlik…" onChange={(v) => setExtra("channels", v)} />
-            <EditableBlock editing={editMode} label="Mesaj / yaratıcı açı" value={getExtra("message")} placeholder="İnsanların ilgisini çekecek ana vaat, içerik açısı veya reklam fikri ne?" onChange={(v) => setExtra("message", v)} />
-            <EditableBlock editing={editMode} label="Deneme kampanyası" value={getExtra("campaign")} placeholder="İlk test kampanyası nasıl olacak? Bütçe, hedef, süre, ölçüm…" onChange={(v) => setExtra("campaign", v)} />
+            <EditableBlock editing={editMode} label="Kanal stratejisi" value={getExtra("channels")} placeholder="Organik arama, sosyal medya, topluluk, partnerlik, reklam, e-posta, etkinlik…" onChange={(v) => setExtra("channels", v)} hidden={hiddenFields.includes("channels")} onDelete={() => setConfirmFieldDelete({ id: "channels", isCustom: false, label: "Kanal stratejisi" })} />
+            <EditableBlock editing={editMode} label="Mesaj / yaratıcı açı" value={getExtra("message")} placeholder="İnsanların ilgisini çekecek ana vaat, içerik açısı veya reklam fikri ne?" onChange={(v) => setExtra("message", v)} hidden={hiddenFields.includes("message")} onDelete={() => setConfirmFieldDelete({ id: "message", isCustom: false, label: "Mesaj / yaratıcı açı" })} />
+            <EditableBlock editing={editMode} label="Deneme kampanyası" value={getExtra("campaign")} placeholder="İlk test kampanyası nasıl olacak? Bütçe, hedef, süre, ölçüm…" onChange={(v) => setExtra("campaign", v)} hidden={hiddenFields.includes("campaign")} onDelete={() => setConfirmFieldDelete({ id: "campaign", isCustom: false, label: "Deneme kampanyası" })} />
           </div>
         );
       case "metrics":
         return (
           <div className="space-y-7">
-            <EditableBlock editing={editMode} label="Birincil metrik" value={getExtra("primary-metric")} placeholder="Bu projenin gerçekten çalıştığını hangi tek metrik gösterir?" onChange={(v) => setExtra("primary-metric", v)} />
-            <EditableBlock editing={editMode} label="İkincil sinyaller" value={getExtra("secondary-metrics")} placeholder="Retention, dönüşüm, tekrar kullanım, katılım, memnuniyet, teslim süresi…" onChange={(v) => setExtra("secondary-metrics", v)} />
-            <EditableBlock editing={editMode} label="Risk göstergeleri" value={getExtra("risk-signals")} placeholder="Hangi sinyaller projenin yanlış yolda olduğunu gösterir?" onChange={(v) => setExtra("risk-signals", v)} />
+            <EditableBlock editing={editMode} label="Birincil metrik" value={getExtra("primary-metric")} placeholder="Bu projenin gerçekten çalıştığını hangi tek metrik gösterir?" onChange={(v) => setExtra("primary-metric", v)} hidden={hiddenFields.includes("primary-metric")} onDelete={() => setConfirmFieldDelete({ id: "primary-metric", isCustom: false, label: "Birincil metrik" })} />
+            <EditableBlock editing={editMode} label="İkincil sinyaller" value={getExtra("secondary-metrics")} placeholder="Retention, dönüşüm, tekrar kullanım, katılım, memnuniyet, teslim süresi…" onChange={(v) => setExtra("secondary-metrics", v)} hidden={hiddenFields.includes("secondary-metrics")} onDelete={() => setConfirmFieldDelete({ id: "secondary-metrics", isCustom: false, label: "İkincil sinyaller" })} />
+            <EditableBlock editing={editMode} label="Risk göstergeleri" value={getExtra("risk-signals")} placeholder="Hangi sinyaller projenin yanlış yolda olduğunu gösterir?" onChange={(v) => setExtra("risk-signals", v)} hidden={hiddenFields.includes("risk-signals")} onDelete={() => setConfirmFieldDelete({ id: "risk-signals", isCustom: false, label: "Risk göstergeleri" })} />
           </div>
         );
       case "materials":
         return (
           <div className="space-y-7">
-            <EditableBlock editing={editMode} label="Gerekli kaynaklar" value={getExtra("materials")} placeholder="Materyal, rezervasyon, doküman, ekipman, kişi, bağlantı veya hazırlık listesi…" onChange={(v) => setExtra("materials", v)} />
-            <EditableBlock editing={editMode} label="Kontrol listesi" value={getExtra("checklist")} placeholder="Başlamadan önce kapanması gereken maddeler…" onChange={(v) => setExtra("checklist", v)} />
+            <EditableBlock editing={editMode} label="Gerekli kaynaklar" value={getExtra("materials")} placeholder="Materyal, rezervasyon, doküman, ekipman, kişi, bağlantı veya hazırlık listesi…" onChange={(v) => setExtra("materials", v)} hidden={hiddenFields.includes("materials")} onDelete={() => setConfirmFieldDelete({ id: "materials", isCustom: false, label: "Gerekli kaynaklar" })} />
+            <EditableBlock editing={editMode} label="Kontrol listesi" value={getExtra("checklist")} placeholder="Başlamadan önce kapanması gereken maddeler…" onChange={(v) => setExtra("checklist", v)} hidden={hiddenFields.includes("checklist")} onDelete={() => setConfirmFieldDelete({ id: "checklist", isCustom: false, label: "Kontrol listesi" })} />
           </div>
         );
       case "ops":
