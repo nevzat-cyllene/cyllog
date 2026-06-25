@@ -549,8 +549,6 @@ export function ProjectDetail({
                     <button
                       onClick={() => activateSection(item.id)}
                       onDoubleClick={() => startRenameSection(item.id, item.label)}
-                      onMouseEnter={() => previewSection(item.id)}
-                      onMouseLeave={clearSidebarHover}
                       className={cn(
                         "group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-[13.5px] transition-all duration-150 ease-[cubic-bezier(.2,.8,.2,1)]",
                         editMode && "pr-9",
@@ -1427,10 +1425,30 @@ function EditableBlock({
 
   return (
     <section className={cn("relative", className)}>
-      <h2 className="flex items-center gap-2 text-[14px] font-bold text-ink/90">
-        <span className="h-4 w-[3px] rounded-full bg-accent/80" />
-        {label}
-      </h2>
+      <div className="flex items-center gap-2">
+        <span className="h-4 w-[3px] rounded-full bg-accent/80 shrink-0" />
+        {editing ? (
+          <input
+            defaultValue={label}
+            className="text-[14px] font-bold text-ink/90 bg-transparent border-none p-0 focus:outline-none focus:ring-0 w-full"
+            onKeyDown={(e) => {
+              if (e.key === "Backspace" && !e.currentTarget.value.trim() && onSilentDelete) {
+                e.preventDefault();
+                onSilentDelete();
+              }
+            }}
+            onBlur={(e) => {
+              if (!e.target.value.trim() && onSilentDelete) {
+                onSilentDelete();
+              } else {
+                e.target.value = label;
+              }
+            }}
+          />
+        ) : (
+          <h2 className="text-[14px] font-bold text-ink/90">{label}</h2>
+        )}
+      </div>
       {editing ? (
         <div className="mt-1.5 pl-[11px]">
           <textarea
@@ -1439,6 +1457,12 @@ function EditableBlock({
               e.target.style.height = "auto";
               e.target.style.height = e.target.scrollHeight + "px";
               onChange(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Backspace" && !e.currentTarget.value && onSilentDelete) {
+                e.preventDefault();
+                onSilentDelete();
+              }
             }}
             onBlur={(e) => {
               if (!e.target.value.trim() && onSilentDelete) {
