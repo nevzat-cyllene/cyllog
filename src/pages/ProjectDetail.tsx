@@ -196,7 +196,7 @@ export function ProjectDetail({
 }) {
   const { getProject, updateProject, deleteProject, settings } = useData();
   const project = getProject(projectId);
-  const [editMode, setEditMode] = useState(false);
+  const editMode = true;
   const baseSections = useMemo(() => projectSections(project?.type ?? "other"), [project?.type]);
   const [activeSection, setActiveSection] = useState<SectionId>("vision");
   const sidebarHoverTimer = useRef<number | null>(null);
@@ -474,20 +474,7 @@ export function ProjectDetail({
 
       {/* Floating Actions */}
       <div className="fixed right-6 top-3 z-50 flex items-center gap-2">
-        <Button
-          variant={editMode ? "primary" : "soft"}
-          size="md"
-          onClick={() => setEditMode((v) => !v)}
-          className={cn(
-            "shadow-soft backdrop-blur-md transition-all border",
-            editMode
-              ? "border-transparent shadow-[0_4px_24px_-8px_rgba(96,165,250,0.6)]"
-              : "border-line bg-panel/88 hover:border-accent/35"
-          )}
-        >
-          {editMode ? <Check size={16} strokeWidth={2.5} /> : <Edit3 size={16} />}
-          {editMode ? "Kaydet" : "Düzenle"}
-        </Button>
+
         <Button 
           variant={editMode ? "outline" : "primary"} 
           size="md" 
@@ -509,6 +496,7 @@ export function ProjectDetail({
           <div className="min-w-0 flex-1">
             <input
               value={p.title}
+              spellCheck={false}
               onChange={(e) => set("title", e.target.value)}
               readOnly={!editMode}
               placeholder="Proje adı"
@@ -519,6 +507,7 @@ export function ProjectDetail({
             />
             <input
               value={p.tagline}
+              spellCheck={false}
               onChange={(e) => set("tagline", e.target.value)}
               readOnly={!editMode}
               placeholder={editMode ? "Kısa bilgi (örn. bu proje ne için var?)" : ""}
@@ -568,6 +557,7 @@ export function ProjectDetail({
                       {editingSectionId === item.id ? (
                         <input
                           autoFocus
+                          spellCheck={false}
                           value={editingSectionName}
                           onChange={(e) => setEditingSectionName(e.target.value)}
                           onBlur={() => saveSectionRename(item.id, item.isCustom)}
@@ -1430,6 +1420,7 @@ function EditableBlock({
         {editing ? (
           <input
             defaultValue={label}
+            spellCheck={false}
             className="text-[14px] font-bold text-ink/90 bg-transparent border-none p-0 focus:outline-none focus:ring-0 w-full"
             onChange={(e) => {
               if (!e.target.value.trim() && onDelete) {
@@ -1452,6 +1443,7 @@ function EditableBlock({
         <div className="mt-1.5 pl-[11px]">
           <textarea
             value={value}
+            spellCheck={false}
             onChange={(e) => {
               e.target.style.height = "auto";
               e.target.style.height = e.target.scrollHeight + "px";
