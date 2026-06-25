@@ -1408,7 +1408,7 @@ function EditableBlock({
   value,
   placeholder,
   onChange,
-  onSilentDelete,
+  onDelete,
   hidden,
   className,
 }: {
@@ -1417,7 +1417,7 @@ function EditableBlock({
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
-  onSilentDelete?: () => void;
+  onDelete?: () => void;
   hidden?: boolean;
   className?: string;
 }) {
@@ -1432,13 +1432,13 @@ function EditableBlock({
             defaultValue={label}
             className="text-[14px] font-bold text-ink/90 bg-transparent border-none p-0 focus:outline-none focus:ring-0 w-full"
             onChange={(e) => {
-              if (!e.target.value.trim() && onSilentDelete) {
-                onSilentDelete();
+              if (!e.target.value.trim() && onDelete) {
+                onDelete();
               }
             }}
             onBlur={(e) => {
-              if (!e.target.value.trim() && onSilentDelete) {
-                onSilentDelete();
+              if (!e.target.value.trim() && onDelete) {
+                onDelete();
               } else {
                 e.target.value = label;
               }
@@ -1456,13 +1456,13 @@ function EditableBlock({
               e.target.style.height = "auto";
               e.target.style.height = e.target.scrollHeight + "px";
               onChange(e.target.value);
-              if (!e.target.value.trim() && onSilentDelete) {
-                onSilentDelete();
+              if (!e.target.value.trim() && onDelete) {
+                onDelete();
               }
             }}
             onBlur={(e) => {
-              if (!e.target.value.trim() && onSilentDelete) {
-                onSilentDelete();
+              if (!e.target.value.trim() && onDelete) {
+                onDelete();
               }
             }}
             placeholder={placeholder}
