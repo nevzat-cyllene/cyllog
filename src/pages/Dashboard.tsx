@@ -16,8 +16,8 @@ import { Badge, Button, Card, EmptyState, ProgressBar, Stat } from "../component
 import { addDaysKey, dateKey, formatMedium, greeting, relativeDay } from "../lib/date";
 import { STATUS_META, scienceNoteOfDay } from "../lib/content";
 import { computeStreak, periodStats, routineScore } from "../lib/insights";
+import { cn } from "../utils/cn";
 import { ParticleField } from "../components/ParticleField";
-import Strands from "../components/Strands";
 
 export function Dashboard({
   onOpenProject,
@@ -49,27 +49,7 @@ export function Dashboard({
   return (
     <div className="space-y-5">
       <section className="relative overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,var(--color-panel)_0%,var(--color-canvas2)_54%,rgba(96,165,250,.08)_100%)] shadow-[0_22px_76px_-64px_rgba(2,8,23,.72)] ring-1 ring-line/25">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-60">
-          <Strands
-            colors={["#1326c5","#0908e8","#0805e3"]}
-            count={3}
-            speed={0.5}
-            amplitude={1}
-            waviness={1}
-            thickness={0.7}
-            glow={2.6}
-            taper={3}
-            spread={1}
-            intensity={0.6}
-            saturation={1.5}
-            opacity={1}
-            scale={1.5}
-            glass={false}
-            refraction={1}
-            dispersion={1}
-            glassSize={1}
-          />
-        </div>
+        <ParticleField className="opacity-90" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(255,255,255,.07),transparent_36%,rgba(96,165,250,.07))]" />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
 
