@@ -137,7 +137,7 @@ function Shell() {
 
           {!isProjectView && (
             <div className="mt-12 flex flex-col items-center gap-3 pb-8 text-center lg:hidden">
-              <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-28 opacity-90 transition-opacity hover:opacity-100">
+              <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-36 opacity-90 transition-opacity hover:opacity-100">
                 <CylleneTechLogo />
               </a>
               <div className="text-[10px] text-faint leading-tight">
