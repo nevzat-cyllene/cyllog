@@ -693,25 +693,15 @@ export function ProjectDetail({
     return (
       <div className="mt-8 space-y-7 pt-2">
         {fields.map(f => (
-          <div key={f.id} className="relative group">
+          <div key={f.id} className="relative">
             <EditableBlock
               editing={editMode}
               label={f.label}
               value={getExtra(f.id)}
               placeholder="Bu alan için notlar..."
               onChange={(v) => setExtra(f.id, v)}
+              onDelete={() => setExtra("sectionCustomFields", sectionCustomFields.filter(x => x.id !== f.id) as any)}
             />
-            {editMode && (
-              <button
-                onClick={() => {
-                  setExtra("sectionCustomFields", sectionCustomFields.filter(x => x.id !== f.id) as any);
-                }}
-                className="absolute -right-3 top-0 opacity-0 group-hover:opacity-100 p-1 text-faint hover:text-red-500 transition-all"
-                title="Alanı sil"
-              >
-                <X size={14} />
-              </button>
-            )}
           </div>
         ))}
         {editMode && (
@@ -1300,6 +1290,7 @@ function EditableBlock({
   value,
   placeholder,
   onChange,
+  onDelete,
   minHeight = "min-h-[120px]",
   className,
 }: {
@@ -1308,14 +1299,27 @@ function EditableBlock({
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
+  onDelete?: () => void;
   minHeight?: string;
   className?: string;
 }) {
   if (editing) {
     return (
-      <Field label={label} className={className}>
+      <div className={cn("group block space-y-1.5", className)}>
+        <div className="flex items-center justify-between text-[13px] font-medium text-muted">
+          <span>{label}</span>
+          {onDelete && (
+            <button
+              onClick={onDelete}
+              className="opacity-0 group-hover:opacity-100 text-[11.5px] font-medium text-faint transition-all px-2 py-0.5 rounded-md hover:bg-black/5 hover:text-ink dark:hover:bg-white/10"
+              title="Alanı sil"
+            >
+              Kaldır
+            </button>
+          )}
+        </div>
         <Textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={minHeight} />
-      </Field>
+      </div>
     );
   }
   const text = value.trim();
