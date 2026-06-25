@@ -221,6 +221,8 @@ export function ProjectDetail({
   const [expandedBudgetId, setExpandedBudgetId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmProjectDelete, setConfirmProjectDelete] = useState(false);
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
+  const [editingSectionName, setEditingSectionName] = useState("");
 
   useEffect(() => {
     return () => {
@@ -256,9 +258,30 @@ export function ProjectDetail({
   const customSections: { id: string; label: string }[] = Array.isArray(p.sectionData?.customSections) ? p.sectionData!.customSections : [];
   
   const allSections = [
-    ...baseSections.filter((s) => !hiddenSections.includes(s.id)),
+    ...baseSections.filter((s) => !hiddenSections.includes(s.id)).map(s => ({
+      ...s,
+      label: getExtra(`section-name-${s.id}`) || s.label
+    })),
     ...customSections.map(s => ({ id: s.id, label: s.label, icon: FileText as any, isCustom: true }))
   ];
+
+  const startRenameSection = (id: string, currentLabel: string) => {
+    if (!editMode) setEditMode(true);
+    setEditingSectionId(id);
+    setEditingSectionName(currentLabel);
+  };
+
+  const saveSectionRename = (id: string, isCustom: boolean | undefined) => {
+    const trimmed = editingSectionName.trim();
+    if (trimmed) {
+      if (isCustom) {
+        setExtra("customSections", customSections.map(s => s.id === id ? { ...s, label: trimmed } : s) as any);
+      } else {
+        setExtra(`section-name-${id}`, trimmed);
+      }
+    }
+    setEditingSectionId(null);
+  };
 
   const clearSidebarHover = () => {
     if (sidebarHoverTimer.current !== null) {
@@ -487,6 +510,7 @@ export function ProjectDetail({
                   <div key={item.id} className="relative group w-full">
                     <button
                       onClick={() => activateSection(item.id)}
+                      onDoubleClick={() => startRenameSection(item.id, item.label)}
                       onMouseEnter={() => previewSection(item.id)}
                       onMouseLeave={clearSidebarHover}
                       className={cn(
@@ -505,7 +529,23 @@ export function ProjectDetail({
                       >
                         <Icon size={14} />
                       </span>
-                      <span>{item.label}</span>
+                      {editingSectionId === item.id ? (
+                        <input
+                          autoFocus
+                          value={editingSectionName}
+                          onChange={(e) => setEditingSectionName(e.target.value)}
+                          onBlur={() => saveSectionRename(item.id, item.isCustom)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveSectionRename(item.id, item.isCustom);
+                            if (e.key === "Escape") setEditingSectionId(null);
+                          }}
+                          className="w-full bg-transparent outline-none ring-1 ring-accent/50 rounded px-1"
+                          onClick={(e) => e.stopPropagation()}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                        />
+                      ) : (
+                        <span className="truncate">{item.label}</span>
+                      )}
                     </button>
                     {editMode && (
                       <div className="absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1">
@@ -534,16 +574,28 @@ export function ProjectDetail({
                             </button>
                           </>
                         ) : (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setConfirmDeleteId(item.id);
-                            }}
-                            className="grid h-6 w-6 place-items-center rounded-md border border-red-500/20 bg-red-500/10 text-[12px] text-red-500 shadow-sm transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
-                            title={item.isCustom ? "Alanı Sil" : "Alanı Gizle"}
-                          >
-                            <Trash2 size={12} />
-                          </button>
+                          <>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startRenameSection(item.id, item.label);
+                              }}
+                              className="grid h-6 w-6 place-items-center rounded-md border border-line bg-panel text-faint shadow-sm transition-colors hover:text-ink"
+                              title="Yeniden adlandır"
+                            >
+                              <Edit3 size={12} />
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteId(item.id);
+                              }}
+                              className="grid h-6 w-6 place-items-center rounded-md border border-red-500/20 bg-red-500/10 text-[12px] text-red-500 shadow-sm transition-colors hover:border-red-500 hover:bg-red-500 hover:text-white"
+                              title={item.isCustom ? "Alanı Sil" : "Alanı Gizle"}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </>
                         )}
                       </div>
                     )}
