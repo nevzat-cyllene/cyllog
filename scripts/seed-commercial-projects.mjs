@@ -279,8 +279,24 @@ const commercialProjects = [
   },
 ];
 
+const originalProjectGoals = {
+  "Cyllene Lex": "Avukatların dava dosyası, müvekkil, duruşma, süre, e-tebligat, evrak, dilekçe taslağı ve ofis iş akışını tek panelden yönetmesini sağlamak. AI burada “avukat yerine karar veren” değil; evrak özetleyen, süre hatırlatan, dilekçe taslağı oluşturan, dosya içi arama yapan yardımcıdır.",
+  "Roj Match / Heval Chat": "Kürtçe konuşan veya Kürt kültürüyle bağını korumak isteyen 18+ kullanıcılar için güvenli, saygılı, modern, kültürel bağlama duyarlı dating ve sosyal tanışma uygulaması yapmak.",
+  "Cyllene Agency Intelligence": "Ajansların müşterilerine daha profesyonel, estetik, AI destekli, kaynaklı ve stratejik rapor sunmasını sağlamak.",
+  "Cyllene Clinic Scribe": "Kliniklerin hasta ön kayıt, randevu öncesi bilgi toplama, görüşme özeti, işlem sonrası takip ve hasta dosyası notlarını düzenlemesini sağlamak.",
+  "Cyllene Tender Radar": "Firmaların kendilerine uygun ihaleleri, şartnameleri, son tarihleri ve fırsatları takip edip AI ile özetlemesini sağlamak.",
+  "Cyllene BuildOps": "Küçük/orta ölçekli müteahhitlerin şantiye, taşeron, malzeme, hakediş, günlük iş ilerleme, fotoğraf ve masraf takibini tek sistemden yapmasını sağlamak.",
+  "Cyllene Ledger": "Küçük işletmelerin alacak, borç, masraf, evrak, fatura hatırlatma, tahsilat ve günlük kasa düzenini basit bir AI destekli panelle yönetmesini sağlamak.",
+  "Cyllene Atlas": "Bir işletmenin şehir, ilçe, rakip, müşteri, reklam, trend ve lokasyon verisini okuyup haftalık karar raporu üretmek.",
+  "Cyllene Real Estate Locus": "Bir mahalle, cadde veya yatırım bölgesinin emlak değerini lokasyon, işletme yoğunluğu, çevre hizmetleri, ulaşım, arama ilgisi ve risk sinyalleriyle analiz etmek.",
+  "Cyllene Sentinel": "Uydu, hava, kuraklık, yangın ve arazi verilerini kullanarak çiftçilere, ziraat mühendislerine, kooperatiflere ve belediyelere saha zekâsı sağlamak.",
+  "Cyllene Export Radar": "KOBİ’lere ve üreticilere hangi ürünü hangi pazara satabileceklerini veriyle analiz etmek.",
+  "Cyllene Media Lens": "Haber, medya ve kamusal anlatı akışını analiz ederek konu, aktör, ton, risk, söylem ve gündem değişimlerini görselleştirmek.",
+};
+
 function toProject(definition, existingId) {
   const now = new Date().toISOString();
+  const originalGoal = originalProjectGoals[definition.title];
   const customSections = [
     { id: "custom_mvp", label: "MVP kapsamı" },
     { id: "custom_flow", label: "Sistem akışı" },
@@ -289,6 +305,9 @@ function toProject(definition, existingId) {
   return {
     id: existingId || randomUUID(),
     ...definition,
+    description: originalGoal
+      ? `Proje amacı:\n${originalGoal}\n\nTeknik / ürün özeti:\n${definition.description}`
+      : definition.description,
     type: definition.title.includes("Roj Match") ? "app" : "saas",
     spent: null,
     currency: "₺",

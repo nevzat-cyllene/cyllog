@@ -39,6 +39,7 @@ import {
   Card,
   Field,
   Input,
+  Modal,
   ProgressBar,
   Select,
   Slider,
