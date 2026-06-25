@@ -716,44 +716,52 @@ export function ProjectDetail({
                   const detail = getExtra(`budget-detail-${item.id}`).trim();
                   const expanded = expandedBudgetId === item.id;
                   return editMode ? (
-                    <div key={item.id} className="flex items-center gap-2 px-2 py-2">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-canvas2 text-faint">
-                        <Coins size={14} />
-                      </span>
+                    <div key={item.id} className="flex flex-col gap-2 px-2 py-2 border-b border-line last:border-0">
+                      <div className="flex items-center gap-2">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-canvas2 text-faint">
+                          <Coins size={14} />
+                        </span>
+                        <Input
+                          value={item.label}
+                          onChange={(e) => updateBudgetItem(item.id, { label: e.target.value })}
+                          aria-label="Bütçe kalemi adı"
+                          className="min-w-0 flex-1"
+                        />
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.amount}
+                          onChange={(e) => updateBudgetItem(item.id, { amount: Math.max(0, Number(e.target.value) || 0) })}
+                          aria-label="Bütçe kalemi tutarı"
+                          className="w-32 shrink-0"
+                        />
+                        <Select
+                          value={item.currency}
+                          onChange={(e) => updateBudgetItem(item.id, { currency: e.target.value })}
+                          aria-label="Para birimi"
+                          className="w-20 shrink-0"
+                        >
+                          {CURRENCIES.map((currency) => (
+                            <option key={currency} value={currency}>{currency}</option>
+                          ))}
+                        </Select>
+                        <button
+                          type="button"
+                          onClick={() => removeBudgetItem(item.id)}
+                          className="shrink-0 p-2 text-faint transition-colors hover:text-accent2"
+                          title="Kalemi sil"
+                          aria-label={`${item.label} kalemini sil`}
+                        >
+                          <X size={15} />
+                        </button>
+                      </div>
                       <Input
-                        value={item.label}
-                        onChange={(e) => updateBudgetItem(item.id, { label: e.target.value })}
-                        aria-label="Bütçe kalemi adı"
-                        className="min-w-0 flex-1"
+                        value={detail}
+                        onChange={(e) => setExtra(`budget-detail-${item.id}`, e.target.value)}
+                        placeholder="Kalemle ilgili detay/not (örn. tek seferlik abonelik, aylık ücret...)"
+                        className="text-[13px] h-8 bg-canvas2/50"
                       />
-                      <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={item.amount}
-                        onChange={(e) => updateBudgetItem(item.id, { amount: Math.max(0, Number(e.target.value) || 0) })}
-                        aria-label="Bütçe kalemi tutarı"
-                        className="w-32 shrink-0"
-                      />
-                      <Select
-                        value={item.currency}
-                        onChange={(e) => updateBudgetItem(item.id, { currency: e.target.value })}
-                        aria-label="Para birimi"
-                        className="w-20 shrink-0"
-                      >
-                        {CURRENCIES.map((currency) => (
-                          <option key={currency} value={currency}>{currency}</option>
-                        ))}
-                      </Select>
-                      <button
-                        type="button"
-                        onClick={() => removeBudgetItem(item.id)}
-                        className="shrink-0 p-2 text-faint transition-colors hover:text-accent2"
-                        title="Kalemi sil"
-                        aria-label={`${item.label} kalemini sil`}
-                      >
-                        <X size={15} />
-                      </button>
                     </div>
                   ) : (
                     <div key={item.id} className="py-2">
@@ -821,6 +829,16 @@ export function ProjectDetail({
                   </Button>
                 </div>
               )}
+            </div>
+
+            <div className="pt-6 mt-6 border-t border-line">
+              <EditableBlock 
+                editing={editMode} 
+                label="Gelir Modeli & Finansal Notlar" 
+                value={getExtra("finance-notes")} 
+                placeholder="Gelir beklentisi, sponsorluk, fon bulma planları veya diğer finansal detaylar buraya eklenebilir..." 
+                onChange={(v) => setExtra("finance-notes", v)} 
+              />
             </div>
           </div>
         );
