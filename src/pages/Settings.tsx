@@ -165,6 +165,9 @@ export function Settings() {
           <Button variant="soft" size="md" onClick={saveProfile} disabled={profile.loading || profile.saving}>
             {profile.saving ? <Spinner /> : <User size={15} />} Profili kaydet
           </Button>
+          <Button variant="danger" size="md" onClick={async () => { await supabase.auth.signOut(); }} disabled={profile.loading}>
+            Çıkış yap
+          </Button>
           {profile.msg && <span className="text-[12px] text-muted">{profile.msg}</span>}
         </div>
       </Card>
