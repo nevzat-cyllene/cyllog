@@ -1431,9 +1431,8 @@ function EditableBlock({
           <input
             defaultValue={label}
             className="text-[14px] font-bold text-ink/90 bg-transparent border-none p-0 focus:outline-none focus:ring-0 w-full"
-            onKeyDown={(e) => {
-              if (e.key === "Backspace" && !e.currentTarget.value.trim() && onSilentDelete) {
-                e.preventDefault();
+            onChange={(e) => {
+              if (!e.target.value.trim() && onSilentDelete) {
                 onSilentDelete();
               }
             }}
@@ -1457,10 +1456,7 @@ function EditableBlock({
               e.target.style.height = "auto";
               e.target.style.height = e.target.scrollHeight + "px";
               onChange(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Backspace" && !e.currentTarget.value && onSilentDelete) {
-                e.preventDefault();
+              if (!e.target.value.trim() && onSilentDelete) {
                 onSilentDelete();
               }
             }}
