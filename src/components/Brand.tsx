@@ -22,13 +22,13 @@ export function Brand({
 }
 
 export function LogoMark({ compact }: { compact?: boolean }) {
-  const height = compact ? 48 : 44;
+  const height = compact ? 68 : 44;
   return (
     <img
       src="/logo-mark.png"
       alt="Cyllog Logo"
       className="block shrink-0 object-contain"
-      style={{ height, width: "auto", maxWidth: compact ? 56 : 52 }}
+      style={{ height, width: "auto" }}
     />
   );
 }
