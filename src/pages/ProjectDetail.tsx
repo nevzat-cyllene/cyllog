@@ -199,6 +199,7 @@ export function ProjectDetail({
   const editMode = true;
   const baseSections = useMemo(() => projectSections(project?.type ?? "other"), [project?.type]);
   const [activeSection, setActiveSection] = useState<SectionId>("vision");
+  const [mobileReading, setMobileReading] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const sidebarHoverTimer = useRef<number | null>(null);
   const [newMilestone, setNewMilestone] = useState("");
@@ -242,6 +243,11 @@ export function ProjectDetail({
       }
     };
   }, []);
+
+  useEffect(() => {
+    setMobileReading(false);
+    setActiveSection("vision");
+  }, [projectId]);
 
   if (!project) {
     return (
@@ -314,10 +320,27 @@ export function ProjectDetail({
   const activateSection = (section: SectionId) => {
     clearSidebarHover();
     setActiveSection(section);
+    const isMobile = window.matchMedia("(max-width: 1023px)").matches;
+    if (isMobile) {
+      setMobileReading(true);
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+  };
+
+  const selectSectionTab = (section: SectionId) => {
+    clearSidebarHover();
+    setActiveSection(section);
     requestAnimationFrame(() => {
-      if (window.matchMedia("(max-width: 1023px)").matches) {
-        contentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+      contentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  const showSectionList = () => {
+    setMobileReading(false);
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     });
   };
 
@@ -345,7 +368,7 @@ export function ProjectDetail({
     const id = `custom_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
     setExtra("customSections", [...customSections, { id, label: t }] as any);
     setNewSectionName("");
-    setActiveSection(id);
+    activateSection(id);
   };
 
   const removeCustomSection = (id: string) => {
@@ -533,23 +556,34 @@ export function ProjectDetail({
           </div>
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
-          <aside className="sticky top-[52px] z-30 mt-2 bg-canvas/95 px-4 backdrop-blur-md lg:top-[76px] lg:mt-5 lg:bg-transparent lg:px-0 lg:pl-5 lg:backdrop-blur-none lg:-mt-[42px] lg:translate-x-6">
-            <div className="flex gap-2 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] lg:flex-col lg:overflow-visible lg:pb-0 lg:space-y-1 [&::-webkit-scrollbar]:hidden">
+        <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+          {mobileReading && (
+            <div className="sticky top-[52px] z-20 -mx-2 border-b border-line bg-canvas/95 px-2 py-2 backdrop-blur-md lg:hidden">
+              <SectionTabBar
+                sections={allSections}
+                activeId={activeSection}
+                onSelect={selectSectionTab}
+                onShowList={showSectionList}
+              />
+            </div>
+          )}
+
+          <aside className={cn("mt-5 pl-5 lg:-mt-[42px] lg:translate-x-6 lg:pl-0", mobileReading && "hidden lg:block")}>
+            <div className="sticky top-[76px] space-y-1">
               {allSections.map((item) => {
                 const Icon = item.icon;
                 const active = item.id === activeSection;
                 return (
-                  <div key={item.id} className="relative group shrink-0 lg:w-full">
+                  <div key={item.id} className="relative group w-full">
                     <button
                       onClick={() => activateSection(item.id)}
                       onDoubleClick={() => startRenameSection(item.id, item.label)}
                       className={cn(
-                        "group flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13px] transition-all duration-150 ease-[cubic-bezier(.2,.8,.2,1)] lg:gap-3 lg:text-[13.5px]",
+                        "group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-[13.5px] transition-all duration-150 ease-[cubic-bezier(.2,.8,.2,1)]",
                         editMode && "pr-9",
                         active
-                          ? "border-accent/24 bg-panel2/90 text-ink shadow-[0_12px_32px_-24px_rgba(96,165,250,.68)] lg:translate-x-1 lg:bg-panel2/85 lg:shadow-[0_18px_48px_-38px_rgba(96,165,250,.68)]"
-                          : "border-line/60 bg-panel/50 text-muted hover:border-accent/24 hover:bg-panel2/70 hover:text-ink lg:border-transparent lg:bg-transparent lg:hover:translate-x-0.5"
+                          ? "translate-x-1 border-accent/24 bg-panel2/85 text-ink shadow-[0_18px_48px_-38px_rgba(96,165,250,.68)]"
+                          : "border-transparent text-muted hover:translate-x-0.5 hover:border-accent/24 hover:bg-panel2/70 hover:text-ink"
                       )}
                     >
                       <span
@@ -576,7 +610,7 @@ export function ProjectDetail({
                           onDoubleClick={(e) => e.stopPropagation()}
                         />
                       ) : (
-                        <span className="max-w-[9.5rem] truncate whitespace-nowrap lg:max-w-none">{item.label}</span>
+                        <span className="truncate">{item.label}</span>
                       )}
                     </button>
                     {editMode && (
@@ -666,7 +700,7 @@ export function ProjectDetail({
 
           <div
             ref={contentRef}
-            className="relative mx-auto w-full max-w-3xl flex scroll-mt-[118px] flex-col min-h-[70vh] lg:translate-x-10 lg:scroll-mt-[76px]"
+            className="relative mx-auto w-full max-w-3xl flex scroll-mt-[52px] flex-col min-h-[70vh] lg:translate-x-10 lg:scroll-mt-[76px]"
           >
             <div className="flex-1">
               <NotionContent
@@ -674,6 +708,7 @@ export function ProjectDetail({
                 section={activeSection}
                 guide={guide}
                 editMode={editMode}
+                compact={mobileReading}
                 render={() => (
                   <div className="flex flex-col">
                     {renderSection()}
@@ -1367,28 +1402,81 @@ export function ProjectDetail({
   }
 }
 
+function SectionTabBar({
+  sections,
+  activeId,
+  onSelect,
+  onShowList,
+}: {
+  sections: { id: string; label: string }[];
+  activeId: string;
+  onSelect: (id: string) => void;
+  onShowList: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={onShowList}
+        className="shrink-0 rounded-lg border border-line bg-panel/80 px-2.5 py-1.5 text-[11px] font-semibold text-muted transition-colors hover:border-accent/30 hover:text-ink"
+      >
+        Bölümler
+      </button>
+      <div className="flex flex-1 gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {sections.map((section) => {
+          const active = section.id === activeId;
+          return (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() => onSelect(section.id)}
+              className={cn(
+                "shrink-0 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors",
+                active
+                  ? "border-accent/30 bg-accent/12 text-accent"
+                  : "border-line/70 bg-panel/50 text-muted hover:border-accent/20 hover:text-ink"
+              )}
+            >
+              {section.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function NotionContent({
   section,
   guide,
   editMode,
+  compact,
   render,
 }: {
   section: SectionId;
   guide: ReturnType<typeof projectGuide>;
   editMode: boolean;
+  compact?: boolean;
   render: () => React.ReactNode;
 }) {
   return (
     <article className="mx-auto w-full max-w-3xl animate-fade">
-      <header className="mb-8">
+      <header className={cn("mb-8", compact && "mb-5 lg:mb-8")}>
         <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent/80">
           {sectionLabel(section)}
         </div>
-        <h1 className="mt-2 font-display text-4xl font-semibold leading-[1.1] tracking-[-0.04em]">
+        <h1
+          className={cn(
+            "mt-2 font-display font-semibold leading-[1.1] tracking-[-0.04em]",
+            compact ? "text-2xl lg:text-4xl" : "text-4xl"
+          )}
+        >
           {sectionTitle(section, guide)}
         </h1>
         {sectionSubtitle(section, guide) && (
-          <p className="mt-3 text-[15px] leading-relaxed text-muted">{sectionSubtitle(section, guide)}</p>
+          <p className={cn("mt-3 leading-relaxed text-muted", compact ? "text-[14px] lg:text-[15px]" : "text-[15px]")}>
+            {sectionSubtitle(section, guide)}
+          </p>
         )}
         {!editMode && (
           <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-line bg-canvas2/45 px-3 py-1 text-[11px] text-faint">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookPlus, ChevronDown, FolderPlus, Moon, Plus, Sun } from "lucide-react";
+import { BookPlus, ChevronDown, FolderPlus, Moon, Plus, Settings, Sun } from "lucide-react";
 import { Button } from "./ui";
 import { formatLong, weekdayLong, dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
@@ -12,6 +12,7 @@ export function Topbar({
   theme,
   onToggleTheme,
   onHome,
+  onOpenSettings,
 }: {
   title: string;
   onNewProject: () => void;
@@ -19,6 +20,7 @@ export function Topbar({
   theme: "dark" | "light";
   onToggleTheme: () => void;
   onHome: () => void;
+  onOpenSettings: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -46,6 +48,16 @@ export function Topbar({
       </div>
 
       <div className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onOpenSettings}
+          aria-label="Ayarlar"
+          className="lg:hidden"
+        >
+          <Settings size={18} />
+        </Button>
+
         <Button
           variant="ghost"
           size="icon"

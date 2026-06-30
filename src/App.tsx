@@ -120,6 +120,7 @@ function Shell() {
               theme={settings.theme}
               onToggleTheme={toggleTheme}
               onHome={() => navigate("dashboard")}
+              onOpenSettings={() => navigate("settings")}
             />
           )}
 
