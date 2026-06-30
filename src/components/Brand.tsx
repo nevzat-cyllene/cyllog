@@ -22,7 +22,7 @@ export function Brand({
 }
 
 export function LogoMark({ compact }: { compact?: boolean }) {
-  const height = compact ? 41 : 26;
+  const height = compact ? 33 : 26;
   return (
     <img
       src="/logo-mark.png"
