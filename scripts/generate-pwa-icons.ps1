@@ -1,7 +1,7 @@
 # Cyllog PWA icon generator — square PNGs from public/logo.png (maskable 16% padding)
 param(
   [string]$OutDir = (Join-Path $PSScriptRoot "..\public"),
-  [string]$LogoPath = (Join-Path $PSScriptRoot "..\public\logo.png")
+  [string]$LogoPath = (Join-Path $PSScriptRoot "..\public\logo-mark.png")
 )
 
 Add-Type -AssemblyName System.Drawing

@@ -25,9 +25,9 @@ export function LogoMark({ compact }: { compact?: boolean }) {
   const height = compact ? 48 : 44;
   return (
     <img
-      src="/logo.png"
+      src="/logo-mark.png"
       alt="Cyllog Logo"
-      className="block shrink-0 bg-transparent object-contain"
+      className="block shrink-0 object-contain"
       style={{ height, width: "auto", maxWidth: compact ? 56 : 52 }}
     />
   );
