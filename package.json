@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "seed:cyllene": "node scripts/seed-cyllene-flow.mjs",
-    "seed:commercial-projects": "node scripts/seed-commercial-projects.mjs"
+    "seed:commercial-projects": "node scripts/seed-commercial-projects.mjs",
+    "pwa:icons": "powershell -ExecutionPolicy Bypass -File scripts/generate-pwa-icons.ps1"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",

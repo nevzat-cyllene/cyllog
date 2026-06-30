@@ -103,7 +103,7 @@ export function MobileNav({
   onNavigate: (view: View) => void;
 }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-panel/92 backdrop-blur-xl lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-panel/92 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] lg:hidden">
       {ITEMS.map((it) => {
         const active = nav.view === it.view || (it.view === "projects" && nav.view === "project");
         const Icon = it.icon;

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="64" y1="48" x2="448" y2="464" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0b1224"/>
+      <stop offset="0.55" stop-color="#122a52"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="256" y1="96" x2="256" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#93c5fd" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#2563eb" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="176" y1="144" x2="336" y2="368" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#dbeafe"/>
+      <stop offset="1" stop-color="#60a5fa"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="248" r="168" fill="url(#glow)"/>
+  <!-- Cyllog "C" mark  maskable safe zone: content within ~68% center -->
+  <path
+    d="M332 168c-22-18-50-28-80-28-74 0-134 60-134 134s60 134 134 134c30 0 58-10 80-28"
+    stroke="url(#mark)"
+    stroke-width="44"
+    stroke-linecap="round"
+    fill="none"
+  />
+  <circle cx="332" cy="168" r="10" fill="#bfdbfe"/>
+</svg>

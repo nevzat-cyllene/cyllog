@@ -16,6 +16,7 @@ import { Analytics } from "./pages/Analytics";
 import { Settings } from "./pages/Settings";
 import { cn } from "./utils/cn";
 import { CylleneTechLogo } from "./components/CylleneTechLogo";
+import { InstallAppHint } from "./components/InstallAppHint";
 
 function Shell() {
   const { settings, updateSettings, addProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
@@ -136,7 +137,13 @@ function Shell() {
           </div>
 
           {!isProjectView && (
-            <div className="mt-12 flex flex-col items-center gap-3 pb-8 text-center lg:hidden">
+            <div className="mt-6 lg:hidden">
+              <InstallAppHint />
+            </div>
+          )}
+
+          {!isProjectView && (
+            <div className="mt-8 flex flex-col items-center gap-3 pb-8 text-center lg:hidden">
               <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-36 opacity-90 transition-opacity hover:opacity-100">
                 <CylleneTechLogo />
               </a>
@@ -172,9 +179,15 @@ function getToday(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function appPathname(): string {
+  const path = window.location.pathname.replace(/\/+$/, "");
+  return path || "/";
+}
+
 export default function App() {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [pathname, setPathname] = useState(appPathname);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -191,6 +204,32 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    const syncPath = () => setPathname(appPathname());
+    window.addEventListener("popstate", syncPath);
+    return () => window.removeEventListener("popstate", syncPath);
+  }, []);
+
+  useEffect(() => {
+    if (loading) return;
+
+    if (pathname === "/open") {
+      window.location.replace(session ? "/" : "/login");
+      return;
+    }
+
+    if (session && pathname === "/login") {
+      window.history.replaceState({}, "", "/");
+      setPathname("/");
+      return;
+    }
+
+    if (!session && pathname === "/") {
+      window.history.replaceState({}, "", "/login");
+      setPathname("/login");
+    }
+  }, [loading, session, pathname]);
+
   if (loading) {
     return <div className="min-h-screen bg-canvas grid place-items-center"><div className="animate-spin h-8 w-8 border-2 border-line2 border-t-accent rounded-full" /></div>;
   }
@@ -198,10 +237,19 @@ export default function App() {
   if (!session) {
     return (
       <div className="relative">
-        <Auth onAuthSuccess={() => {}} />
+        <Auth
+          onAuthSuccess={() => {
+            window.history.replaceState({}, "", "/");
+            setPathname("/");
+          }}
+        />
         {import.meta.env.DEV && (
           <button 
-            onClick={() => setSession({ user: { id: 'dev-bypass' } })}
+            onClick={() => {
+              setSession({ user: { id: "dev-bypass" } });
+              window.history.replaceState({}, "", "/");
+              setPathname("/");
+            }}
             className="absolute bottom-4 right-4 text-[11px] text-faint hover:text-ink px-3 py-1 border border-line rounded-md"
           >
             Bypass Auth (Dev)
