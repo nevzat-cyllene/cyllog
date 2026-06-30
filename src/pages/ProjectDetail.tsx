@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowLeft,
   Bot,
   CalendarClock,
   Check,
+  ChevronLeft,
   Coins,
   Copy,
   Edit3,
@@ -47,7 +47,7 @@ import {
 } from "../components/ui";
 import { cn } from "../utils/cn";
 import { projectGuide } from "../lib/projectGuides";
-import { Brand, LogoMark } from "../components/Brand";
+import { LogoMark } from "../components/Brand";
 
 interface ProjectSectionItem {
   id: string;
@@ -481,44 +481,37 @@ export function ProjectDetail({
     <div className="relative min-h-screen w-full bg-canvas">
       {editMode && <AmbientProjectShapes accent={p.accent} />}
 
-      {/* Floating Actions (Left) */}
-      <div className="fixed left-6 top-3 z-50 flex items-center gap-2">
+      {/* Top navigation */}
+      <div className="fixed inset-x-0 top-0 z-50 flex items-center justify-between gap-3 border-b border-line/50 bg-canvas/85 px-4 pb-2.5 pt-[max(10px,env(safe-area-inset-top))] backdrop-blur-md lg:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex shrink-0 items-center gap-0.5 rounded-lg py-1 pl-0.5 pr-1 text-[15px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
+          >
+            <ChevronLeft size={22} strokeWidth={2.25} className="-mr-0.5" />
+            <span>Projeler</span>
+          </button>
+          <button
+            type="button"
+            onClick={onHome}
+            className="hidden shrink-0 lg:block"
+            title="Ana sayfa"
+          >
+            <LogoMark />
+          </button>
+        </div>
         <button
-          onClick={onHome}
-          className="hidden shrink-0 lg:flex h-10 items-center justify-center rounded-xl border border-line bg-panel/88 px-3 shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85"
-          title="Ana Sayfa"
+          type="button"
+          onClick={onShare}
+          className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
         >
-          <Brand />
+          <Share2 size={17} strokeWidth={2} />
+          <span className="hidden sm:inline">Paylaş</span>
         </button>
-        <Button
-          variant="soft"
-          size="md"
-          onClick={onBack}
-          className="bg-panel/88 shadow-soft backdrop-blur-md border border-line hover:border-accent/35"
-        >
-          <ArrowLeft size={16} />
-          <span className="hidden sm:inline">Projeler</span>
-        </Button>
       </div>
 
-      {/* Floating Actions */}
-      <div className="fixed right-6 top-3 z-50 flex items-center gap-2">
-
-        <Button 
-          variant={editMode ? "outline" : "primary"} 
-          size="md" 
-          onClick={onShare} 
-          className={cn(
-            "shadow-soft backdrop-blur-md transition-all",
-            !editMode && "shadow-[0_4px_24px_-8px_rgba(96,165,250,0.6)]",
-            editMode && "bg-panel/88 border-line hover:border-accent/35"
-          )}
-        >
-          <Share2 size={16} /> <span className="hidden sm:inline">Paylaş</span>
-        </Button>
-      </div>
-
-      <div className="mx-auto flex h-full max-w-[1600px] flex-col gap-4 px-6 pb-24 pt-[34px] lg:px-10">
+      <div className="mx-auto flex h-full max-w-[1600px] flex-col gap-4 px-6 pb-24 pt-14 lg:px-10 lg:pt-16">
         {/* Top Bar (Notion-like project header) */}
         <div className="mx-auto flex w-full max-w-3xl translate-x-0 items-center gap-4 rounded-xl border border-line2/55 bg-canvas2/72 px-4 py-3 shadow-[0_18px_70px_-42px_rgba(2,8,23,.92)] backdrop-blur-md lg:translate-x-10">
           <ProjectLogo project={p} editMode={editMode} onChange={(url) => set("logo", url)} onUpload={onFileUpload} uploadState={uploadState} />

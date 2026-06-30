@@ -3,7 +3,7 @@ import { BookPlus, ChevronDown, FolderPlus, Moon, Plus, Settings, Sun } from "lu
 import { Button } from "./ui";
 import { formatLong, weekdayLong, dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
-import { Brand } from "./Brand";
+import { Brand, LogoMark } from "./Brand";
 
 export function Topbar({
   title,
@@ -36,8 +36,13 @@ export function Topbar({
   return (
     <header className="sticky top-0 z-30 -mx-4 mb-2 flex items-center justify-between gap-3 border-b border-line bg-canvas/80 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
       <div className="min-w-0 flex items-center gap-3">
-        <button onClick={onHome} className="rounded-2xl border border-transparent transition-colors hover:border-line2 hover:bg-panel2/50 lg:hidden">
-          <Brand compact className="p-1" />
+        <button
+          type="button"
+          onClick={onHome}
+          className="shrink-0 bg-transparent p-0 lg:hidden"
+          aria-label="Ana sayfa"
+        >
+          <LogoMark compact />
         </button>
         <div className="min-w-0">
           <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>

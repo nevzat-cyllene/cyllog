@@ -38,7 +38,7 @@ export function Sidebar({
     <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col border-r border-line bg-canvas/65 px-4 py-5 backdrop-blur-xl lg:flex">
       <button
         onClick={() => onNavigate("dashboard")}
-        className="rounded-2xl border border-line/50 bg-panel/35 px-2 py-1 text-left transition-all hover:border-line2 hover:bg-panel2/50"
+        className="px-0.5 py-1 text-left transition-opacity hover:opacity-85"
       >
         <Brand />
       </button>
