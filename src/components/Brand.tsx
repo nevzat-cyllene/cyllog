@@ -22,18 +22,13 @@ export function Brand({
 }
 
 export function LogoMark({ compact }: { compact?: boolean }) {
-  const size = compact ? 34 : 40;
+  const height = compact ? 36 : 44;
   return (
-    <div 
-      className="shrink-0 rounded-xl overflow-hidden shadow-soft border border-line flex items-center justify-center bg-canvas"
-      style={{ width: size, height: size }}
-    >
-      <img 
-        src="/logo.png" 
-        alt="Cyllog Logo" 
-        className="w-full h-full object-cover"
-        style={{ width: '100%', height: '100%' }}
-      />
-    </div>
+    <img
+      src="/logo.png"
+      alt="Cyllog Logo"
+      className="shrink-0 object-contain"
+      style={{ height, width: "auto", maxWidth: compact ? 40 : 52 }}
+    />
   );
 }
