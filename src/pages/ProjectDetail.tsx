@@ -485,7 +485,7 @@ export function ProjectDetail({
       <div className="fixed left-6 top-3 z-50 flex items-center gap-2">
         <button
           onClick={onHome}
-          className="shrink-0 flex h-10 items-center justify-center rounded-xl border border-line bg-panel/88 px-3 shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85"
+          className="hidden shrink-0 lg:flex h-10 items-center justify-center rounded-xl border border-line bg-panel/88 px-3 shadow-soft backdrop-blur-md transition-all hover:-translate-y-[1px] hover:border-accent/35 hover:bg-panel2/85"
           title="Ana Sayfa"
         >
           <Brand />
@@ -718,26 +718,27 @@ export function ProjectDetail({
               />
             </div>
             {editMode && (
-              <div className="mt-24 mb-4 flex items-center justify-between rounded-2xl border border-red-500/20 bg-red-500/5 px-6 py-5 shadow-sm">
-                <div>
-                  <h4 className="text-[14px] font-semibold text-red-500/90">Tehlikeli Bölge</h4>
-                  <p className="mt-1 text-[13px] text-muted">Bu projeyi ve içindeki tüm verileri kalıcı olarak siler.</p>
-                </div>
-                {confirmProjectDelete ? (
-                  <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => setConfirmProjectDelete(false)}>İptal</Button>
-                    <Button variant="danger" size="sm" onClick={() => {
-                      deleteProject(p.id);
-                      onBack();
-                    }} className="border-red-500/30 bg-red-500 text-white hover:bg-red-600">
-                      Evet, Kalıcı Olarak Sil
+              <div className="mt-16 mb-4 border-t border-line pt-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-[13px] leading-relaxed text-muted">
+                    Bu proje ve içindeki tüm veriler kalıcı olarak silinir.
+                  </p>
+                  {confirmProjectDelete ? (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => setConfirmProjectDelete(false)}>İptal</Button>
+                      <Button variant="danger" size="sm" onClick={() => {
+                        deleteProject(p.id);
+                        onBack();
+                      }} className="border-red-500/30 bg-red-500 text-white hover:bg-red-600">
+                        Evet, sil
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button variant="danger" size="md" onClick={() => setConfirmProjectDelete(true)} className="shrink-0 border-red-500/30 bg-transparent text-red-500 hover:bg-red-500/10">
+                      Projeyi sil
                     </Button>
-                  </div>
-                ) : (
-                  <Button variant="danger" size="md" onClick={() => setConfirmProjectDelete(true)} className="border-red-500/30 bg-panel text-red-500 hover:bg-red-500/10">
-                    Projeyi Sil
-                  </Button>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
