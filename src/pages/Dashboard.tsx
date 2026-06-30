@@ -62,7 +62,7 @@ export function Dashboard({
             </p>
             <h2 className="mt-5 max-w-4xl font-display text-3xl font-semibold leading-[1.06] tracking-normal sm:text-5xl lg:text-[56px]">
               Girdi, ritim ve çıktı izini
-              <br className="hidden sm:block" />
+              <br />
               <span className="grad-text-hero">aynı çalışma yüzeyinde birleştir.</span>
             </h2>
             <p className="mt-5 max-w-2xl text-sm leading-7 text-muted sm:text-[15px]">
