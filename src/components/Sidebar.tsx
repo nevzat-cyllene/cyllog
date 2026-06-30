@@ -103,7 +103,7 @@ export function MobileNav({
   onNavigate: (view: View) => void;
 }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-panel/92 backdrop-blur-xl pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-panel/96 shadow-[0_-10px_40px_-16px_rgba(2,8,23,.45)] backdrop-blur-xl pb-[env(safe-area-inset-bottom)] lg:hidden">
       {ITEMS.map((it) => {
         const active = nav.view === it.view || (it.view === "projects" && nav.view === "project");
         const Icon = it.icon;
@@ -112,12 +112,31 @@ export function MobileNav({
             key={it.view}
             onClick={() => onNavigate(it.view)}
             className={cn(
-              "flex flex-1 flex-col items-center gap-1 py-2.5 text-[10px] font-medium transition-colors",
-              active ? "text-accent" : "text-faint"
+              "relative flex min-h-[58px] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 transition-all",
+              active ? "text-accent" : "text-muted"
             )}
           >
-            <Icon size={20} />
-            {it.label}
+            {active && (
+              <span className="absolute inset-x-4 top-0 h-[2.5px] rounded-full bg-accent shadow-[0_0_14px_rgba(37,99,235,.55)]" />
+            )}
+            <span
+              className={cn(
+                "grid h-8 w-8 place-items-center rounded-xl transition-all",
+                active
+                  ? "bg-accent/12 text-accent shadow-[inset_0_0_0_1px_rgba(37,99,235,.18)]"
+                  : "text-muted"
+              )}
+            >
+              <Icon size={20} strokeWidth={active ? 2.25 : 2} />
+            </span>
+            <span
+              className={cn(
+                "text-[11px] font-semibold leading-none tracking-[-0.01em]",
+                active ? "text-ink" : "text-muted"
+              )}
+            >
+              {it.label}
+            </span>
           </button>
         );
       })}

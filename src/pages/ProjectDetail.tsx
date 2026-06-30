@@ -199,6 +199,7 @@ export function ProjectDetail({
   const editMode = true;
   const baseSections = useMemo(() => projectSections(project?.type ?? "other"), [project?.type]);
   const [activeSection, setActiveSection] = useState<SectionId>("vision");
+  const contentRef = useRef<HTMLDivElement>(null);
   const sidebarHoverTimer = useRef<number | null>(null);
   const [newMilestone, setNewMilestone] = useState("");
   const [newTag, setNewTag] = useState("");
@@ -313,6 +314,11 @@ export function ProjectDetail({
   const activateSection = (section: SectionId) => {
     clearSidebarHover();
     setActiveSection(section);
+    requestAnimationFrame(() => {
+      if (window.matchMedia("(max-width: 1023px)").matches) {
+        contentRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
   };
 
   const previewSection = (section: SectionId) => {
@@ -527,23 +533,23 @@ export function ProjectDetail({
           </div>
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <aside className="mt-5 pl-5 lg:-mt-[42px] lg:translate-x-6 lg:pl-0">
-            <div className="sticky top-[76px] space-y-1">
+        <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
+          <aside className="sticky top-[52px] z-30 mt-2 bg-canvas/95 px-4 backdrop-blur-md lg:top-[76px] lg:mt-5 lg:bg-transparent lg:px-0 lg:pl-5 lg:backdrop-blur-none lg:-mt-[42px] lg:translate-x-6">
+            <div className="flex gap-2 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] lg:flex-col lg:overflow-visible lg:pb-0 lg:space-y-1 [&::-webkit-scrollbar]:hidden">
               {allSections.map((item) => {
                 const Icon = item.icon;
                 const active = item.id === activeSection;
                 return (
-                  <div key={item.id} className="relative group w-full">
+                  <div key={item.id} className="relative group shrink-0 lg:w-full">
                     <button
                       onClick={() => activateSection(item.id)}
                       onDoubleClick={() => startRenameSection(item.id, item.label)}
                       className={cn(
-                        "group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-[13.5px] transition-all duration-150 ease-[cubic-bezier(.2,.8,.2,1)]",
+                        "group flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-[13px] transition-all duration-150 ease-[cubic-bezier(.2,.8,.2,1)] lg:gap-3 lg:text-[13.5px]",
                         editMode && "pr-9",
                         active
-                          ? "translate-x-1 border-accent/24 bg-panel2/85 text-ink shadow-[0_18px_48px_-38px_rgba(96,165,250,.68)]"
-                          : "border-transparent text-muted hover:translate-x-0.5 hover:border-accent/24 hover:bg-panel2/70 hover:text-ink"
+                          ? "border-accent/24 bg-panel2/90 text-ink shadow-[0_12px_32px_-24px_rgba(96,165,250,.68)] lg:translate-x-1 lg:bg-panel2/85 lg:shadow-[0_18px_48px_-38px_rgba(96,165,250,.68)]"
+                          : "border-line/60 bg-panel/50 text-muted hover:border-accent/24 hover:bg-panel2/70 hover:text-ink lg:border-transparent lg:bg-transparent lg:hover:translate-x-0.5"
                       )}
                     >
                       <span
@@ -570,7 +576,7 @@ export function ProjectDetail({
                           onDoubleClick={(e) => e.stopPropagation()}
                         />
                       ) : (
-                        <span className="truncate">{item.label}</span>
+                        <span className="max-w-[9.5rem] truncate whitespace-nowrap lg:max-w-none">{item.label}</span>
                       )}
                     </button>
                     {editMode && (
@@ -658,7 +664,10 @@ export function ProjectDetail({
             </div>
           </aside>
 
-          <div className="relative mx-auto w-full max-w-3xl flex flex-col min-h-[70vh] lg:translate-x-10">
+          <div
+            ref={contentRef}
+            className="relative mx-auto w-full max-w-3xl flex scroll-mt-[118px] flex-col min-h-[70vh] lg:translate-x-10 lg:scroll-mt-[76px]"
+          >
             <div className="flex-1">
               <NotionContent
                 key={activeSection}
