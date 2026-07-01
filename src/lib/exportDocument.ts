@@ -1,11 +1,10 @@
 import type { JournalEntry, Project } from "./types";
-import { TYPE_META, STATUS_META } from "./content";
 import { formatLong, weekdayLong, MONTHS_TR } from "./date";
+import { buildProjectDocument } from "./projectExport";
+import type { ExportSection } from "./exportTypes";
 
-export interface ExportSection {
-  heading?: string;
-  lines: string[];
-}
+export type { ExportSection, ExportSubsection } from "./exportTypes";
+export { buildProjectDocument };
 
 export function monthYearLabel(year: number, month: number): string {
   return `${MONTHS_TR[month - 1]} ${year}`;
@@ -79,93 +78,6 @@ export function buildJournalMonthDocument(entries: JournalEntry[], year: number,
   };
 }
 
-export function buildProjectDocument(project: Project): { title: string; sections: ExportSection[] } {
-  const sections: ExportSection[] = [
-    {
-      heading: "Özet",
-      lines: [
-        `Tür: ${TYPE_META[project.type] ?? project.type}`,
-        `Durum: ${STATUS_META[project.status]?.label ?? project.status}`,
-        `İlerleme: %${project.progress}`,
-        project.tagline ? `Kısa bilgi: ${project.tagline}` : "",
-        project.pitch ? `Pitch: ${project.pitch}` : "",
-        project.deadline ? `Hedef tarih: ${formatLong(project.deadline)}` : "",
-        `Bütçe: ${project.budget ?? "—"} ${project.currency} · Harcanan: ${project.spent ?? "—"}`,
-      ].filter(Boolean) as string[],
-    },
-    {
-      heading: "Amaç & vizyon",
-      lines: [
-        project.description ? `Açıklama: ${project.description}` : "",
-        project.successMetric ? `Başarı ölçüsü: ${project.successMetric}` : "",
-        project.positioning ? `Konumlandırma: ${project.positioning}` : "",
-      ].filter(Boolean) as string[],
-    },
-    {
-      heading: "Segment & ürün",
-      lines: [
-        project.problem ? `Problem: ${project.problem}` : "",
-        project.solution ? `Çözüm: ${project.solution}` : "",
-        project.audience ? `Hedef kitle: ${project.audience}` : "",
-        project.revenueModel ? `Değer / gelir modeli: ${project.revenueModel}` : "",
-        project.assumptions ? `Varsayımlar: ${project.assumptions}` : "",
-      ].filter(Boolean) as string[],
-    },
-  ];
-
-  if (project.milestones.length) {
-    sections.push({
-      heading: "Kilometre taşları",
-      lines: project.milestones.map((m) => `${m.done ? "[✓]" : "[ ]"} ${m.title}`),
-    });
-  }
-
-  if (project.budgetItems?.length) {
-    sections.push({
-      heading: "Bütçe kalemleri",
-      lines: project.budgetItems.map((b) => `• ${b.label}: ${b.amount.toLocaleString("tr-TR")} ${b.currency}`),
-    });
-  }
-
-  if (project.tags.length) {
-    sections.push({ heading: "Etiketler", lines: [project.tags.join(", ")] });
-  }
-
-  if (project.links.length) {
-    sections.push({
-      heading: "Bağlantılar",
-      lines: project.links.map((l) => `• ${l.label}: ${l.url}`),
-    });
-  }
-
-  if (project.attachments.length) {
-    sections.push({
-      heading: "Ekler",
-      lines: project.attachments.map((a) => `• [${a.kind}] ${a.title}${a.url ? ` — ${a.url}` : ""}`),
-    });
-  }
-
-  const sectionData = project.sectionData ?? {};
-  const extraKeys = Object.keys(sectionData).filter(
-    (k) => !k.startsWith("section-name-") && !["hiddenSections", "customSections", "sectionCustomFields", "hiddenFields"].includes(k) && sectionData[k]?.trim()
-  );
-  if (extraKeys.length) {
-    sections.push({
-      heading: "Ek alanlar",
-      lines: extraKeys.map((k) => `• ${k}: ${sectionData[k]}`),
-    });
-  }
-
-  if (project.notes) {
-    sections.push({ heading: "Notlar", lines: [project.notes] });
-  }
-
-  return {
-    title: `Cyllog Proje — ${project.title || "İsimsiz proje"}`,
-    sections,
-  };
-}
-
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -181,14 +93,28 @@ export function sectionsToHtml(title: string, sections: ExportSection[]): string
   for (const section of sections) {
     if (section.heading) {
       parts.push(
-        `<h2 style="font-family:'Segoe UI',Arial,sans-serif;font-size:16px;font-weight:600;margin:22px 0 8px;color:#111;">${escapeHtml(section.heading)}</h2>`
+        `<h2 style="font-family:'Segoe UI',Arial,sans-serif;font-size:17px;font-weight:700;margin:24px 0 10px;color:#111;">${escapeHtml(section.heading)}</h2>`
       );
     }
-    parts.push('<div style="font-family:\'Segoe UI\',Arial,sans-serif;font-size:13px;line-height:1.6;color:#222;">');
-    for (const line of section.lines) {
-      parts.push(`<p style="margin:5px 0;">${escapeHtml(line).replace(/\n/g, "<br/>")}</p>`);
+    if (section.subsections?.length) {
+      for (const sub of section.subsections) {
+        parts.push(
+          `<h3 style="font-family:'Segoe UI',Arial,sans-serif;font-size:14px;font-weight:600;margin:16px 0 6px;color:#222;">${escapeHtml(sub.heading)}</h3>`
+        );
+        parts.push('<div style="font-family:\'Segoe UI\',Arial,sans-serif;font-size:13px;line-height:1.6;color:#333;margin-bottom:10px;">');
+        for (const line of sub.lines) {
+          parts.push(`<p style="margin:4px 0;">${escapeHtml(line).replace(/\n/g, "<br/>")}</p>`);
+        }
+        parts.push("</div>");
+      }
     }
-    parts.push("</div>");
+    if (section.lines?.length) {
+      parts.push('<div style="font-family:\'Segoe UI\',Arial,sans-serif;font-size:13px;line-height:1.6;color:#222;">');
+      for (const line of section.lines) {
+        parts.push(`<p style="margin:5px 0;">${escapeHtml(line).replace(/\n/g, "<br/>")}</p>`);
+      }
+      parts.push("</div>");
+    }
   }
   return parts.join("\n");
 }
@@ -206,13 +132,30 @@ async function buildDocxParagraphs(title: string, sections: ExportSection[]) {
     if (section.heading) {
       children.push(
         new Paragraph({
-          children: [new TextRun({ text: section.heading, bold: true, size: 32 })],
-          spacing: { before: 280, after: 120 },
+          children: [new TextRun({ text: section.heading, bold: true, size: 34 })],
+          spacing: { before: 320, after: 140 },
         })
       );
     }
-    for (const line of section.lines) {
-      if (!line) continue;
+    if (section.subsections?.length) {
+      for (const sub of section.subsections) {
+        children.push(
+          new Paragraph({
+            children: [new TextRun({ text: sub.heading, bold: true, size: 28 })],
+            spacing: { before: 200, after: 80 },
+          })
+        );
+        for (const line of sub.lines) {
+          children.push(
+            new Paragraph({
+              children: [new TextRun({ text: line, size: 24 })],
+              spacing: { after: 80 },
+            })
+          );
+        }
+      }
+    }
+    for (const line of section.lines ?? []) {
       children.push(
         new Paragraph({
           children: [new TextRun({ text: line, size: 24 })],
