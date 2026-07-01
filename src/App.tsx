@@ -138,7 +138,7 @@ function Shell() {
               />
             )}
             {nav.view === "project" && nav.projectId && (
-              <ProjectDetail projectId={nav.projectId} onBack={() => navigate("projects")} onHome={() => navigate("dashboard")} onShare={() => openShare(nav.projectId!)} />
+              <ProjectDetail projectId={nav.projectId} onBack={() => navigate("projects")} onShare={() => openShare(nav.projectId!)} />
             )}
             {nav.view === "journal" && <Journal onOpenEntry={openEntry} />}
             {nav.view === "analytics" && <Analytics />}

@@ -175,71 +175,104 @@ function escapeHtml(text: string): string {
 }
 
 export function sectionsToHtml(title: string, sections: ExportSection[]): string {
-  const parts = [`<h1 style="font-family:Segoe UI,sans-serif;font-size:22px;">${escapeHtml(title)}</h1>`];
+  const parts = [
+    `<h1 style="font-family:'Segoe UI',Arial,sans-serif;font-size:22px;font-weight:600;margin:0 0 12px;color:#111;">${escapeHtml(title)}</h1>`,
+  ];
   for (const section of sections) {
     if (section.heading) {
-      parts.push(`<h2 style="font-family:Segoe UI,sans-serif;font-size:16px;margin-top:20px;">${escapeHtml(section.heading)}</h2>`);
+      parts.push(
+        `<h2 style="font-family:'Segoe UI',Arial,sans-serif;font-size:16px;font-weight:600;margin:22px 0 8px;color:#111;">${escapeHtml(section.heading)}</h2>`
+      );
     }
-    parts.push("<div style=\"font-family:Segoe UI,sans-serif;font-size:12px;line-height:1.55;\">");
+    parts.push('<div style="font-family:\'Segoe UI\',Arial,sans-serif;font-size:13px;line-height:1.6;color:#222;">');
     for (const line of section.lines) {
-      parts.push(`<p style="margin:4px 0;">${escapeHtml(line).replace(/\n/g, "<br/>")}</p>`);
+      parts.push(`<p style="margin:5px 0;">${escapeHtml(line).replace(/\n/g, "<br/>")}</p>`);
     }
     parts.push("</div>");
   }
   return parts.join("\n");
 }
 
-export async function downloadPdfDocument(title: string, sections: ExportSection[], filename: string): Promise<void> {
-  const { jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const margin = 16;
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const maxWidth = pageWidth - margin * 2;
-  let y = margin;
-
-  const ensureSpace = (height: number) => {
-    if (y + height > 285) {
-      doc.addPage();
-      y = margin;
-    }
-  };
-
-  const writeBlock = (text: string, opts?: { bold?: boolean; size?: number }) => {
-    const size = opts?.size ?? 11;
-    doc.setFontSize(size);
-    doc.setFont("helvetica", opts?.bold ? "bold" : "normal");
-    const wrapped = doc.splitTextToSize(text, maxWidth) as string[];
-    for (const line of wrapped) {
-      ensureSpace(size * 0.5);
-      doc.text(line, margin, y);
-      y += size * 0.45;
-    }
-  };
-
-  writeBlock(title, { bold: true, size: 17 });
-  y += 4;
+async function buildDocxParagraphs(title: string, sections: ExportSection[]) {
+  const { Paragraph, TextRun } = await import("docx");
+  const children = [
+    new Paragraph({
+      children: [new TextRun({ text: title, bold: true, size: 44 })],
+      spacing: { after: 240 },
+    }),
+  ];
 
   for (const section of sections) {
     if (section.heading) {
-      y += 3;
-      writeBlock(section.heading, { bold: true, size: 13 });
+      children.push(
+        new Paragraph({
+          children: [new TextRun({ text: section.heading, bold: true, size: 32 })],
+          spacing: { before: 280, after: 120 },
+        })
+      );
     }
     for (const line of section.lines) {
-      if (line) writeBlock(line);
+      if (!line) continue;
+      children.push(
+        new Paragraph({
+          children: [new TextRun({ text: line, size: 24 })],
+          spacing: { after: 100 },
+        })
+      );
     }
   }
 
-  doc.save(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+  return children;
 }
 
-export function downloadWordDocument(title: string, sections: ExportSection[], filename: string): void {
-  const html = sectionsToHtml(title, sections);
-  const doc = `<!DOCTYPE html><html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body>${html}</body></html>`;
-  const blob = new Blob(["\ufeff", doc], { type: "application/msword;charset=utf-8" });
+export async function downloadPdfDocument(title: string, sections: ExportSection[], filename: string): Promise<void> {
+  const { jsPDF } = await import("jspdf");
+
+  const container = window.document.createElement("div");
+  container.setAttribute("lang", "tr");
+  container.style.cssText = [
+    "position:fixed",
+    "left:-10000px",
+    "top:0",
+    "width:794px",
+    "padding:48px 56px",
+    "box-sizing:border-box",
+    "font-family:'Segoe UI',Arial,sans-serif",
+    "font-size:13px",
+    "line-height:1.6",
+    "color:#111",
+    "background:#fff",
+  ].join(";");
+  container.innerHTML = sectionsToHtml(title, sections);
+  window.document.body.appendChild(container);
+
+  try {
+    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    await doc.html(container, {
+      margin: [14, 14, 14, 14],
+      autoPaging: "text",
+      html2canvas: { scale: 2, useCORS: true, logging: false },
+      width: 182,
+    });
+    doc.save(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+  } finally {
+    window.document.body.removeChild(container);
+  }
+}
+
+export async function downloadWordDocument(title: string, sections: ExportSection[], filename: string): Promise<void> {
+  const { Document, Packer } = await import("docx");
+
+  const docx = new Document({
+    sections: [{ children: await buildDocxParagraphs(title, sections) }],
+  });
+
+  const blob = await Packer.toBlob(docx);
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
+  const a = window.document.createElement("a");
   a.href = url;
-  a.download = filename.endsWith(".doc") ? filename : `${filename}.doc`;
+  const base = filename.replace(/\.(docx?|DOCX?)$/i, "");
+  a.download = `${base}.docx`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -256,7 +289,7 @@ export async function exportJournalMonth(
   if (format === "pdf") {
     await downloadPdfDocument(doc.title, doc.sections, `${base}.pdf`);
   } else {
-    downloadWordDocument(doc.title, doc.sections, `${base}.doc`);
+    await downloadWordDocument(doc.title, doc.sections, `${base}.docx`);
   }
 }
 
@@ -267,6 +300,6 @@ export async function exportProject(project: Project, format: "pdf" | "word"): P
   if (format === "pdf") {
     await downloadPdfDocument(doc.title, doc.sections, `${base}.pdf`);
   } else {
-    downloadWordDocument(doc.title, doc.sections, `${base}.doc`);
+    await downloadWordDocument(doc.title, doc.sections, `${base}.docx`);
   }
 }

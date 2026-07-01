@@ -189,12 +189,10 @@ function ProjectLogo({
 export function ProjectDetail({
   projectId,
   onBack,
-  onHome,
   onShare,
 }: {
   projectId: string;
   onBack: () => void;
-  onHome: () => void;
   onShare: () => void;
 }) {
   const { getProject, updateProject, deleteProject, settings } = useData();
@@ -519,14 +517,6 @@ export function ProjectDetail({
           >
             <ChevronLeft size={22} strokeWidth={2.25} className="-mr-0.5" />
             <span>Projeler</span>
-          </button>
-          <button
-            type="button"
-            onClick={onHome}
-            className="hidden shrink-0 lg:block"
-            title="Ana sayfa"
-          >
-            <LogoMark />
           </button>
         </div>
         <div ref={exportRef} className="relative flex shrink-0 items-center gap-1">
