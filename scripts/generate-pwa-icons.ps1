@@ -1,7 +1,8 @@
-# Cyllog PWA icon generator — square PNGs from public/logo.png (maskable 16% padding)
+# Cyllog PWA icon generator — square PNGs from public/logo-mark.png
 param(
   [string]$OutDir = (Join-Path $PSScriptRoot "..\public"),
-  [string]$LogoPath = (Join-Path $PSScriptRoot "..\public\logo-mark.png")
+  [string]$LogoPath = (Join-Path $PSScriptRoot "..\public\logo-mark.png"),
+  [double]$LogoScale = 0.6
 )
 
 Add-Type -AssemblyName System.Drawing
@@ -24,7 +25,8 @@ function New-LogoIcon {
   try {
     $pad = [math]::Round($Size * 0.12)
     $inner = $Size - (2 * $pad)
-    $scale = [math]::Min($inner / $logo.Width, $inner / $logo.Height)
+    $fitScale = [math]::Min($inner / $logo.Width, $inner / $logo.Height)
+    $scale = $fitScale * $LogoScale
     $w = [math]::Round($logo.Width * $scale)
     $h = [math]::Round($logo.Height * $scale)
     $x = [math]::Round(($Size - $w) / 2)
