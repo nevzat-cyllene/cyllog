@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   CalendarClock,
   Coins,
+  FileUp,
   FolderKanban,
   ListChecks,
   Plus,
@@ -27,9 +28,11 @@ type Sort = "recent" | "progress" | "deadline";
 export function Projects({
   onOpenProject,
   onNewProject,
+  onImportProject,
 }: {
   onOpenProject: (id: string) => void;
   onNewProject: () => void;
+  onImportProject: () => void;
 }) {
   const { activeProjects } = useData();
   const [q, setQ] = useState("");
@@ -86,6 +89,9 @@ export function Projects({
               { value: "deadline", label: "Tarih" },
             ]}
           />
+          <Button variant="outline" size="md" onClick={onImportProject} className="shrink-0">
+            <FileUp size={16} /> <span className="hidden sm:inline">Dosyadan</span>
+          </Button>
           <Button variant="primary" size="md" onClick={onNewProject} className="shrink-0">
             <Plus size={16} /> <span className="hidden sm:inline">Yeni</span>
           </Button>

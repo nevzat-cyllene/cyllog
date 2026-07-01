@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   Coins,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -32,6 +33,7 @@ import {
 import { uploadProjectFile } from "../lib/supabase";
 import { formatLong } from "../lib/date";
 import { projectCoach } from "../lib/ai";
+import { exportProject } from "../lib/exportDocument";
 import { AIPanel } from "../components/AIPanel";
 import {
   Badge,
@@ -43,6 +45,7 @@ import {
   ProgressBar,
   Select,
   Slider,
+  Spinner,
   Textarea,
 } from "../components/ui";
 import { cn } from "../utils/cn";
@@ -200,6 +203,9 @@ export function ProjectDetail({
   const baseSections = useMemo(() => projectSections(project?.type ?? "other"), [project?.type]);
   const [activeSection, setActiveSection] = useState<SectionId>("vision");
   const [mobileReading, setMobileReading] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState<"pdf" | "word" | null>(null);
+  const exportRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const sidebarHoverTimer = useRef<number | null>(null);
   const [newMilestone, setNewMilestone] = useState("");
@@ -247,7 +253,19 @@ export function ProjectDetail({
   useEffect(() => {
     setMobileReading(false);
     setActiveSection("vision");
+    setExportOpen(false);
   }, [projectId]);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const close = (e: MouseEvent) => {
+      if (exportRef.current && !exportRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [exportOpen]);
 
   if (!project) {
     return (
@@ -264,6 +282,16 @@ export function ProjectDetail({
 
   const p = project;
   const guide = projectGuide(p.type);
+
+  const downloadProjectExport = async (format: "pdf" | "word") => {
+    setExportBusy(format);
+    try {
+      await exportProject(p, format);
+      setExportOpen(false);
+    } finally {
+      setExportBusy(null);
+    }
+  };
   const set = <K extends keyof typeof p>(k: K, v: (typeof p)[K]) =>
     updateProject(p.id, { [k]: v } as Partial<typeof p>);
   const getExtra = (key: string) => p.sectionData?.[key] ?? "";
@@ -501,14 +529,44 @@ export function ProjectDetail({
             <LogoMark />
           </button>
         </div>
-        <button
-          type="button"
-          onClick={onShare}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
-        >
-          <Share2 size={17} strokeWidth={2} />
-          <span className="hidden sm:inline">Paylaş</span>
-        </button>
+        <div ref={exportRef} className="relative flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setExportOpen((v) => !v)}
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
+          >
+            {exportBusy ? <Spinner className="h-4 w-4" /> : <Download size={17} strokeWidth={2} />}
+            <span className="hidden sm:inline">İndir</span>
+          </button>
+          {exportOpen && (
+            <div className="absolute right-0 top-full z-50 mt-1 min-w-[168px] overflow-hidden rounded-xl border border-line bg-panel p-1 shadow-[0_18px_50px_-24px_rgba(2,8,23,.85)]">
+              <button
+                type="button"
+                disabled={!!exportBusy}
+                onClick={() => downloadProjectExport("pdf")}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-canvas2 disabled:opacity-50"
+              >
+                <FileText size={15} className="text-faint" /> PDF indir
+              </button>
+              <button
+                type="button"
+                disabled={!!exportBusy}
+                onClick={() => downloadProjectExport("word")}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-canvas2 disabled:opacity-50"
+              >
+                <FileText size={15} className="text-faint" /> Word indir
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onShare}
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
+          >
+            <Share2 size={17} strokeWidth={2} />
+            <span className="hidden sm:inline">Paylaş</span>
+          </button>
+        </div>
       </div>
 
       <div className="mx-auto flex h-full max-w-[1600px] flex-col gap-4 px-6 pb-24 pt-14 lg:px-10 lg:pt-16">

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  BookOpen,
   Database,
   Download,
+  FileText,
   Palette,
   Plus,
   RefreshCw,
@@ -15,11 +17,17 @@ import { Button, Card, Field, Input, Segmented, Select, Spinner } from "../compo
 import { APP_NAME, APP_TAGLINE } from "../lib/content";
 import { supabase } from "../lib/supabase";
 import type { GoalCadence, GoalMode, TrackingGoal } from "../lib/types";
+import { MONTHS_TR } from "../lib/date";
+import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 
 export function Settings() {
   const { data, settings, updateSettings, exportData, importData, seedDemo, resetAll } = useData();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMsg, setImportMsg] = useState<string>("");
+  const now = new Date();
+  const [exportYear, setExportYear] = useState(now.getFullYear());
+  const [exportMonth, setExportMonth] = useState(now.getMonth() + 1);
+  const [exportBusy, setExportBusy] = useState<"pdf" | "word" | null>(null);
   const [goalDraft, setGoalDraft] = useState<{ label: string; target: string; cadence: GoalCadence; mode: GoalMode }>({
     label: "",
     target: "",
@@ -105,6 +113,18 @@ export function Settings() {
   };
 
   const removeGoal = (id: string) => updateSettings({ trackingGoals: settings.trackingGoals.filter((g) => g.id !== id) });
+
+  const yearOptions = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
+  const monthEntries = filterJournalByMonth(data.journal, exportYear, exportMonth);
+
+  const downloadJournal = async (format: "pdf" | "word") => {
+    setExportBusy(format);
+    try {
+      await exportJournalMonth(data.journal, exportYear, exportMonth, format);
+    } finally {
+      setExportBusy(null);
+    }
+  };
 
   const saveProfile = async () => {
     const firstName = profile.firstName.trim();
@@ -204,6 +224,40 @@ export function Settings() {
               <button onClick={() => removeGoal(goal.id)} className="text-faint hover:text-accent2"><X size={12} /></button>
             </div>
           ))}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <SectionTitle icon={<BookOpen size={16} />} title="Günlük dışa aktarma" />
+        <p className="mb-4 text-[12.5px] text-muted">
+          Seçtiğiniz aya ait tüm günlük kayıtlarını (uyku, ruh hali, rutinler, kitap okuma, değerlendirme vb.) tek dosya olarak indirin.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Yıl">
+            <Select value={exportYear} onChange={(e) => setExportYear(Number(e.target.value))}>
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Ay">
+            <Select value={exportMonth} onChange={(e) => setExportMonth(Number(e.target.value))}>
+              {MONTHS_TR.map((label, i) => (
+                <option key={label} value={i + 1}>{label}</option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <p className="mt-3 text-[12px] text-faint">
+          {monthYearLabel(exportYear, exportMonth)} · {monthEntries.length} kayıt
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="outline" size="md" onClick={() => downloadJournal("pdf")} disabled={!!exportBusy}>
+            {exportBusy === "pdf" ? <Spinner /> : <Download size={16} />} PDF indir
+          </Button>
+          <Button variant="outline" size="md" onClick={() => downloadJournal("word")} disabled={!!exportBusy}>
+            {exportBusy === "word" ? <Spinner /> : <FileText size={16} />} Word indir
+          </Button>
         </div>
       </Card>
 

@@ -8,6 +8,7 @@ import { Topbar } from "./components/Topbar";
 import { JournalEditor } from "./components/JournalEditor";
 import { ShareModal } from "./components/ShareModal";
 import { NewProjectWizard } from "./components/NewProjectWizard";
+import { ProjectImportModal } from "./components/ProjectImportModal";
 import { Dashboard } from "./pages/Dashboard";
 import { Projects } from "./pages/Projects";
 import { ProjectDetail } from "./pages/ProjectDetail";
@@ -38,6 +39,7 @@ function Shell() {
   const [editor, setEditor] = useState<{ open: boolean; entry: JournalEntry | null }>({ open: false, entry: null });
   const [share, setShare] = useState<{ open: boolean; project: Project | null }>({ open: false, project: null });
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   // Sync back/forward buttons
   useEffect(() => {
@@ -128,7 +130,13 @@ function Shell() {
             {nav.view === "dashboard" && (
               <Dashboard onOpenProject={openProject} onNewProject={startProject} onOpenEntry={openEntry} onNavigate={(v) => navigate(v)} />
             )}
-            {nav.view === "projects" && <Projects onOpenProject={openProject} onNewProject={startProject} />}
+            {nav.view === "projects" && (
+              <Projects
+                onOpenProject={openProject}
+                onNewProject={startProject}
+                onImportProject={() => setImportOpen(true)}
+              />
+            )}
             {nav.view === "project" && nav.projectId && (
               <ProjectDetail projectId={nav.projectId} onBack={() => navigate("projects")} onHome={() => navigate("dashboard")} onShare={() => openShare(nav.projectId!)} />
             )}
@@ -171,6 +179,13 @@ function Shell() {
       <ShareModal open={share.open} project={share.project} onClose={() => setShare((s) => ({ ...s, open: false }))} />
 
       <NewProjectWizard open={wizardOpen} onClose={() => setWizardOpen(false)} onCreate={createProject} />
+
+      <ProjectImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        settings={settings}
+        onCreate={createProject}
+      />
     </div>
   );
 }
