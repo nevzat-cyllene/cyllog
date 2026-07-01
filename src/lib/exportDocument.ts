@@ -226,35 +226,77 @@ async function buildDocxParagraphs(title: string, sections: ExportSection[]) {
 }
 
 export async function downloadPdfDocument(title: string, sections: ExportSection[], filename: string): Promise<void> {
-  const { jsPDF } = await import("jspdf");
+  const [{ jsPDF }, html2canvasMod] = await Promise.all([import("jspdf"), import("html2canvas")]);
+  const html2canvas = html2canvasMod.default;
 
   const container = window.document.createElement("div");
   container.setAttribute("lang", "tr");
-  container.style.cssText = [
-    "position:fixed",
-    "left:-10000px",
-    "top:0",
-    "width:794px",
-    "padding:48px 56px",
-    "box-sizing:border-box",
-    "font-family:'Segoe UI',Arial,sans-serif",
-    "font-size:13px",
-    "line-height:1.6",
-    "color:#111",
-    "background:#fff",
-  ].join(";");
+  Object.assign(container.style, {
+    position: "fixed",
+    left: "0",
+    top: "0",
+    width: "794px",
+    padding: "48px 56px",
+    boxSizing: "border-box",
+    fontFamily: "'Segoe UI', Arial, sans-serif",
+    fontSize: "13px",
+    lineHeight: "1.6",
+    color: "#111111",
+    background: "#ffffff",
+    visibility: "hidden",
+    pointerEvents: "none",
+    zIndex: "-1",
+  } as CSSStyleDeclaration);
   container.innerHTML = sectionsToHtml(title, sections);
   window.document.body.appendChild(container);
 
+  await new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+
   try {
-    const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-    await doc.html(container, {
-      margin: [14, 14, 14, 14],
-      autoPaging: "text",
-      html2canvas: { scale: 2, useCORS: true, logging: false },
-      width: 182,
+    const canvas = await html2canvas(container, {
+      scale: 2,
+      backgroundColor: "#ffffff",
+      useCORS: true,
+      logging: false,
+      width: 794,
+      windowWidth: 794,
+      onclone: (_doc, cloned) => {
+        cloned.style.visibility = "visible";
+        cloned.style.position = "static";
+        cloned.style.left = "0";
+        cloned.style.top = "0";
+        cloned.style.opacity = "1";
+        cloned.style.background = "#ffffff";
+        cloned.style.color = "#111111";
+      },
     });
-    doc.save(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
+
+    if (!canvas.width || !canvas.height) {
+      throw new Error("PDF oluşturulamadı: içerik boş.");
+    }
+
+    const pdf = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 12;
+    const contentWidth = pageWidth - margin * 2;
+    const imgData = canvas.toDataURL("image/png");
+    const imgHeight = (canvas.height * contentWidth) / canvas.width;
+    const printableHeight = pageHeight - margin * 2;
+
+    let offsetY = 0;
+    let page = 0;
+
+    while (offsetY < imgHeight) {
+      if (page > 0) pdf.addPage();
+      pdf.addImage(imgData, "PNG", margin, margin - offsetY, contentWidth, imgHeight);
+      offsetY += printableHeight;
+      page += 1;
+    }
+
+    pdf.save(filename.endsWith(".pdf") ? filename : `${filename}.pdf`);
   } finally {
     window.document.body.removeChild(container);
   }
