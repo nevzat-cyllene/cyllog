@@ -16,7 +16,7 @@ import { Analytics } from "./pages/Analytics";
 import { Settings } from "./pages/Settings";
 import { cn } from "./utils/cn";
 import { CylleneTechLogo } from "./components/CylleneTechLogo";
-import { InstallAppHint } from "./components/InstallAppHint";
+import { debugLog } from "./lib/debugLog";
 
 function Shell() {
   const { settings, updateSettings, addProject, updateProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
@@ -80,6 +80,14 @@ function Shell() {
   }, [getEntryByDate, settings]);
 
   const startProject = useCallback(() => {
+    // #region agent log
+    debugLog({
+      location: "App.tsx",
+      message: "startProject",
+      hypothesisId: "H6",
+      data: { innerWidth: window.innerWidth },
+    });
+    // #endregion
     setWizardOpen(true);
   }, []);
 

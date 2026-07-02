@@ -348,12 +348,29 @@ export function Modal({
   size?: "sm" | "md" | "lg" | "xl";
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const openedAtRef = useRef(0);
+  const scrollYRef = useRef(0);
 
   useEffect(() => {
     if (!open) return;
+
+    openedAtRef.current = Date.now();
+    scrollYRef.current = window.scrollY;
+    const body = document.body.style;
+    const prev = {
+      overflow: body.overflow,
+      position: body.position,
+      top: body.top,
+      width: body.width,
+    };
+    body.overflow = "hidden";
+    body.position = "fixed";
+    body.top = `-${scrollYRef.current}px`;
+    body.width = "100%";
+
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
+
     // #region agent log
     debugLog({
       location: "ui.tsx:Modal",
@@ -363,52 +380,79 @@ export function Modal({
     });
     const measure = () => {
       const rect = panelRef.current?.getBoundingClientRect();
+      const height = rect?.height ?? 0;
       debugLog({
         location: "ui.tsx:Modal",
         message: "modal panel measure",
         hypothesisId: "H2",
         data: {
-          height: rect?.height ?? 0,
+          height,
           width: rect?.width ?? 0,
           top: rect?.top ?? 0,
-          visible: (rect?.height ?? 0) > 40,
+          bottom: rect?.bottom ?? 0,
+          visible: height > 80,
         },
       });
+      if (panelRef.current && height < 80) {
+        panelRef.current.style.minHeight = "min(72dvh, 560px)";
+        debugLog({
+          location: "ui.tsx:Modal",
+          message: "modal panel minHeight forced",
+          hypothesisId: "H2",
+          data: { height },
+        });
+      }
     };
     requestAnimationFrame(() => requestAnimationFrame(measure));
     // #endregion
+
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      body.overflow = prev.overflow;
+      body.position = prev.position;
+      body.top = prev.top;
+      body.width = prev.width;
+      window.scrollTo(0, scrollYRef.current);
     };
   }, [open, onClose, size]);
 
   if (!open) return null;
+
   const widths = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
+
+  const handleBackdropClose = () => {
+    if (Date.now() - openedAtRef.current < 400) return;
+    onClose();
+  };
+
   return createPortal(
-    <div className="fixed inset-0 z-[200]">
-      <div className="absolute inset-0 z-0 bg-black/60" onClick={onClose} aria-hidden />
-      <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center overflow-y-auto overscroll-contain sm:items-center sm:p-4">
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          style={{ backgroundColor: "var(--color-panel)" }}
-          className={cn(
-            "pointer-events-auto relative w-full max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-bottom)-1rem))] overflow-y-auto rounded-t-3xl border border-line pb-[max(1rem,env(safe-area-inset-bottom))] shadow-soft sm:max-h-[90vh] sm:rounded-3xl sm:pb-0",
-            widths[size],
-            className
-          )}
+    <div className="fixed inset-0 z-[9999]">
+      <div className="absolute inset-0 bg-black/60" onClick={handleBackdropClose} aria-hidden />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        style={{
+          backgroundColor: "var(--color-panel)",
+          WebkitOverflowScrolling: "touch",
+        }}
+        className={cn(
+          "absolute inset-x-0 bottom-0 max-h-[92dvh] min-h-[min(72dvh,560px)] overflow-y-auto overscroll-contain rounded-t-3xl border border-line pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-18px_60px_rgba(0,0,0,.55)]",
+          "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[88vh] sm:min-h-0 sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:pb-0 sm:shadow-soft",
+          widths[size],
+          className
+        )}
+      >
+        <button
+          onClick={onClose}
+          className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-lg text-faint hover:bg-panel2 hover:text-ink"
+          aria-label="Kapat"
         >
-          <button
-            onClick={onClose}
-            className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-lg text-faint hover:bg-panel2 hover:text-ink"
-            aria-label="Kapat"
-          >
-            <X size={18} />
-          </button>
-          {children}
-        </div>
+          <X size={18} />
+        </button>
+        {children}
       </div>
     </div>,
     document.body

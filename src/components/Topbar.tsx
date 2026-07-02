@@ -82,9 +82,11 @@ export function Topbar({
           {menu && (
             <div className="absolute right-0 top-12 z-50 w-56 animate-pop overflow-hidden rounded-xl border border-line bg-panel p-1.5 shadow-soft">
               <button
-                onClick={() => {
+                type="button"
+                onPointerUp={(e) => {
+                  e.preventDefault();
                   setMenu(false);
-                  onNewEntry();
+                  window.setTimeout(() => onNewEntry(), 0);
                 }}
                 className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink hover:bg-panel2"
               >
@@ -95,9 +97,11 @@ export function Topbar({
                 </span>
               </button>
               <button
-                onClick={() => {
+                type="button"
+                onPointerUp={(e) => {
+                  e.preventDefault();
                   setMenu(false);
-                  onNewProject();
+                  window.setTimeout(() => onNewProject(), 0);
                 }}
                 className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink hover:bg-panel2"
               >
