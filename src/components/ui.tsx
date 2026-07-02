@@ -359,29 +359,33 @@ export function Modal({
   if (!open) return null;
   const widths = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-end justify-center sm:items-center">
+    <div className="fixed inset-0 z-[200] overflow-y-auto overscroll-contain">
+      {/* Not: backdrop-filter mobil GPU'larda üstteki katmanların boyanmasını engelleyebiliyor; düz koyu overlay kullanıyoruz. */}
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/60"
         onClick={onClose}
         aria-hidden
       />
-      <div
-        role="dialog"
-        aria-modal="true"
-        className={cn(
-          "relative z-10 m-0 w-full max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-[var(--color-panel)] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_40px_rgba(0,0,0,.35)] sm:m-4 sm:max-h-[90dvh] sm:rounded-3xl sm:pt-0 sm:shadow-soft",
-          widths[size],
-          className
-        )}
-      >
-        <button
-          onClick={onClose}
-          className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-lg text-faint hover:bg-panel2 hover:text-ink"
-          aria-label="Kapat"
+      <div className="relative flex min-h-full items-end justify-center sm:items-center sm:p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          style={{ backgroundColor: "var(--color-panel)" }}
+          className={cn(
+            "relative w-full rounded-t-3xl border border-line pb-[max(1rem,env(safe-area-inset-bottom))] shadow-soft sm:rounded-3xl sm:pb-0",
+            widths[size],
+            className
+          )}
         >
-          <X size={18} />
-        </button>
-        {children}
+          <button
+            onClick={onClose}
+            className="absolute right-3 top-3 z-20 grid h-8 w-8 place-items-center rounded-lg text-faint hover:bg-panel2 hover:text-ink"
+            aria-label="Kapat"
+          >
+            <X size={18} />
+          </button>
+          {children}
+        </div>
       </div>
     </div>,
     document.body

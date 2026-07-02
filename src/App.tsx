@@ -124,7 +124,7 @@ function Shell() {
   const isProjectView = nav.view === "project";
 
   return (
-    <div className="relative z-10 flex min-h-screen">
+    <div className="relative z-10 flex min-h-dvh">
       {!isProjectView && <Sidebar nav={nav} onNavigate={(v) => navigate(v)} />}
 
       <div className={cn("flex min-w-0 flex-1 flex-col", isProjectView ? "w-full" : "")}>

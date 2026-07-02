@@ -20,6 +20,7 @@ export type ProjectType =
   | "product"
   | "content"
   | "creator"
+  | "writing"
   | "research"
   | "education"
   | "lesson"

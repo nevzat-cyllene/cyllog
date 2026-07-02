@@ -33,6 +33,19 @@ function projectSectionDefs(type: ProjectType): SectionDef[] {
       { id: "notes", label: "Notlar" },
     ];
   }
+  if (type === "writing") {
+    return [
+      { id: "vision", label: "Tez & amaç" },
+      { id: "segment", label: "Okuyucu & yaklaşım" },
+      { id: "market", label: "Alan / benzer eserler" },
+      { id: "ops", label: "Bölüm planı & yazım" },
+      { id: "marketing", label: "Yayın & tanıtım" },
+      { id: "materials", label: "Kaynakça & araştırma" },
+      { id: "metrics", label: "Yazım ritmi & hedefler" },
+      { id: "media", label: "Ekler" },
+      { id: "notes", label: "Notlar" },
+    ];
+  }
   if (["creator", "content"].includes(type)) {
     return [
       { id: "vision", label: "İçerik amacı" },
@@ -247,6 +260,18 @@ function buildOpsSection(project: Project): ExportSection | null {
     subs.push({
       heading: "Kilometre taşları",
       lines: project.milestones.map((m) => `${m.done ? "[✓]" : "[ ]"} ${m.title}`),
+    });
+  }
+
+  const processTasks = asArray(
+    project.sectionData?.processTasks as unknown,
+    (v): v is { id: string; title: string; done: boolean } =>
+      !!v && typeof v === "object" && typeof (v as { title?: unknown }).title === "string"
+  );
+  if (processTasks.length) {
+    subs.push({
+      heading: "Süreç panosu",
+      lines: processTasks.map((t) => `${t.done ? "[✓]" : "[ ]"} ${t.title}`),
     });
   }
 

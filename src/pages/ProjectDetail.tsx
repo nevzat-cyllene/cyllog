@@ -88,6 +88,18 @@ function projectSections(type: ProjectType): ProjectSectionItem[] {
       { id: "media", label: "Ekler", icon: Paperclip },
       { id: "notes", label: "Notlar", icon: FileText },
     ];
+  } else if (type === "writing") {
+    sections = [
+      { id: "vision", label: "Tez & amaç", icon: NotebookText },
+      { id: "segment", label: "Okuyucu & yaklaşım", icon: Bot },
+      { id: "market", label: "Alan / benzer eserler", icon: FileText },
+      { id: "ops", label: "Bölüm planı & yazım", icon: CalendarClock },
+      { id: "marketing", label: "Yayın & tanıtım", icon: Share2 },
+      { id: "materials", label: "Kaynakça & araştırma", icon: Paperclip },
+      { id: "metrics", label: "Yazım ritmi & hedefler", icon: Bot },
+      { id: "media", label: "Ekler", icon: Paperclip },
+      { id: "notes", label: "Notlar", icon: FileText },
+    ];
   } else if (["creator", "content"].includes(type)) {
     sections = [
       { id: "vision", label: "İçerik amacı", icon: NotebookText },
@@ -208,6 +220,7 @@ export function ProjectDetail({
   const contentRef = useRef<HTMLDivElement>(null);
   const sidebarHoverTimer = useRef<number | null>(null);
   const [newMilestone, setNewMilestone] = useState("");
+  const [newProcessTask, setNewProcessTask] = useState("");
   const [newTag, setNewTag] = useState("");
   const [newSectionName, setNewSectionName] = useState("");
   const [newLink, setNewLink] = useState({ label: "", url: "" });
@@ -298,6 +311,7 @@ export function ProjectDetail({
     set("sectionData", { ...(p.sectionData ?? {}), [key]: value });
   const doneM = p.milestones.filter((m) => m.done).length;
 
+  const processTasks: { id: string; title: string; done: boolean }[] = Array.isArray(p.sectionData?.processTasks) ? (p.sectionData!.processTasks as any) : [];
   const hiddenSections: string[] = Array.isArray(p.sectionData?.hiddenSections) ? p.sectionData!.hiddenSections : [];
   const customSections: { id: string; label: string }[] = Array.isArray(p.sectionData?.customSections) ? p.sectionData!.customSections : [];
   const sectionCustomFields: { id: string; sectionId: string; label: string }[] = Array.isArray(p.sectionData?.sectionCustomFields) ? p.sectionData!.sectionCustomFields : [];
@@ -409,6 +423,19 @@ export function ProjectDetail({
     set("milestones", [...p.milestones, { id: cryptoId(), title: t, done: false }]);
     setNewMilestone("");
   };
+
+  const addProcessTask = () => {
+    const t = newProcessTask.trim();
+    if (!t) return;
+    setExtra("processTasks", [...processTasks, { id: cryptoId(), title: t, done: false }] as any);
+    setNewProcessTask("");
+  };
+
+  const toggleProcessTask = (id: string) =>
+    setExtra("processTasks", processTasks.map((x) => (x.id === id ? { ...x, done: !x.done } : x)) as any);
+
+  const removeProcessTask = (id: string) =>
+    setExtra("processTasks", processTasks.filter((x) => x.id !== id) as any);
 
   const addTag = () => {
     const t = newTag.trim().toLowerCase();
@@ -1259,6 +1286,53 @@ export function ProjectDetail({
               </div>
             )}
             <div>
+              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Süreç panosu</div>
+              <p className="mt-1 text-[12px] text-faint">
+                Aklına gelen adımı veya fikri anında yaz; sonra sıraya koy, bitirdikçe işaretle.
+              </p>
+              {editMode && (
+                <div className="mt-2 flex gap-2">
+                  <Input
+                    value={newProcessTask}
+                    onChange={(e) => setNewProcessTask(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && addProcessTask()}
+                    placeholder="Örn. renk paletini seç, logo taslağı çiz, 3 rakip incele…"
+                  />
+                  <Button variant="soft" size="icon" onClick={addProcessTask}>
+                    <Plus size={16} />
+                  </Button>
+                </div>
+              )}
+              {processTasks.length > 0 && (
+                <div className="mt-3 space-y-2">
+                  {processTasks.map((t) => (
+                    <div key={t.id} className="flex items-center gap-2.5 border-b border-line py-2">
+                      <button
+                        onClick={() => toggleProcessTask(t.id)}
+                        className={cn(
+                          "grid h-5 w-5 place-items-center rounded-md border transition-colors",
+                          t.done ? "border-accent bg-accent/15 text-accent" : "border-line2 text-transparent hover:border-accent"
+                        )}
+                      >
+                        <Check size={13} />
+                      </button>
+                      <span className={cn("flex-1 text-[14.5px]", t.done && "line-through text-muted")}>{t.title}</span>
+                      {editMode && (
+                        <button onClick={() => removeProcessTask(t.id)} className="text-faint hover:text-accent2">
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {processTasks.length > 0 && (
+                <p className="mt-2 text-[11px] text-faint">
+                  {processTasks.filter((t) => t.done).length}/{processTasks.length} tamamlandı
+                </p>
+              )}
+            </div>
+            <div>
               <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Etiketler</div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {p.tags.map((t) => (
@@ -1727,7 +1801,7 @@ function sectionSubtitle(section: SectionId, guide: ReturnType<typeof projectGui
   if (section === "competitors") return "doğrudan / dolaylı rakipler ve farklılaşma";
   if (section === "finance") return "maliyet, zaman ve kaynak görünürlüğü";
   if (section === "marketing") return "kanal, mesaj ve ilk test kampanyası";
-  if (section === "ops") return "ilerleme, kilometretaşları ve etiketler";
+  if (section === "ops") return "ilerleme, kilometre taşları, süreç panosu ve etiketler";
   if (section === "metrics") return "başarı sinyalleri ve risk göstergeleri";
   if (section === "materials") return "hazırlık listesi, rezervasyon, kaynak ve kontrol";
   if (section === "media") return "bağlantılar, notlar, görseller, belgeler";

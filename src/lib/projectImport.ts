@@ -3,7 +3,7 @@ import { hasGrok, askGrok } from "./ai";
 import { extractTextFromFile } from "./extractDocumentText";
 
 const PROJECT_TYPES: ProjectType[] = [
-  "saas", "app", "web", "product", "content", "creator", "research", "education",
+  "saas", "app", "web", "product", "content", "creator", "writing", "research", "education",
   "lesson", "event", "workshop", "community", "health", "career", "finance",
   "home", "travel", "family", "nonprofit", "other",
 ];
@@ -104,7 +104,7 @@ const PROJECT_JSON_SCHEMA = `{
   "tagline": "string",
   "pitch": "string",
   "description": "string",
-  "type": "saas|app|web|product|content|creator|research|education|lesson|event|workshop|community|health|career|finance|home|travel|family|nonprofit|other",
+  "type": "saas|app|web|product|content|creator|writing|research|education|lesson|event|workshop|community|health|career|finance|home|travel|family|nonprofit|other",
   "status": "idea|planning|building|launched|paused",
   "progress": 0,
   "problem": "string",

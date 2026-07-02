@@ -77,6 +77,35 @@ export function projectGuide(type: ProjectType): ProjectGuide {
       };
   }
 
+  if (type === "writing") {
+    return {
+      intro:
+        "Bu tipte proje; tez/ana fikir, okuyucu, bölüm planı, yazım ritmi ve yayınlama yolu üzerinden düşünülür.",
+      segmentTitle: "Okuyucu & tez",
+      segmentSubtitle: "hedef okuyucu, ana iddia, ton",
+      problemLabel: "Okuyucu ihtiyacı / boşluk",
+      problemPlaceholder:
+        "Bu metin hangi soruyu cevaplıyor? Okuyucu şu anda hangi bilgi, bakış açısı veya anlatı boşluğunu yaşıyor?",
+      solutionLabel: "Tez & yaklaşım",
+      solutionPlaceholder:
+        "Ana iddia veya hikâye nedir? Hangi yapı ile anlatılacak — kurgu, araştırma, deneme, rehber…",
+      audienceLabel: "Hedef okuyucu profili",
+      audiencePlaceholder:
+        "Kim okuyacak? Yaş, ilgi alanı, okuma alışkanlığı, akademik/genel okur, dil düzeyi…",
+      valueLabel: "Yayın / değer modeli",
+      valuePlaceholder:
+        "Nasıl yayınlanacak ve değer nasıl oluşacak? Yayınevi, self-publish, dergi, blog, akademik dergi, telif…",
+      successMetricPlaceholder:
+        "Örn. taslağı 3 ayda bitirmek, haftada 5.000 kelime, dergiye kabul, ilk 1.000 okur…",
+      assumptionsPlaceholder:
+        "Örn. bu konuda okuyucu talebinin var olduğu, seçilen formatın konuya uygun olduğu varsayılıyor…",
+      pitchPlaceholder:
+        "Bu kitap / makale kimin için hangi soruyu, hangi özgün açıyla cevaplıyor?",
+      descriptionPlaceholder:
+        "Bölüm yapısı, anlatım tonu, kaynaklar, yazım ritmi ve yayınlama planını anlat…",
+    };
+  }
+
   if (["creator", "content"].includes(type)) {
     return {
       intro:

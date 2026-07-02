@@ -32,7 +32,10 @@ export function useSpeechCapture() {
   const [isTranscribingChunk, setIsTranscribingChunk] = useState(false);
   const [useWhisperLive, setUseWhisperLive] = useState(shouldUseWhisperLive());
 
+  const listeningRef = useRef(false);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const srGotResultRef = useRef(false);
+  const srWatchdogRef = useRef<number | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -45,7 +48,6 @@ export function useSpeechCapture() {
   const mimeTypeRef = useRef("audio/webm");
   const onTranscriptRef = useRef<((update: TranscriptUpdate) => void) | null>(null);
   const whisperBusyRef = useRef(false);
-  const runWhisperChunkRef = useRef<() => Promise<void>>(async () => {});
 
   const emitTranscript = useCallback((final: string, interim = "") => {
     setLiveInterim(interim);
@@ -61,6 +63,10 @@ export function useSpeechCapture() {
       window.clearInterval(whisperTimerRef.current);
       whisperTimerRef.current = null;
     }
+    if (srWatchdogRef.current !== null) {
+      window.clearTimeout(srWatchdogRef.current);
+      srWatchdogRef.current = null;
+    }
     mediaRecorderRef.current = null;
     if (mediaStreamRef.current) {
       for (const track of mediaStreamRef.current.getTracks()) track.stop();
@@ -74,12 +80,13 @@ export function useSpeechCapture() {
   }, []);
 
   const stopRecognition = useCallback(() => {
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
     try {
-      recognitionRef.current?.stop();
+      rec?.stop();
     } catch {
       /* ignore */
     }
-    recognitionRef.current = null;
   }, []);
 
   const buildBlob = useCallback((): Blob | null => {
@@ -115,6 +122,7 @@ export function useSpeechCapture() {
     }
   }, [buildNewChunksBlob, emitTranscript]);
 
+  const runWhisperChunkRef = useRef(runWhisperChunk);
   runWhisperChunkRef.current = runWhisperChunk;
 
   const startWhisperInterval = useCallback(() => {
@@ -138,6 +146,7 @@ export function useSpeechCapture() {
   }, []);
 
   const stop = useCallback((): Promise<Blob | null> => {
+    listeningRef.current = false;
     setListening(false);
     stopRecognition();
 
@@ -209,6 +218,7 @@ export function useSpeechCapture() {
     recognition.interimResults = true;
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
+      srGotResultRef.current = true;
       if (manualEditRef.current) return;
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -223,18 +233,20 @@ export function useSpeechCapture() {
     };
 
     recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
-      if (event.error === "not-allowed") {
-        setError("Mikrofon izni reddedildi.");
-      } else if (event.error !== "aborted" && event.error !== "no-speech") {
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        recognitionRef.current = null;
         startWhisperInterval();
       }
+      /* aborted / no-speech / network: onend tekrar başlatır */
     };
 
     recognition.onend = () => {
-      if (recognitionRef.current === recognition && mediaRecorderRef.current?.state === "recording") {
+      if (recognitionRef.current !== recognition) return;
+      if (listeningRef.current) {
         try {
           recognition.start();
         } catch {
+          recognitionRef.current = null;
           startWhisperInterval();
         }
       }
@@ -245,6 +257,7 @@ export function useSpeechCapture() {
       recognition.start();
       return true;
     } catch {
+      recognitionRef.current = null;
       return false;
     }
   }, [emitTranscript, startWhisperInterval]);
@@ -253,20 +266,16 @@ export function useSpeechCapture() {
     async (onTranscript: (update: TranscriptUpdate) => void) => {
       setError("");
       manualEditRef.current = false;
+      srGotResultRef.current = false;
       liveTranscriptRef.current = "";
       onTranscriptRef.current = onTranscript;
       emitTranscript("", "");
 
-      let whisperLive = shouldUseWhisperLive();
+      const whisperLive = shouldUseWhisperLive();
       setUseWhisperLive(whisperLive);
 
       if (typeof MediaRecorder === "undefined") {
         throw new Error("Bu tarayıcı ses kaydını desteklemiyor.");
-      }
-
-      if (!whisperLive) {
-        const srOk = startSpeechRecognition();
-        if (!srOk) whisperLive = true;
       }
 
       let stream: MediaStream;
@@ -275,7 +284,6 @@ export function useSpeechCapture() {
           audio: { echoCancellation: true, noiseSuppression: true },
         });
       } catch {
-        stopRecognition();
         throw new Error("Mikrofon izni verilmedi.");
       }
 
@@ -283,11 +291,25 @@ export function useSpeechCapture() {
       chunksRef.current = [];
       transcribedChunkCountRef.current = 0;
 
+      listeningRef.current = true;
       startMediaRecorder(stream);
 
       if (whisperLive) {
-        setUseWhisperLive(true);
         startWhisperInterval();
+      } else {
+        // İzin alındıktan sonra başlat: Chrome'da SR + getUserMedia sırası ters olursa SR sessizce ölüyor.
+        const srOk = startSpeechRecognition();
+        if (!srOk) {
+          startWhisperInterval();
+        } else {
+          // 7 sn içinde hiç sonuç gelmezse SR çalışmıyor demektir; Whisper'a düş.
+          srWatchdogRef.current = window.setTimeout(() => {
+            if (listeningRef.current && !srGotResultRef.current) {
+              stopRecognition();
+              startWhisperInterval();
+            }
+          }, 7000);
+        }
       }
 
       startedAtRef.current = Date.now();
