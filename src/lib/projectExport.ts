@@ -346,6 +346,7 @@ function buildSectionExport(project: Project, section: SectionDef): ExportSectio
       ]);
     case "competitors":
       return buildKeyedSection(project, "competitors", section.label, [
+        { id: "benchmark-companies", label: "Pazar oyuncuları (benchmark)" },
         { id: "direct-competitors", label: "Doğrudan rakipler" },
         { id: "indirect-competitors", label: "Dolaylı rakipler" },
         { id: "differentiation", label: "Farklılaşma" },
@@ -355,6 +356,7 @@ function buildSectionExport(project: Project, section: SectionDef): ExportSectio
       return buildFinanceSection(project);
     case "marketing":
       return buildKeyedSection(project, "marketing", section.label, [
+        { id: "marketing-strategy", label: "Pazarlama stratejisi (bütünleşik)" },
         { id: "channels", label: "Kanal stratejisi" },
         { id: "message", label: "Mesaj / yaratıcı açı" },
         { id: "campaign", label: "Deneme kampanyası" },
@@ -369,6 +371,7 @@ function buildSectionExport(project: Project, section: SectionDef): ExportSectio
       ]);
     case "materials":
       return buildKeyedSection(project, "materials", section.label, [
+        { id: "market-references", label: "Kaynaklar ve benzer örnekler" },
         { id: "materials", label: "Gerekli kaynaklar" },
         { id: "checklist", label: "Kontrol listesi" },
       ]);

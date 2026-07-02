@@ -849,6 +849,7 @@ export function ProjectDetail({
           ];
         case "competitors":
           return [
+            { id: "benchmark-companies", label: "Pazar oyuncuları (benchmark)" },
             { id: "direct-competitors", label: "Doğrudan rakipler" },
             { id: "indirect-competitors", label: "Dolaylı rakipler" },
             { id: "differentiation", label: "Farklılaşma" },
@@ -856,6 +857,7 @@ export function ProjectDetail({
           ];
         case "marketing":
           return [
+            { id: "marketing-strategy", label: "Pazarlama stratejisi (bütünleşik)" },
             { id: "channels", label: "Kanal stratejisi" },
             { id: "message", label: "Mesaj / yaratıcı açı" },
             { id: "campaign", label: "Deneme kampanyası" },
@@ -868,6 +870,7 @@ export function ProjectDetail({
           ];
         case "materials":
           return [
+            { id: "market-references", label: "Kaynaklar ve benzer örnekler" },
             { id: "materials", label: "Gerekli kaynaklar" },
             { id: "checklist", label: "Kontrol listesi" },
           ];
@@ -1190,6 +1193,7 @@ export function ProjectDetail({
       case "competitors":
         return (
           <div className="space-y-7">
+            <EditableBlock editing={editMode} label="Pazar oyuncuları (benchmark)" value={getExtra("benchmark-companies")} placeholder="Gerçek firma adları, ne iş yaptıkları, ölçek ve pazar konumu…" onChange={(v) => setExtra("benchmark-companies", v)} hidden={hiddenFields.includes("benchmark-companies")} onDelete={() => setConfirmFieldDelete({ id: "benchmark-companies", isCustom: false, label: "Pazar oyuncuları (benchmark)" })} />
             <EditableBlock editing={editMode} label="Doğrudan rakipler" value={getExtra("direct-competitors")} placeholder="Aynı problemi benzer biçimde çözen ürünler / kişiler / hizmetler…" onChange={(v) => setExtra("direct-competitors", v)} hidden={hiddenFields.includes("direct-competitors")} onDelete={() => setConfirmFieldDelete({ id: "direct-competitors", isCustom: false, label: "Doğrudan rakipler" })} />
             <EditableBlock editing={editMode} label="Dolaylı rakipler" value={getExtra("indirect-competitors")} placeholder="Excel, Notion, WhatsApp, manuel takip, ajans, danışman gibi alternatif davranışlar…" onChange={(v) => setExtra("indirect-competitors", v)} hidden={hiddenFields.includes("indirect-competitors")} onDelete={() => setConfirmFieldDelete({ id: "indirect-competitors", isCustom: false, label: "Dolaylı rakipler" })} />
             <EditableBlock editing={editMode} label="Farklılaşma" value={getExtra("differentiation")} placeholder="Neyi daha net, hızlı, düşük sürtünmeli veya daha güvenilir yapıyorsun?" onChange={(v) => setExtra("differentiation", v)} hidden={hiddenFields.includes("differentiation")} onDelete={() => setConfirmFieldDelete({ id: "differentiation", isCustom: false, label: "Farklılaşma" })} />
@@ -1199,6 +1203,7 @@ export function ProjectDetail({
       case "marketing":
         return (
           <div className="space-y-7">
+            <EditableBlock editing={editMode} label="Pazarlama stratejisi (bütünleşik)" value={getExtra("marketing-strategy")} placeholder="Kanal, mesaj ve kampanyanın tek strateji altında özeti…" onChange={(v) => setExtra("marketing-strategy", v)} hidden={hiddenFields.includes("marketing-strategy")} onDelete={() => setConfirmFieldDelete({ id: "marketing-strategy", isCustom: false, label: "Pazarlama stratejisi (bütünleşik)" })} />
             <EditableBlock editing={editMode} label="Kanal stratejisi" value={getExtra("channels")} placeholder="Organik arama, sosyal medya, topluluk, partnerlik, reklam, e-posta, etkinlik…" onChange={(v) => setExtra("channels", v)} hidden={hiddenFields.includes("channels")} onDelete={() => setConfirmFieldDelete({ id: "channels", isCustom: false, label: "Kanal stratejisi" })} />
             <EditableBlock editing={editMode} label="Mesaj / yaratıcı açı" value={getExtra("message")} placeholder="İnsanların ilgisini çekecek ana vaat, içerik açısı veya reklam fikri ne?" onChange={(v) => setExtra("message", v)} hidden={hiddenFields.includes("message")} onDelete={() => setConfirmFieldDelete({ id: "message", isCustom: false, label: "Mesaj / yaratıcı açı" })} />
             <EditableBlock editing={editMode} label="Deneme kampanyası" value={getExtra("campaign")} placeholder="İlk test kampanyası nasıl olacak? Bütçe, hedef, süre, ölçüm…" onChange={(v) => setExtra("campaign", v)} hidden={hiddenFields.includes("campaign")} onDelete={() => setConfirmFieldDelete({ id: "campaign", isCustom: false, label: "Deneme kampanyası" })} />
@@ -1215,6 +1220,7 @@ export function ProjectDetail({
       case "materials":
         return (
           <div className="space-y-7">
+            <EditableBlock editing={editMode} label="Kaynaklar ve benzer örnekler" value={getExtra("market-references")} placeholder="Sektör raporları, benzer projeler, referans linkler…" onChange={(v) => setExtra("market-references", v)} hidden={hiddenFields.includes("market-references")} onDelete={() => setConfirmFieldDelete({ id: "market-references", isCustom: false, label: "Kaynaklar ve benzer örnekler" })} />
             <EditableBlock editing={editMode} label="Gerekli kaynaklar" value={getExtra("materials")} placeholder="Materyal, rezervasyon, doküman, ekipman, kişi, bağlantı veya hazırlık listesi…" onChange={(v) => setExtra("materials", v)} hidden={hiddenFields.includes("materials")} onDelete={() => setConfirmFieldDelete({ id: "materials", isCustom: false, label: "Gerekli kaynaklar" })} />
             <EditableBlock editing={editMode} label="Kontrol listesi" value={getExtra("checklist")} placeholder="Başlamadan önce kapanması gereken maddeler…" onChange={(v) => setExtra("checklist", v)} hidden={hiddenFields.includes("checklist")} onDelete={() => setConfirmFieldDelete({ id: "checklist", isCustom: false, label: "Kontrol listesi" })} />
           </div>

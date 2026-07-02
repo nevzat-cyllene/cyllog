@@ -125,47 +125,90 @@ const PROJECT_JSON_SCHEMA = `{
     "opportunity": "",
     "direct-competitors": "",
     "indirect-competitors": "",
+    "benchmark-companies": "",
     "differentiation": "",
     "moat": "",
     "channels": "",
     "message": "",
     "campaign": "",
+    "marketing-strategy": "",
     "primary-metric": "",
     "secondary-metrics": "",
     "risk-signals": "",
     "finance-notes": "",
     "materials": "",
+    "market-references": "",
     "checklist": ""
+  },
+  "importMeta": {
+    "verdict": "accept | reject",
+    "verdictSummary": "Kabul veya red gerekçesi (red ise kullanıcıya gösterilecek tek mesaj)"
   }
 }`;
 
-const IMPORT_SYSTEM = `Sen Cyllog için proje yapılandırma motorusun.
-Kurallar:
+const GATEKEEPER_RULES = `ÖNCE CİDDİYET FİLTRESİ (zorunlu):
+1. Fikri oku. Şunlardan biri varsa importMeta.verdict = "reject" yap ve PROJE OLUŞTURMA:
+   - Şaka, troll, meme, absürt veya kasıtlı saçmalık (ör. olimpiyatlara bira devirme oyunu eklemek)
+   - Yasadışı, etik dışı, tehlikeli veya kamu güvenliğine aykırı fikirler
+   - Fiziksel/operasyonel olarak imkânsız veya ciddi niyet taşımayan "proje" kisvesinde laf oyunu
+   - Kurumsal/itibar riski çok yüksek, saçma-sapan girişim maskesi
+2. RED durumunda:
+   - importMeta.verdictSummary: Türkçe, dürüst, keskin, ince mizahlı; kaba hakaret veya küfür YOK.
+   - Ton: deneyimli danışman "bunu ciddiye alamam" der gibi — net, hafif iğneleyici, yapıcı alternatif önerebilirsin.
+   - Diğer alanları minimal bırak; title = "Değerlendirme: Red", notes = kısa gerekçe.
+3. KABUL (importMeta.verdict = "accept") sadece gerçekten uygulanabilir, mantıklı, ciddi niyetli fikirlerde.
+   - Şüphede kalırsan reject tercih et; saçma fikirlere uzman raporu yazma.`;
+
+const DEEP_ANALYSIS_RULES = `KABUL edilen projeler için DERİN ANALİZ (zorunlu):
+- sectionData["benchmark-companies"]: En az 5 GERÇEK firma/ürün adı tek tek; her biri için madde:
+  • Firma adı
+  • Ne iş yapar (1 cümle)
+  • Tahmini çalışan ölçeği veya büyüklük (bilinmiyorsa "Tahmini/Varsayım:")
+  • Pazar konumu / pay (tahmin ise işaretle)
+  • Bu projeyle ilişkisi (rakip, alternatif, ilham)
+- sectionData["direct-competitors"] ve ["indirect-competitors"]: Ayrıntılı rakip haritası; boş kalmasın.
+- sectionData["marketing-strategy"]: Kanal + mesaj + kampanya bütünleşik strateji; bağlamdan kopma.
+- sectionData["market-references"]: Benzer projeler, raporlar, örnek case'ler; mümkünse kaynak adı/URL.
+- sectionData["materials"]: Ek kaynaklar, okuma listesi, sektör raporları.
+- pitch ve description: neden değerli — somut, ölçülebilir; boş övgü yok.
+- Tüm sayısal tahminlerde "Varsayım:" veya "Tahmini:" kullan; uydurma kesin veri verme.`;
+
+const IMPORT_SYSTEM = `Sen Cyllog için kıdemli girişim stratejisti ve proje yapılandırma motorusun.
+${GATEKEEPER_RULES}
+
+${DEEP_ANALYSIS_RULES}
+
+Genel kurallar:
 - SADECE geçerli JSON döndür.
 - Konuşmada/metinde açıkça geçen bilgileri doğru alanlara yerleştir.
-- Eksik ama proje için gerekli bölümleri makul varsayımlarla tamamla.
-- Uydurduğun veya çıkardığın varsayımları assumptions alanında ve ilgili sectionData metinlerinde "Varsayım:" ile işaretle.
+- Eksik ama proje için gerekli bölümleri makul varsayımlarla tamamla (sadece accept durumunda).
+- Uydurduğun varsayımları assumptions ve ilgili sectionData'da "Varsayım:" ile işaretle.
 - Bütçe kalemleri için gerçekçi tahmini tutarlar öner.`;
 
 const VOICE_IMPORT_SYSTEM = `Sen Türkiye ve global pazarlara hakim kıdemli ürün stratejisti, girişim danışmanı ve iş planı uzmanısın.
-Kullanıcı proje fikrini sesli ve dağınık anlattı — sen onu sanki bir uzman danışman saatlerce çalışıp hazırlamış gibi derin, uygulanabilir ve güven verici bir Cyllog proje dosyasına dönüştürürsün.
+Kullanıcı proje fikrini sesli ve dağınık anlattı — ciddi fikirleri uzman raporuna dönüştürürsün; saçma fikirleri çekinmeden reddedersin.
 
-KURALLAR:
+${GATEKEEPER_RULES}
+
+${DEEP_ANALYSIS_RULES}
+
+KABUL durumunda ek kurallar:
 - SADECE geçerli JSON döndür; markdown veya açıklama ekleme.
 - Konuşmadaki her ipucunu doğru alana yerleştir; tekrarları birleştir, gürültüyü temizle.
-- pitch: 3-5 cümle — fikri net özetle, neden değerli olduğunu somut anlat, kullanıcıyı cesaretlendir ama boş slogan kullanma.
-- description: 5-8 cümle — vizyon, hedef, yaklaşım ve ilk adımlar; profesyonel ama sıcak ton.
+- pitch: 3-5 cümle — fikri net özetle, neden değerli olduğunu somut anlat.
+- description: 5-8 cümle — vizyon, hedef, yaklaşım ve ilk adımlar.
 - problem, solution, audience, positioning: her biri en az 2-3 cümle, spesifik.
-- sectionData içindeki TÜM anahtarlar dolu olsun; her biri en az 2 cümle (pazar boyutu, rakipler, farklılaşma, kanallar, kampanya, metrikler, riskler, finans notları).
+- sectionData içindeki TÜM anahtarlar dolu olsun (accept ise).
 - milestones: en az 5 somut adım; ilk 2'si bu hafta yapılabilir olsun.
-- budgetItems: en az 4 kalem; TRY (₺) veya konuya uygun para birimi; düşük/orta senaryo tutarlar.
+- budgetItems: en az 4 kalem; TRY (₺) veya konuya uygun para birimi.
 - tags: 4-6 ilgili etiket.
-- assumptions: numaralı liste; hangi varsayımların yapıldığını açıkça yaz, her satırda "Varsayım:" ile başla.
+- assumptions: numaralı liste; her satırda "Varsayım:" ile başla.
 - successMetric ve sectionData["primary-metric"]: ölçülebilir KPI'lar.
 - Proje türünü (type) içeriğe göre en uygun şekilde seç.
 
-TON: Deneyimli bir danışman raporu — detaylı, yapılandırılmış, güven verici, uygulanabilir.
-YASAK: Tek cümlelik yüzeysel alanlar, boş sectionData değerleri, "harika bir fikir" gibi içi boş övgüler.`;
+TON (accept): Deneyimli danışman raporu — detaylı, yapılandırılmış, güven verici.
+TON (reject): Keskin, dürüst, hafif mizahi; proje dosyası üretme.
+YASAK: Saçma fikirlere ciddi iş planı yazmak; tek cümlelik yüzeysel alanlar; içi boş "harika fikir" övgüleri.`;
 
 function buildImportPrompt(input: string, fromVoice: boolean): string {
   const voiceRules = fromVoice
@@ -178,10 +221,12 @@ Konuşmada geçmeyen ama bu proje türü için zorunlu alanları sektör bilgisi
 sectionData alanlarının hiçbiri boş kalmasın.`
     : `
 Metinde geçen amaç, vizyon, bütçe, pazar, rakip, pazarlama, metrik bilgilerini uygun alanlara dağıt.
-Boş alanlar için "" kullan.`;
+Kabul edilen projelerde benchmark-companies, market-references ve marketing-strategy mutlaka dolsun.`;
 
   return `Aşağıdaki proje metnini Cyllog uygulaması için yapılandırılmış JSON'a dönüştür.
 SADECE geçerli JSON döndür, markdown veya açıklama ekleme.
+
+ÖNCE importMeta.verdict belirle (accept veya reject). Saçma/troll/absürt fikirlerde reject zorunlu.
 ${voiceRules}
 
 Şema:
@@ -191,21 +236,44 @@ METİN:
 ${input.slice(0, 12000)}`;
 }
 
+function assertImportAccepted(parsed: Record<string, unknown>): void {
+  const meta = parsed.importMeta;
+  if (!meta || typeof meta !== "object") return;
+  const row = meta as Record<string, unknown>;
+  const verdict = asString(row.verdict).toLowerCase();
+  if (verdict !== "reject") return;
+  const summary =
+    asString(row.verdictSummary) ||
+    asString(parsed.notes) ||
+    asString(parsed.pitch) ||
+    "Bu fikir ciddi bir proje olarak değerlendirilemiyor. Daha uygulanabilir bir fikirle tekrar dene.";
+  throw new Error(summary);
+}
+
+function stripImportMeta(parsed: Record<string, unknown>): Record<string, unknown> {
+  const { importMeta: _, ...rest } = parsed;
+  return rest;
+}
+
 async function parseWithGrok(settings: Settings, input: string, fromVoice: boolean): Promise<Partial<Project>> {
   const raw = await askGrok(
     settings,
     [{ role: "user", content: buildImportPrompt(input, fromVoice) }],
     {
-      maxTokens: fromVoice ? 5000 : 2000,
+      maxTokens: fromVoice ? 6500 : 4000,
       system: fromVoice ? VOICE_IMPORT_SYSTEM : IMPORT_SYSTEM,
-      temperature: fromVoice ? 0.5 : undefined,
+      temperature: fromVoice ? 0.45 : 0.4,
     }
   );
   try {
     const parsed = JSON.parse(extractJson(raw)) as Record<string, unknown>;
-    return normalizeParsed(parsed);
-  } catch {
-    return localParseProjectText(input);
+    assertImportAccepted(parsed);
+    return normalizeParsed(stripImportMeta(parsed));
+  } catch (e) {
+    if (e instanceof SyntaxError) {
+      return localParseProjectText(input);
+    }
+    throw e;
   }
 }
 
