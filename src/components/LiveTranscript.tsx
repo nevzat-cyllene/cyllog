@@ -37,8 +37,8 @@ export function LiveTranscript({
       <textarea
         ref={ref}
         value={displayValue}
-        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
-        readOnly={!onChange}
+        onChange={onChange && !showLive ? (e) => onChange(e.target.value) : undefined}
+        readOnly={showLive || !onChange}
         rows={rows}
         placeholder={
           showLive && isTranscribingChunk && !displayValue

@@ -5,7 +5,9 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   useEffect,
+  useRef,
 } from "react";
+import { debugLog } from "../lib/debugLog";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "../utils/cn";
@@ -345,34 +347,55 @@ export function Modal({
   className?: string;
   size?: "sm" | "md" | "lg" | "xl";
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
+    // #region agent log
+    debugLog({
+      location: "ui.tsx:Modal",
+      message: "modal open",
+      hypothesisId: "H1",
+      data: { size, innerWidth: window.innerWidth, innerHeight: window.innerHeight },
+    });
+    const measure = () => {
+      const rect = panelRef.current?.getBoundingClientRect();
+      debugLog({
+        location: "ui.tsx:Modal",
+        message: "modal panel measure",
+        hypothesisId: "H2",
+        data: {
+          height: rect?.height ?? 0,
+          width: rect?.width ?? 0,
+          top: rect?.top ?? 0,
+          visible: (rect?.height ?? 0) > 40,
+        },
+      });
+    };
+    requestAnimationFrame(() => requestAnimationFrame(measure));
+    // #endregion
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
-  }, [open, onClose]);
+  }, [open, onClose, size]);
 
   if (!open) return null;
   const widths = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
   return createPortal(
-    <div className="fixed inset-0 z-[200] overflow-y-auto overscroll-contain">
-      {/* Not: backdrop-filter mobil GPU'larda üstteki katmanların boyanmasını engelleyebiliyor; düz koyu overlay kullanıyoruz. */}
-      <div
-        className="fixed inset-0 bg-black/60"
-        onClick={onClose}
-        aria-hidden
-      />
-      <div className="relative flex min-h-full items-end justify-center sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-[200]">
+      <div className="absolute inset-0 z-0 bg-black/60" onClick={onClose} aria-hidden />
+      <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center overflow-y-auto overscroll-contain sm:items-center sm:p-4">
         <div
+          ref={panelRef}
           role="dialog"
           aria-modal="true"
           style={{ backgroundColor: "var(--color-panel)" }}
           className={cn(
-            "relative w-full rounded-t-3xl border border-line pb-[max(1rem,env(safe-area-inset-bottom))] shadow-soft sm:rounded-3xl sm:pb-0",
+            "pointer-events-auto relative w-full max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-bottom)-1rem))] overflow-y-auto rounded-t-3xl border border-line pb-[max(1rem,env(safe-area-inset-bottom))] shadow-soft sm:max-h-[90vh] sm:rounded-3xl sm:pb-0",
             widths[size],
             className
           )}

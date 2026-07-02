@@ -7,6 +7,7 @@ import {
   transcribeAudioChunk,
   WHISPER_CHUNK_MS,
 } from "../lib/speech";
+import { debugLog } from "../lib/debugLog";
 
 type SpeechRecognitionCtor = new () => SpeechRecognition;
 
@@ -48,6 +49,10 @@ export function useSpeechCapture() {
   const mimeTypeRef = useRef("audio/webm");
   const onTranscriptRef = useRef<((update: TranscriptUpdate) => void) | null>(null);
   const whisperBusyRef = useRef(false);
+  const whisperLiveRef = useRef(false);
+  const lastResultAtRef = useRef(0);
+  const srHealthTimerRef = useRef<number | null>(null);
+  const startSpeechRecognitionRef = useRef<() => boolean>(() => false);
 
   const emitTranscript = useCallback((final: string, interim = "") => {
     setLiveInterim(interim);
@@ -67,6 +72,10 @@ export function useSpeechCapture() {
       window.clearTimeout(srWatchdogRef.current);
       srWatchdogRef.current = null;
     }
+    if (srHealthTimerRef.current !== null) {
+      window.clearInterval(srHealthTimerRef.current);
+      srHealthTimerRef.current = null;
+    }
     mediaRecorderRef.current = null;
     if (mediaStreamRef.current) {
       for (const track of mediaStreamRef.current.getTracks()) track.stop();
@@ -75,6 +84,7 @@ export function useSpeechCapture() {
     chunksRef.current = [];
     transcribedChunkCountRef.current = 0;
     whisperBusyRef.current = false;
+    whisperLiveRef.current = false;
     setIsTranscribingChunk(false);
     setLiveInterim("");
   }, []);
@@ -127,7 +137,16 @@ export function useSpeechCapture() {
 
   const startWhisperInterval = useCallback(() => {
     if (whisperTimerRef.current !== null) return;
+    stopRecognition();
+    whisperLiveRef.current = true;
     setUseWhisperLive(true);
+    // #region agent log
+    debugLog({
+      location: "useSpeechCapture.ts",
+      message: "whisper live started",
+      hypothesisId: "H5",
+    });
+    // #endregion
 
     const tick = () => {
       const recorder = mediaRecorderRef.current;
@@ -143,7 +162,7 @@ export function useSpeechCapture() {
 
     window.setTimeout(tick, 2500);
     whisperTimerRef.current = window.setInterval(tick, WHISPER_CHUNK_MS);
-  }, []);
+  }, [stopRecognition]);
 
   const stop = useCallback((): Promise<Blob | null> => {
     listeningRef.current = false;
@@ -212,6 +231,8 @@ export function useSpeechCapture() {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) return false;
 
+    stopRecognition();
+
     const recognition = new Ctor();
     recognition.lang = "tr-TR";
     recognition.continuous = true;
@@ -219,6 +240,7 @@ export function useSpeechCapture() {
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
       srGotResultRef.current = true;
+      lastResultAtRef.current = Date.now();
       if (manualEditRef.current) return;
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -229,49 +251,85 @@ export function useSpeechCapture() {
           interim += piece;
         }
       }
+      // #region agent log
+      debugLog({
+        location: "useSpeechCapture.ts",
+        message: "sr result",
+        hypothesisId: "H3",
+        data: {
+          finalLen: liveTranscriptRef.current.length,
+          interimLen: interim.trim().length,
+          resultIndex: event.resultIndex,
+          resultsLen: event.results.length,
+        },
+      });
+      // #endregion
       emitTranscript(liveTranscriptRef.current, interim.trim());
     };
 
     recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+      // #region agent log
+      debugLog({
+        location: "useSpeechCapture.ts",
+        message: "sr error",
+        hypothesisId: "H4",
+        data: { error: event.error },
+      });
+      // #endregion
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         recognitionRef.current = null;
         startWhisperInterval();
       }
-      /* aborted / no-speech / network: onend tekrar başlatır */
     };
 
     recognition.onend = () => {
       if (recognitionRef.current !== recognition) return;
-      if (listeningRef.current) {
-        try {
-          recognition.start();
-        } catch {
-          recognitionRef.current = null;
-          startWhisperInterval();
-        }
-      }
+      recognitionRef.current = null;
+      // #region agent log
+      debugLog({
+        location: "useSpeechCapture.ts",
+        message: "sr ended",
+        hypothesisId: "H4",
+        data: { listening: listeningRef.current },
+      });
+      // #endregion
+      if (!listeningRef.current) return;
+      window.setTimeout(() => {
+        if (listeningRef.current) startSpeechRecognitionRef.current();
+      }, 120);
     };
 
     recognitionRef.current = recognition;
     try {
       recognition.start();
+      // #region agent log
+      debugLog({
+        location: "useSpeechCapture.ts",
+        message: "sr started",
+        hypothesisId: "H4",
+      });
+      // #endregion
       return true;
     } catch {
       recognitionRef.current = null;
       return false;
     }
-  }, [emitTranscript, startWhisperInterval]);
+  }, [emitTranscript, startWhisperInterval, stopRecognition]);
+
+  startSpeechRecognitionRef.current = startSpeechRecognition;
 
   const startListening = useCallback(
     async (onTranscript: (update: TranscriptUpdate) => void) => {
       setError("");
       manualEditRef.current = false;
       srGotResultRef.current = false;
+      lastResultAtRef.current = 0;
       liveTranscriptRef.current = "";
       onTranscriptRef.current = onTranscript;
       emitTranscript("", "");
 
       const whisperLive = shouldUseWhisperLive();
+      whisperLiveRef.current = whisperLive;
       setUseWhisperLive(whisperLive);
 
       if (typeof MediaRecorder === "undefined") {
@@ -309,6 +367,26 @@ export function useSpeechCapture() {
               startWhisperInterval();
             }
           }, 7000);
+
+          srHealthTimerRef.current = window.setInterval(() => {
+            if (!listeningRef.current || manualEditRef.current || whisperLiveRef.current) return;
+            if (!lastResultAtRef.current) return;
+            const silentMs = Date.now() - lastResultAtRef.current;
+            if (silentMs > 6000) {
+              // #region agent log
+              debugLog({
+                location: "useSpeechCapture.ts",
+                message: "sr stale restart",
+                hypothesisId: "H4",
+                data: { silentMs },
+              });
+              // #endregion
+              lastResultAtRef.current = Date.now();
+              stopRecognition();
+              const ok = startSpeechRecognitionRef.current();
+              if (!ok) startWhisperInterval();
+            }
+          }, 2500);
         }
       }
 
