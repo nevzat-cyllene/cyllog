@@ -16,6 +16,7 @@ import { Analytics } from "./pages/Analytics";
 import { Settings } from "./pages/Settings";
 import { cn } from "./utils/cn";
 import { CylleneTechLogo } from "./components/CylleneTechLogo";
+import { InstallAppHint } from "./components/InstallAppHint";
 import { debugLog } from "./lib/debugLog";
 
 function Shell() {
