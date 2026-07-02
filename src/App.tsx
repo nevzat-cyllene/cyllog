@@ -7,7 +7,7 @@ import { Sidebar, MobileNav, type NavState } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { JournalEditor } from "./components/JournalEditor";
 import { ShareModal } from "./components/ShareModal";
-import { NewProjectWizard, type WizardMode } from "./components/NewProjectWizard";
+import { NewProjectWizard } from "./components/NewProjectWizard";
 import { Dashboard } from "./pages/Dashboard";
 import { Projects } from "./pages/Projects";
 import { ProjectDetail } from "./pages/ProjectDetail";
@@ -38,7 +38,6 @@ function Shell() {
   const [editor, setEditor] = useState<{ open: boolean; entry: JournalEntry | null }>({ open: false, entry: null });
   const [share, setShare] = useState<{ open: boolean; project: Project | null }>({ open: false, project: null });
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [wizardMode, setWizardMode] = useState<WizardMode>("voice");
 
   // Sync back/forward buttons
   useEffect(() => {
@@ -80,8 +79,7 @@ function Shell() {
     setEditor({ open: true, entry: existing ?? newEntry(date, settings) });
   }, [getEntryByDate, settings]);
 
-  const startProject = useCallback((mode: WizardMode = "voice") => {
-    setWizardMode(mode);
+  const startProject = useCallback(() => {
     setWizardOpen(true);
   }, []);
 
@@ -198,7 +196,6 @@ function Shell() {
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}
         settings={settings}
-        initialMode={wizardMode}
         onCreate={createProject}
       />
     </div>

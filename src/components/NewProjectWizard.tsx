@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
+  ClipboardPaste,
   FileText,
   FolderPlus,
   Mic,
@@ -9,40 +12,58 @@ import {
   Square,
   Upload,
 } from "lucide-react";
-import type { Project, ProjectCreateMeta, Settings } from "../lib/types";
-import { Button, Field, Input, Modal, Segmented, Spinner, Textarea } from "./ui";
+import type { Project, ProjectCreateMeta, ProjectType, Settings } from "../lib/types";
+import { Button, Card, Field, Input, Modal, Spinner, Textarea } from "./ui";
 import {
   parseProjectFromFile,
+  parseProjectFromText,
   parseProjectFromVoiceTranscript,
 } from "../lib/projectImport";
 import { PROJECT_IMPORT_ACCEPT } from "../lib/extractDocumentText";
 import { hasGrok } from "../lib/ai";
 import { formatRecordingDuration, transcribeAudio } from "../lib/speech";
 import { useSpeechCapture } from "../hooks/useSpeechCapture";
+import { LiveTranscript } from "./LiveTranscript";
+import { PROJECT_TYPE_OPTIONS, TYPE_META } from "../lib/content";
+import { projectGuide } from "../lib/projectGuides";
 import { cn } from "../utils/cn";
 
-export type WizardMode = "voice" | "manual" | "file";
+export type WizardMethod = "voice" | "classic" | "file" | "paste";
 
 type Phase = "idle" | "transcribing" | "ai" | "saving";
+
+const METHODS: {
+  id: WizardMethod;
+  title: string;
+  desc: string;
+  icon: typeof Mic;
+  recommended?: boolean;
+}[] = [
+  { id: "voice", title: "Sesle anlat", desc: "Konuş, AI proje taslağı oluştursun", icon: Mic, recommended: true },
+  { id: "classic", title: "Klasik oluştur", desc: "İsim ve tür seç, boş proje aç", icon: FolderPlus },
+  { id: "file", title: "Dosyadan aktar", desc: "PDF veya Word dosyası yükle", icon: Upload },
+  { id: "paste", title: "Metin yapıştır", desc: "Panodan metin + AI analizi", icon: ClipboardPaste },
+];
 
 export function NewProjectWizard({
   open,
   onClose,
   settings,
-  initialMode = "voice",
   onCreate,
 }: {
   open: boolean;
   onClose: () => void;
   settings: Settings;
-  initialMode?: WizardMode;
   onCreate: (partial: Partial<Project>, meta?: ProjectCreateMeta) => void | Promise<void>;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const audioBlobRef = useRef<Blob | null>(null);
 
-  const [mode, setMode] = useState<WizardMode>(initialMode);
+  const [step, setStep] = useState<"pick" | "form">("pick");
+  const [method, setMethod] = useState<WizardMethod | null>(null);
+  const [type, setType] = useState<ProjectType>("other");
   const [title, setTitle] = useState("");
+  const [pasteText, setPasteText] = useState("");
   const [voiceText, setVoiceText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
@@ -51,9 +72,14 @@ export function NewProjectWizard({
   const [hasRecording, setHasRecording] = useState(false);
 
   const speech = useSpeechCapture();
+  const guide = method === "classic" ? projectGuide(type) : null;
 
   const reset = () => {
+    setStep("pick");
+    setMethod(null);
+    setType("other");
     setTitle("");
+    setPasteText("");
     setVoiceText("");
     setFile(null);
     setError("");
@@ -65,13 +91,9 @@ export function NewProjectWizard({
   };
 
   useEffect(() => {
-    if (!open) {
-      reset();
-      return;
-    }
-    setMode(initialMode);
+    if (!open) reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialMode]);
+  }, [open]);
 
   const close = () => {
     if (loading) return;
@@ -79,12 +101,25 @@ export function NewProjectWizard({
     onClose();
   };
 
+  const pickMethod = (m: WizardMethod) => {
+    if (speech.listening) void speech.stop();
+    setMethod(m);
+    setStep("form");
+    setError("");
+  };
+
+  const goBack = () => {
+    if (speech.listening) void speech.stop();
+    setStep("pick");
+    setError("");
+  };
+
   const stopAndTranscribe = async () => {
     const blob = await speech.stop();
     if (blob && blob.size > 0) {
       audioBlobRef.current = blob;
       setHasRecording(true);
-      if (!voiceText.trim() || speech.audioOnly) {
+      if (!voiceText.trim() || speech.useWhisperLive) {
         setPhase("transcribing");
         try {
           const whisperText = await transcribeAudio(blob);
@@ -107,18 +142,13 @@ export function NewProjectWizard({
       return;
     }
     try {
-      await speech.startListening(setVoiceText);
+      await speech.startListening(({ final }) => setVoiceText(final));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ses kaydı başlatılamadı.");
     }
   };
 
-  const pickFile = (next: File | null) => {
-    setFile(next);
-    setError("");
-  };
-
-  const submitManual = async () => {
+  const submitClassic = async () => {
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setError("Proje adı gerekli.");
@@ -129,7 +159,7 @@ export function NewProjectWizard({
     try {
       await onCreate({
         title: cleanTitle,
-        type: "other",
+        type,
         pitch: "",
         description: "",
         problem: "",
@@ -160,18 +190,22 @@ export function NewProjectWizard({
   };
 
   const submitAi = async () => {
-    if (mode === "file" && !file) {
+    if (method === "file" && !file) {
       setError("Lütfen bir dosya seçin.");
       return;
     }
-    if (mode === "voice" && !voiceText.trim() && !audioBlobRef.current && !speech.listening) {
+    if (method === "paste" && !pasteText.trim()) {
+      setError("Lütfen proje metnini yapıştırın.");
+      return;
+    }
+    if (method === "voice" && !voiceText.trim() && !audioBlobRef.current && !speech.listening) {
       setError("Önce mikrofonla proje fikrini anlatın.");
       return;
     }
 
     setLoading(true);
     setError("");
-    setPhase(mode === "voice" ? "ai" : "ai");
+    setPhase("ai");
 
     try {
       if (speech.listening) {
@@ -181,9 +215,11 @@ export function NewProjectWizard({
       let partial: Partial<Project>;
       let voiceTranscript = voiceText;
 
-      if (mode === "file" && file) {
+      if (method === "file" && file) {
         partial = await parseProjectFromFile(settings, file);
-      } else if (mode === "voice") {
+      } else if (method === "paste") {
+        partial = await parseProjectFromText(settings, pasteText);
+      } else if (method === "voice") {
         const voiceResult = await parseProjectFromVoiceTranscript(
           settings,
           voiceText,
@@ -192,13 +228,13 @@ export function NewProjectWizard({
         partial = voiceResult.partial;
         voiceTranscript = voiceResult.transcript;
       } else {
-        throw new Error("Geçersiz mod.");
+        throw new Error("Geçersiz yöntem.");
       }
 
       setPhase("saving");
       await onCreate(
         partial,
-        mode === "voice"
+        method === "voice"
           ? { voiceRecording: audioBlobRef.current, voiceTranscript }
           : undefined
       );
@@ -212,15 +248,8 @@ export function NewProjectWizard({
     }
   };
 
-  const canSubmit =
-    mode === "manual"
-      ? !!title.trim()
-      : mode === "file"
-        ? !!file
-        : !!voiceText.trim() || !!audioBlobRef.current || speech.listening;
-
-  const displayError = error || speech.error;
   const busy = loading || phase === "transcribing";
+  const displayError = error || speech.error;
 
   const phaseLabel =
     phase === "transcribing"
@@ -231,144 +260,214 @@ export function NewProjectWizard({
           ? "Proje kaydediliyor…"
           : "";
 
+  const canSubmitAi =
+    method === "file"
+      ? !!file
+      : method === "paste"
+        ? !!pasteText.trim()
+        : !!voiceText.trim() || !!audioBlobRef.current || speech.listening;
+
   return (
     <Modal open={open} onClose={close} size="lg">
       <div className="px-5 pb-5 pt-6 sm:px-7">
+        {step === "form" && (
+          <button
+            type="button"
+            onClick={goBack}
+            disabled={busy}
+            className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink"
+          >
+            <ArrowLeft size={14} /> Yöntem seç
+          </button>
+        )}
+
         <div className="mb-1 flex items-center gap-2">
           <FolderPlus size={18} className="text-accent" />
-          <h2 className="text-lg font-semibold">Yeni proje oluştur</h2>
+          <h2 className="text-lg font-semibold">
+            {step === "pick" ? "Nasıl oluşturmak istersin?" : METHODS.find((m) => m.id === method)?.title}
+          </h2>
         </div>
-        <p className="mb-4 text-[13px] leading-relaxed text-faint">
-          {mode === "voice"
-            ? "Proje fikrini sesli anlatın — AI türü ve bölümleri doldurur, ses kaydı proje eklerine saklanır."
-            : mode === "file"
-              ? "PDF veya Word dosyasından proje taslağı oluşturun."
-              : "Hızlıca isim verip boş proje açın."}
-          {mode === "voice" && !hasGrok(settings) && (
-            <span className="mt-1 block text-accent2">
-              Mobilde canlı metin için Ayarlar&apos;da Groq API anahtarı tanımlayın.
-            </span>
-          )}
-        </p>
 
-        <Segmented<WizardMode>
-          value={mode}
-          onChange={(v) => {
-            if (speech.listening) void speech.stop();
-            setMode(v);
-            setError("");
-          }}
-          options={[
-            { value: "voice", label: "Sesle" },
-            { value: "manual", label: "Hızlı" },
-            { value: "file", label: "Dosya" },
-          ]}
-          className="mb-4 w-full"
-        />
-
-        {mode === "voice" ? (
-          <Field
-            label="Sesli anlatım"
-            hint={
-              speech.hasLiveRecognition
-                ? "Konuşurken metin canlı akar"
-                : "Mobilde kayıt bitince metin otomatik oluşturulur"
-            }
-          >
-            <div className="flex flex-col items-center rounded-2xl border border-line bg-canvas2/40 px-4 py-6">
-              <button
-                type="button"
-                onClick={() => void toggleVoice()}
+        {step === "pick" ? (
+          <>
+            <p className="mb-5 text-[13px] leading-relaxed text-faint">
+              Sesle anlatabilir, klasik şekilde isim ve tür seçebilir, dosya yükleyebilir veya metin yapıştırabilirsin.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {METHODS.map((m) => {
+                const Icon = m.icon;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => pickMethod(m.id)}
+                    className="group relative flex flex-col items-start rounded-2xl border border-line bg-canvas2/40 p-4 text-left transition-all hover:border-accent/35 hover:bg-accent/5"
+                  >
+                    {m.recommended && (
+                      <span className="absolute right-3 top-3 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
+                        Önerilen
+                      </span>
+                    )}
+                    <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-panel text-accent group-hover:bg-accent/10">
+                      <Icon size={20} />
+                    </span>
+                    <span className="text-[14px] font-semibold text-ink">{m.title}</span>
+                    <span className="mt-1 text-[12px] leading-relaxed text-faint">{m.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : method === "voice" ? (
+          <>
+            <p className="mb-4 text-[13px] leading-relaxed text-faint">
+              Proje fikrini sesli anlat — AI türü ve bölümleri doldurur. Ses kaydı proje eklerine saklanır.
+            </p>
+            <Field
+              label="Sesli anlatım"
+              hint={
+                speech.hasLiveRecognition
+                  ? "Konuşurken metin canlı akar"
+                  : "Kayıt sırasında metin birkaç saniyede bir güncellenir"
+              }
+            >
+              <div className="flex flex-col items-center rounded-2xl border border-line bg-canvas2/40 px-4 py-6">
+                <button
+                  type="button"
+                  onClick={() => void toggleVoice()}
+                  disabled={busy}
+                  className={cn(
+                    "grid h-20 w-20 place-items-center rounded-full border-2 transition-all",
+                    speech.listening
+                      ? "border-accent2 bg-accent2/15 text-accent2 shadow-[0_0_0_8px_rgba(248,113,113,.12)]"
+                      : "border-accent/40 bg-accent/10 text-accent hover:border-accent hover:bg-accent/15"
+                  )}
+                >
+                  {speech.listening ? <Square size={28} fill="currentColor" /> : <Mic size={32} />}
+                </button>
+                <p className="mt-3 text-[13px] font-medium text-ink">
+                  {speech.listening ? "Kaydı durdur" : "Konuşmaya başla"}
+                </p>
+                {speech.listening && (
+                  <p className="mt-1 flex items-center gap-2 text-[12px] text-accent2">
+                    <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent2" />
+                    Kayıt: {formatRecordingDuration(speech.durationMs)}
+                  </p>
+                )}
+                {hasRecording && !speech.listening && (
+                  <p className="mt-2 flex items-center gap-1.5 text-[12px] text-accent">
+                    <Check size={14} /> Ses kaydı alındı
+                  </p>
+                )}
+              </div>
+              <LiveTranscript
+                className="mt-4"
+                value={voiceText}
+                interim={speech.liveInterim}
+                listening={speech.listening}
+                isTranscribingChunk={speech.isTranscribingChunk}
+                onChange={(text) => {
+                  speech.markManualEdit();
+                  setVoiceText(text);
+                }}
+                placeholder="Proje fikrini sesli anlatın… Metin burada görünecek."
                 disabled={busy}
+              />
+            </Field>
+          </>
+        ) : method === "classic" ? (
+          <>
+            <p className="mb-4 text-[13px] leading-relaxed text-faint">
+              Proje adını ve türünü seç. Devam edince boş proje sunum ekranı açılır.
+            </p>
+            <Card className="p-5 sm:p-6">
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Field label="Proje adı">
+                  <Input
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && title.trim() && void submitClassic()}
+                    placeholder="Projeniz için bir isim yazınız"
+                    disabled={busy}
+                  />
+                </Field>
+                <Field label="Proje türü">
+                  <ProjectTypeDropdown value={type} onChange={setType} />
+                </Field>
+              </div>
+              {guide && (
+                <div className="mt-5 rounded-2xl border border-line bg-canvas2/45 p-4">
+                  <div className="text-[12px] font-semibold uppercase tracking-wide text-faint">Seçilen yapı</div>
+                  <div className="mt-1 text-sm font-medium text-ink">{TYPE_META[type]}</div>
+                  <p className="mt-2 text-[13px] leading-relaxed text-muted">{guide.intro}</p>
+                </div>
+              )}
+            </Card>
+          </>
+        ) : method === "file" ? (
+          <>
+            <p className="mb-4 text-[13px] leading-relaxed text-faint">
+              PDF veya Word dosyasından AI ile proje taslağı oluşturun.
+            </p>
+            <Field label="Proje dosyası" hint="PDF, Word (.docx), .txt, .md">
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setFile(e.dataTransfer.files?.[0] ?? null);
+                  setError("");
+                }}
                 className={cn(
-                  "grid h-20 w-20 place-items-center rounded-full border-2 transition-all",
-                  speech.listening
-                    ? "border-accent2 bg-accent2/15 text-accent2 shadow-[0_0_0_8px_rgba(248,113,113,.12)]"
-                    : "border-accent/40 bg-accent/10 text-accent hover:border-accent hover:bg-accent/15"
+                  "flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-canvas2/40 px-4 py-8 text-center",
+                  busy && "pointer-events-none opacity-60"
                 )}
               >
-                {speech.listening ? <Square size={28} fill="currentColor" /> : <Mic size={32} />}
-              </button>
-              <p className="mt-3 text-[13px] font-medium text-ink">
-                {speech.listening ? "Kaydı durdur" : "Konuşmaya başla"}
-              </p>
-              {speech.listening && (
-                <p className="mt-1 flex items-center gap-2 text-[12px] text-accent2">
-                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent2" />
-                  Kayıt: {formatRecordingDuration(speech.durationMs)}
-                </p>
-              )}
-              {hasRecording && !speech.listening && (
-                <p className="mt-2 flex items-center gap-1.5 text-[12px] text-accent">
-                  <Check size={14} /> Ses kaydı alındı — proje eklerine eklenecek
-                </p>
-              )}
-            </div>
-            <Textarea
-              value={voiceText}
-              onChange={(e) => {
-                speech.markManualEdit();
-                setVoiceText(e.target.value);
-              }}
-              rows={8}
-              placeholder={
-                speech.audioOnly
-                  ? "Kaydı durdurunca konuşmanız burada görünecek…"
-                  : "Proje fikrini sesli anlatın… Metin burada görünecek."
-              }
-              className="mt-4 min-h-[160px] text-[13px] leading-relaxed"
-              disabled={busy}
-            />
-          </Field>
-        ) : mode === "manual" ? (
-          <Field label="Proje adı" hint="Boş bir proje dosyası açılır; detayları sonra doldurursunuz">
-            <Input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && title.trim() && void submitManual()}
-              placeholder="Projeniz için bir isim yazınız"
-              disabled={busy}
-            />
-          </Field>
-        ) : (
-          <Field label="Proje dosyası" hint="PDF, Word (.docx), .txt, .md">
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                pickFile(e.dataTransfer.files?.[0] ?? null);
-              }}
-              className={cn(
-                "flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-canvas2/40 px-4 py-8 text-center",
-                busy && "pointer-events-none opacity-60"
-              )}
-            >
-              <Upload size={28} className="mb-3 text-accent" />
-              <p className="text-[13px] font-medium text-ink">Dosyayı sürükleyin veya seçin</p>
-              <Button
-                variant="soft"
-                size="md"
-                className="mt-4"
-                onClick={() => fileRef.current?.click()}
+                <Upload size={28} className="mb-3 text-accent" />
+                <p className="text-[13px] font-medium text-ink">Dosyayı sürükleyin veya seçin</p>
+                <Button
+                  variant="soft"
+                  size="md"
+                  className="mt-4"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={busy}
+                >
+                  <FileText size={15} /> Dosya seç
+                </Button>
+                {file && (
+                  <p className="mt-3 max-w-full truncate text-[12px] text-muted">
+                    Seçili: <span className="font-medium text-ink">{file.name}</span>
+                  </p>
+                )}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept={PROJECT_IMPORT_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    setFile(e.target.files?.[0] ?? null);
+                    setError("");
+                  }}
+                />
+              </div>
+            </Field>
+          </>
+        ) : method === "paste" ? (
+          <>
+            <p className="mb-4 text-[13px] leading-relaxed text-faint">
+              Word, Notion veya e-postadan kopyaladığın metni yapıştır — AI proje alanlarına ayırır.
+            </p>
+            <Field label="Proje metni">
+              <Textarea
+                value={pasteText}
+                onChange={(e) => setPasteText(e.target.value)}
+                rows={12}
+                placeholder="Proje başlığı&#10;&#10;Amaç ve vizyon…&#10;Hedef kitle…&#10;Bütçe…"
+                className="min-h-[200px] text-[13px] leading-relaxed"
                 disabled={busy}
-              >
-                <FileText size={15} /> Dosya seç
-              </Button>
-              {file && (
-                <p className="mt-3 max-w-full truncate text-[12px] text-muted">
-                  Seçili: <span className="font-medium text-ink">{file.name}</span>
-                </p>
-              )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept={PROJECT_IMPORT_ACCEPT}
-                className="hidden"
-                onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
               />
-            </div>
-          </Field>
-        )}
+            </Field>
+          </>
+        ) : null}
 
         {phaseLabel && (
           <p className="mt-3 flex items-center gap-2 text-[12px] text-accent">
@@ -377,22 +476,85 @@ export function NewProjectWizard({
         )}
         {displayError && <p className="mt-3 text-[12px] text-accent2">{displayError}</p>}
 
-        <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-          <Button variant="ghost" size="md" onClick={close} disabled={busy}>
-            Vazgeç
-          </Button>
-          {mode === "manual" ? (
-            <Button variant="primary" size="md" onClick={() => void submitManual()} disabled={busy || !title.trim()}>
-              <ArrowRight size={15} /> Devam et
+        {step === "form" && (
+          <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+            <Button variant="ghost" size="md" onClick={close} disabled={busy}>
+              Vazgeç
             </Button>
-          ) : (
-            <Button variant="primary" size="md" onClick={() => void submitAi()} disabled={busy || !canSubmit}>
-              {busy ? <Spinner /> : hasGrok(settings) ? <Sparkles size={15} /> : <FolderPlus size={15} />}
-              {busy ? "Hazırlanıyor…" : "Projeyi oluştur"}
+            {method === "classic" ? (
+              <Button variant="primary" size="md" onClick={() => void submitClassic()} disabled={busy || !title.trim()}>
+                <ArrowRight size={15} /> Devam et
+              </Button>
+            ) : (
+              <Button variant="primary" size="md" onClick={() => void submitAi()} disabled={busy || !canSubmitAi}>
+                {busy ? <Spinner /> : hasGrok(settings) ? <Sparkles size={15} /> : <FolderPlus size={15} />}
+                {busy ? "Hazırlanıyor…" : "Projeyi oluştur"}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {step === "pick" && (
+          <div className="mt-5 flex justify-end border-t border-line pt-4">
+            <Button variant="ghost" size="md" onClick={close}>
+              Vazgeç
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </Modal>
+  );
+}
+
+function ProjectTypeDropdown({
+  value,
+  onChange,
+}: {
+  value: ProjectType;
+  onChange: (value: ProjectType) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDown = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-11 w-full items-center justify-between rounded-xl border border-line bg-canvas2/90 px-3.5 text-left text-sm text-ink transition-all hover:border-accent/30 focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
+      >
+        <span>{TYPE_META[value]}</span>
+        <ChevronDown size={16} className={cn("text-faint transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="absolute left-0 right-0 top-12 z-[110] max-h-[240px] overflow-y-auto rounded-2xl border border-line bg-panel p-1.5 shadow-[0_24px_80px_-34px_rgba(2,8,23,.65)]">
+          {PROJECT_TYPE_OPTIONS.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => {
+                onChange(item);
+                setOpen(false);
+              }}
+              className={cn(
+                "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition-colors",
+                item === value ? "bg-accent/10 text-ink" : "text-muted hover:bg-panel2 hover:text-ink"
+              )}
+            >
+              <span>{TYPE_META[item]}</span>
+              {item === value && <Check size={14} className="text-accent" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

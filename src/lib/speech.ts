@@ -3,6 +3,7 @@ import type { ProjectAttachment } from "./types";
 const WHISPER_ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions";
 const WHISPER_MODEL = "whisper-large-v3-turbo";
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
+export const WHISPER_CHUNK_MS = 5000;
 
 export function hasSpeechRecognition(): boolean {
   if (typeof window === "undefined") return false;
@@ -43,11 +44,30 @@ export async function transcribeAudio(blob: Blob, filename?: string): Promise<st
   return text;
 }
 
+/** Kayıt sırasında yalnızca yeni ses dilimini metne çevirir (mobil canlı transkript). */
+export async function transcribeAudioChunk(blob: Blob): Promise<string> {
+  if (blob.size < 800) return "";
+  try {
+    return await transcribeAudio(blob);
+  } catch {
+    return "";
+  }
+}
+
+export function isIOSDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
+export function shouldUseWhisperLive(): boolean {
+  return isIOSDevice() || !hasSpeechRecognition();
+}
+
 export function pickRecorderMime(): string | undefined {
-  const isIOS =
-    typeof navigator !== "undefined" &&
-    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const isIOS = isIOSDevice();
   const candidates = isIOS
     ? ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]
     : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];

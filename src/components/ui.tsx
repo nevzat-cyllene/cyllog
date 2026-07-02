@@ -369,7 +369,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 m-0 flex max-h-[min(92dvh,calc(100vh-env(safe-area-inset-bottom)-1rem))] w-full flex-col animate-pop rounded-t-3xl border border-line bg-panel shadow-soft sm:m-4 sm:max-h-[min(90dvh,900px)] sm:rounded-3xl",
+          "relative z-10 m-0 w-full min-h-[40dvh] max-h-[min(92dvh,calc(100vh-env(safe-area-inset-bottom)-1rem))] animate-pop overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-panel pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-soft sm:m-4 sm:max-h-[min(90dvh,900px)] sm:rounded-3xl",
           widths[size],
           className
         )}
@@ -381,9 +381,7 @@ export function Modal({
         >
           <X size={18} />
         </button>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {children}
-        </div>
+        {children}
       </div>
     </div>,
     document.body

@@ -2,14 +2,12 @@ import { useMemo, useState } from "react";
 import {
   CalendarClock,
   Coins,
-  FileUp,
   FolderKanban,
   ListChecks,
   Plus,
   Search,
 } from "lucide-react";
 import type { Project, ProjectStatus } from "../lib/types";
-import type { WizardMode } from "../components/NewProjectWizard";
 import { useData } from "../lib/storage";
 import {
   Badge,
@@ -18,7 +16,7 @@ import {
   EmptyState,
   Input,
   ProgressBar,
-  Segmented,
+  Select,
 } from "../components/ui";
 import { STATUS_META, STATUS_ORDER, TYPE_META } from "../lib/content";
 import { relativeDay } from "../lib/date";
@@ -31,7 +29,7 @@ export function Projects({
   onNewProject,
 }: {
   onOpenProject: (id: string) => void;
-  onNewProject: (mode?: WizardMode) => void;
+  onNewProject: () => void;
 }) {
   const { activeProjects } = useData();
   const [q, setQ] = useState("");
@@ -68,7 +66,7 @@ export function Projects({
   return (
     <div className="space-y-4">
       {/* Controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="relative flex-1">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <Input
@@ -79,20 +77,18 @@ export function Projects({
           />
         </div>
         <div className="flex items-center gap-2">
-          <Segmented<Sort>
+          <Select
             value={sort}
-            onChange={setSort}
-            options={[
-              { value: "recent", label: "Yeni" },
-              { value: "progress", label: "İlerleme" },
-              { value: "deadline", label: "Tarih" },
-            ]}
-          />
-          <Button variant="outline" size="md" onClick={() => onNewProject("file")} className="shrink-0">
-            <FileUp size={16} /> <span className="hidden sm:inline">Dosya</span>
-          </Button>
-          <Button variant="primary" size="md" onClick={() => onNewProject("voice")} className="shrink-0">
-            <Plus size={16} /> <span className="hidden sm:inline">Yeni</span>
+            onChange={(e) => setSort(e.target.value as Sort)}
+            aria-label="Sırala"
+            className="min-w-[118px] shrink-0"
+          >
+            <option value="recent">En yeni</option>
+            <option value="progress">İlerleme</option>
+            <option value="deadline">Tarih</option>
+          </Select>
+          <Button variant="primary" size="md" onClick={onNewProject} className="shrink-0">
+            <Plus size={16} /> Yeni proje
           </Button>
         </div>
       </div>
@@ -126,7 +122,7 @@ export function Projects({
               : "Tek tıkla yeni proje aç: SaaS, ders planı, çocuk etkinliği, içerik serisi, aile planı, kariyer dosyası veya kişisel yaşam sistemi."
           }
           action={
-            <Button variant="primary" size="md" onClick={() => onNewProject("voice")}>
+            <Button variant="primary" size="md" onClick={onNewProject}>
               <Plus size={16} /> Yeni proje aç
             </Button>
           }
