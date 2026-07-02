@@ -24,7 +24,7 @@ const ITEMS: { view: View; label: string; icon: typeof Activity }[] = [
   { view: "settings", label: "Ayarlar", icon: SettingsIcon },
 ];
 
-const MOBILE_NAV_ITEMS = ITEMS.filter((it) => it.view !== "settings");
+const MOBILE_NAV_ITEMS = ITEMS;
 
 export function Sidebar({
   nav,
@@ -117,12 +117,13 @@ export function MobileNav({
             key={it.view}
             onClick={() => onNavigate(it.view)}
             className={cn(
-              "flex flex-1 flex-col items-center gap-1 py-2.5 transition-colors",
+              "flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 transition-colors sm:gap-1 sm:py-2.5",
               active ? "text-accent" : "text-muted"
             )}
           >
-            <Icon size={20} strokeWidth={active ? 2.25 : 2} />
-            <span className={cn("text-[11px] font-semibold", active ? "text-accent" : "text-muted")}>
+            <Icon size={18} strokeWidth={active ? 2.25 : 2} className="sm:hidden" />
+            <Icon size={20} strokeWidth={active ? 2.25 : 2} className="hidden sm:block" />
+            <span className={cn("max-w-full truncate text-[10px] font-semibold sm:text-[11px]", active ? "text-accent" : "text-muted")}>
               {it.label}
             </span>
           </button>

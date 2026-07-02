@@ -312,23 +312,23 @@ export function Stat({
   interactive?: boolean;
 }) {
   return (
-    <Card interactive={interactive} className="relative overflow-hidden p-4">
+    <Card interactive={interactive} className="relative overflow-hidden p-3.5 sm:p-4">
       <div
         className="pointer-events-none absolute -right-6 -top-8 h-20 w-20 rounded-full opacity-[0.12] blur-xl"
         style={{ background: accent }}
       />
-      <div className="flex items-center justify-between">
-        <span className="text-[12px] font-medium uppercase tracking-wide text-faint">
+      <div className="flex items-center justify-between gap-1">
+        <span className="truncate text-[10px] font-medium uppercase tracking-wide text-faint sm:text-[12px]">
           {label}
         </span>
         {icon && (
-          <span style={{ color: accent }} className="opacity-80">
+          <span style={{ color: accent }} className="shrink-0 opacity-80">
             {icon}
           </span>
         )}
       </div>
-      <div className="mt-2 font-display text-3xl leading-none">{value}</div>
-      {sub && <div className="mt-1.5 text-[12px] text-muted">{sub}</div>}
+      <div className="mt-1.5 font-display text-2xl leading-none sm:mt-2 sm:text-3xl">{value}</div>
+      {sub && <div className="mt-1 truncate text-[11px] text-muted sm:mt-1.5 sm:text-[12px]">{sub}</div>}
     </Card>
   );
 }
