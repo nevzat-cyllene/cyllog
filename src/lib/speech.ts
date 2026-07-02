@@ -3,7 +3,7 @@ import type { ProjectAttachment } from "./types";
 const WHISPER_ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions";
 const WHISPER_MODEL = "whisper-large-v3-turbo";
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
-export const WHISPER_CHUNK_MS = 4000;
+export const WHISPER_CHUNK_MS = 3000;
 
 export function hasSpeechRecognition(): boolean {
   if (typeof window === "undefined") return false;
@@ -62,8 +62,9 @@ export function isIOSDevice(): boolean {
   );
 }
 
+/** Kayıt sırasında canlı metin: SR + MediaRecorder Chrome'da çakışır (1 cümle sonra SR ölür). */
 export function shouldUseWhisperLive(): boolean {
-  return isIOSDevice() || !hasSpeechRecognition();
+  return true;
 }
 
 export function pickRecorderMime(): string | undefined {

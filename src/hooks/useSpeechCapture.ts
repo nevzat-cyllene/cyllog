@@ -122,6 +122,14 @@ export function useSpeechCapture() {
       if (piece && !manualEditRef.current) {
         liveTranscriptRef.current = `${liveTranscriptRef.current} ${piece}`.trim();
         transcribedChunkCountRef.current = chunksRef.current.length;
+        // #region agent log
+        debugLog({
+          location: "useSpeechCapture.ts",
+          message: "whisper chunk appended",
+          hypothesisId: "H7",
+          data: { pieceLen: piece.length, totalLen: liveTranscriptRef.current.length },
+        });
+        // #endregion
         emitTranscript(liveTranscriptRef.current, "");
       }
     } catch {
@@ -160,7 +168,7 @@ export function useSpeechCapture() {
       }
     };
 
-    window.setTimeout(tick, 2500);
+    window.setTimeout(tick, 1800);
     whisperTimerRef.current = window.setInterval(tick, WHISPER_CHUNK_MS);
   }, [stopRecognition]);
 
@@ -328,9 +336,8 @@ export function useSpeechCapture() {
       onTranscriptRef.current = onTranscript;
       emitTranscript("", "");
 
-      const whisperLive = shouldUseWhisperLive();
-      whisperLiveRef.current = whisperLive;
-      setUseWhisperLive(whisperLive);
+      whisperLiveRef.current = true;
+      setUseWhisperLive(true);
 
       if (typeof MediaRecorder === "undefined") {
         throw new Error("Bu tarayıcı ses kaydını desteklemiyor.");
@@ -352,43 +359,11 @@ export function useSpeechCapture() {
       listeningRef.current = true;
       startMediaRecorder(stream);
 
-      if (whisperLive) {
-        startWhisperInterval();
-      } else {
-        // İzin alındıktan sonra başlat: Chrome'da SR + getUserMedia sırası ters olursa SR sessizce ölüyor.
-        const srOk = startSpeechRecognition();
-        if (!srOk) {
-          startWhisperInterval();
-        } else {
-          // 7 sn içinde hiç sonuç gelmezse SR çalışmıyor demektir; Whisper'a düş.
-          srWatchdogRef.current = window.setTimeout(() => {
-            if (listeningRef.current && !srGotResultRef.current) {
-              stopRecognition();
-              startWhisperInterval();
-            }
-          }, 7000);
-
-          srHealthTimerRef.current = window.setInterval(() => {
-            if (!listeningRef.current || manualEditRef.current || whisperLiveRef.current) return;
-            if (!lastResultAtRef.current) return;
-            const silentMs = Date.now() - lastResultAtRef.current;
-            if (silentMs > 6000) {
-              // #region agent log
-              debugLog({
-                location: "useSpeechCapture.ts",
-                message: "sr stale restart",
-                hypothesisId: "H4",
-                data: { silentMs },
-              });
-              // #endregion
-              lastResultAtRef.current = Date.now();
-              stopRecognition();
-              const ok = startSpeechRecognitionRef.current();
-              if (!ok) startWhisperInterval();
-            }
-          }, 2500);
-        }
-      }
+      // MediaRecorder + Web Speech API aynı anda Chrome'da SR'ı ~1 cümle sonra öldürür.
+      // Canlı metin için Whisper dilimleri kullan (final transkript zaten Whisper ile).
+      whisperLiveRef.current = true;
+      setUseWhisperLive(true);
+      startWhisperInterval();
 
       startedAtRef.current = Date.now();
       setDurationMs(0);
@@ -420,6 +395,6 @@ export function useSpeechCapture() {
     startListening,
     stop,
     markManualEdit,
-    hasLiveRecognition: !shouldUseWhisperLive(),
+    hasLiveRecognition: false,
   };
 }
