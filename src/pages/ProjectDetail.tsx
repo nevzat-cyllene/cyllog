@@ -241,7 +241,7 @@ export function ProjectDetail({
   });
   const [expandedBudgetId, setExpandedBudgetId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [confirmProjectDelete, setConfirmProjectDelete] = useState(false);
+  const [projectDeleteOpen, setProjectDeleteOpen] = useState(false);
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [editingSectionName, setEditingSectionName] = useState("");
   const [newFieldName, setNewFieldName] = useState("");
@@ -787,26 +787,19 @@ export function ProjectDetail({
               />
             </div>
             {editMode && (
-              <div className="mt-16 mb-4 border-t border-line pt-6">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mt-16 border-t border-line bg-canvas/95 py-4 backdrop-blur-md">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-[13px] leading-relaxed text-muted">
                     Bu proje ve içindeki tüm veriler kalıcı olarak silinir.
                   </p>
-                  {confirmProjectDelete ? (
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setConfirmProjectDelete(false)}>İptal</Button>
-                      <Button variant="danger" size="sm" onClick={() => {
-                        deleteProject(p.id);
-                        onBack();
-                      }} className="border-red-500/30 bg-red-500 text-white hover:bg-red-600">
-                        Evet, sil
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button variant="danger" size="md" onClick={() => setConfirmProjectDelete(true)} className="shrink-0 border-red-500/30 bg-transparent text-red-500 hover:bg-red-500/10">
-                      Projeyi sil
-                    </Button>
-                  )}
+                  <Button
+                    variant="danger"
+                    size="md"
+                    onClick={() => setProjectDeleteOpen(true)}
+                    className="shrink-0 border-red-500/30 bg-transparent text-red-500 hover:bg-red-500/10"
+                  >
+                    Projeyi sil
+                  </Button>
                 </div>
               </div>
             )}
@@ -814,6 +807,37 @@ export function ProjectDetail({
         </div>
 
       </div>
+
+      <Modal
+        open={projectDeleteOpen}
+        onClose={() => setProjectDeleteOpen(false)}
+        size="sm"
+        className="min-h-0 sm:min-h-0"
+      >
+        <div className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 sm:pb-5">
+          <h2 className="pr-8 text-lg font-semibold text-ink">Projeyi sil?</h2>
+          <p className="mt-2 text-[13px] leading-relaxed text-muted">
+            Bu proje ve içindeki tüm veriler kalıcı olarak silinir. Bu işlem geri alınamaz.
+          </p>
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="ghost" size="md" onClick={() => setProjectDeleteOpen(false)} className="w-full sm:w-auto">
+              İptal
+            </Button>
+            <Button
+              variant="danger"
+              size="md"
+              onClick={() => {
+                deleteProject(p.id);
+                setProjectDeleteOpen(false);
+                onBack();
+              }}
+              className="w-full border-red-500/30 bg-red-500 text-white hover:bg-red-600 sm:w-auto"
+            >
+              Evet, sil
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 

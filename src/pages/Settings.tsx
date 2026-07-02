@@ -4,9 +4,7 @@ import {
   Database,
   Download,
   FileText,
-  Palette,
   Plus,
-  RefreshCw,
   SlidersHorizontal,
   Upload,
   User,
@@ -21,7 +19,7 @@ import { MONTHS_TR } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 
 export function Settings() {
-  const { data, settings, updateSettings, exportData, importData, seedDemo, resetAll } = useData();
+  const { data, settings, updateSettings, exportData, importData } = useData();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMsg, setImportMsg] = useState<string>("");
   const now = new Date();
@@ -264,14 +262,12 @@ export function Settings() {
       <Card className="p-5">
         <SectionTitle icon={<Database size={16} />} title="Veri & dışa aktarma" />
         <p className="mb-4 text-[12.5px] text-muted">
-          AI ile başka yerde incelemek istersen PDF yerine taşınabilir JSON veya markdown daha rasyoneldir; yapı bozulmaz ve model girişine daha uygundur.
+          Verilerini yedeklemek için JSON veya markdown indir. Tek bir projeyi silmek için proje sayfasındaki &quot;Projeyi sil&quot; seçeneğini kullan.
         </p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <Button variant="outline" size="md" onClick={download}><Download size={16} /> JSON yedeği indir</Button>
           <Button variant="outline" size="md" onClick={downloadMarkdown}><Download size={16} /> AI için .md indir</Button>
           <Button variant="outline" size="md" onClick={() => fileRef.current?.click()}><Upload size={16} /> Yedekten geri yükle</Button>
-          <Button variant="soft" size="md" onClick={() => { if (confirm("Örnek demo verisi eklensin mi? (mevcut verinin üstüne ekler)")) seedDemo(); }}><Palette size={16} /> Örnek veriyle doldur</Button>
-          <Button variant="danger" size="md" onClick={() => { if (confirm("TÜM veriler silinecek (ayarlar kalır). Emin misin?")) resetAll(); }}><RefreshCw size={16} /> Tümünü sıfırla</Button>
         </div>
         {importMsg && <p className="mt-3 text-[12px] text-info">{importMsg}</p>}
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />

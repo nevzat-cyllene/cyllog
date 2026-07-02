@@ -81,6 +81,9 @@ function Shell() {
   }, [getEntryByDate, settings]);
 
   const startProject = useCallback(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     // #region agent log
     debugLog({
       location: "App.tsx",

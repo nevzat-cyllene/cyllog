@@ -63,42 +63,46 @@ export function Projects({
     return c;
   }, [activeProjects]);
 
+  const showControls = activeProjects.length > 0 || q.length > 0 || status !== "all";
+
   return (
     <div className="space-y-4">
-      {/* Controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative min-w-0 flex-1">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Proje ara… (isim, fikir, etiket)"
-            className="pl-9"
-          />
-        </div>
-        <Select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as Sort)}
-          aria-label="Sırala"
-          className="w-full shrink-0 sm:w-[140px]"
-        >
-          <option value="recent">En yeni</option>
-          <option value="progress">İlerleme</option>
-          <option value="deadline">Tarih</option>
-        </Select>
-      </div>
+      {showControls && (
+        <>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 flex-1">
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+              <Input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Proje ara… (isim, fikir, etiket)"
+                className="pl-9"
+              />
+            </div>
+            <Select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as Sort)}
+              aria-label="Sırala"
+              className="w-full shrink-0 sm:w-[140px]"
+            >
+              <option value="recent">En yeni</option>
+              <option value="progress">İlerleme</option>
+              <option value="deadline">Tarih</option>
+            </Select>
+          </div>
 
-      {/* Status filter */}
-      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
-        <Chip active={status === "all"} onClick={() => setStatus("all")}>
-          Tümü ({counts.all})
-        </Chip>
-        {STATUS_ORDER.map((s) => (
-          <Chip key={s} active={status === s} onClick={() => setStatus(s)}>
-            {STATUS_META[s].label} ({counts[s] ?? 0})
-          </Chip>
-        ))}
-      </div>
+          <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+            <Chip active={status === "all"} onClick={() => setStatus("all")}>
+              Tümü ({counts.all})
+            </Chip>
+            {STATUS_ORDER.map((s) => (
+              <Chip key={s} active={status === s} onClick={() => setStatus(s)}>
+                {STATUS_META[s].label} ({counts[s] ?? 0})
+              </Chip>
+            ))}
+          </div>
+        </>
+      )}
 
       {/* Grid */}
       {filtered.length ? (

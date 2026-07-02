@@ -12,6 +12,7 @@ export function LiveTranscript({
   disabled,
   className,
   rows = 8,
+  fillHeight = false,
 }: {
   value: string;
   interim?: string;
@@ -22,6 +23,7 @@ export function LiveTranscript({
   disabled?: boolean;
   className?: string;
   rows?: number;
+  fillHeight?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -44,6 +46,7 @@ export function LiveTranscript({
       <div
         className={cn(
           "overflow-hidden rounded-2xl border border-accent/25 bg-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]",
+          fillHeight && "flex min-h-[220px] flex-1 flex-col",
           className
         )}
       >
@@ -55,7 +58,7 @@ export function LiveTranscript({
             </span>
             <div className="min-w-0">
               <p className="text-[12px] font-semibold text-ink">{statusLabel}</p>
-              <p className="truncate text-[11px] text-faint">Söylediklerin burada birikir</p>
+              <p className="truncate text-[11px] text-faint">Kayıt açıkken söylediklerin burada birikir</p>
             </div>
           </div>
           <span className="shrink-0 rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-accent">
@@ -65,7 +68,10 @@ export function LiveTranscript({
 
         <div
           ref={scrollRef}
-          className="max-h-[min(32dvh,260px)] overflow-y-auto overscroll-contain px-4 py-4 sm:max-h-[min(36dvh,300px)] sm:px-5 sm:py-5"
+          className={cn(
+            "overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 sm:py-5",
+            fillHeight ? "min-h-0 flex-1" : "max-h-[min(32dvh,260px)] sm:max-h-[min(36dvh,300px)]"
+          )}
         >
           {displayValue ? (
             <p className="whitespace-pre-wrap text-[16px] leading-[1.7] tracking-[0.01em] text-ink sm:text-[17px] sm:leading-[1.75]">
@@ -79,7 +85,7 @@ export function LiveTranscript({
             </p>
           ) : (
             <p className="text-[15px] leading-relaxed text-faint sm:text-[16px]">
-              {isTranscribingChunk ? "İlk kelimeler hazırlanıyor…" : "Konuşmaya başla, metin burada akacak."}
+              {isTranscribingChunk ? "İlk kelimeler hazırlanıyor…" : "Kayıt başladığında anlattıkların burada görünür."}
             </p>
           )}
           <div ref={sentinelRef} className="h-px w-full shrink-0" aria-hidden />
@@ -89,7 +95,7 @@ export function LiveTranscript({
   }
 
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative", fillHeight && "flex min-h-0 flex-1 flex-col", className)}>
       <textarea
         value={value}
         onChange={onChange ? (e) => onChange(e.target.value) : undefined}
@@ -98,7 +104,8 @@ export function LiveTranscript({
         placeholder={placeholder}
         disabled={disabled}
         className={cn(
-          "w-full min-h-[180px] resize-y rounded-2xl border border-line bg-canvas2/50 px-4 py-4 text-[15px] leading-[1.65] text-ink sm:text-[16px] sm:leading-[1.7]",
+          "w-full resize-y rounded-2xl border border-line bg-canvas2/50 px-4 py-4 text-[15px] leading-[1.65] text-ink sm:text-[16px] sm:leading-[1.7]",
+          fillHeight ? "min-h-[220px] flex-1" : "min-h-[180px]",
           "placeholder:text-faint focus:border-accent/50 focus:outline-none focus:ring-2 focus:ring-accent/15",
           disabled && "opacity-60"
         )}

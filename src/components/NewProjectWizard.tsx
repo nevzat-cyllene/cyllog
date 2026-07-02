@@ -18,6 +18,7 @@ import {
   parseProjectFromFile,
   parseProjectFromText,
   parseProjectFromVoiceTranscript,
+  ProjectRejectedError,
 } from "../lib/projectImport";
 import { PROJECT_IMPORT_ACCEPT } from "../lib/extractDocumentText";
 import { hasGrok } from "../lib/ai";
@@ -39,7 +40,7 @@ const METHODS: {
   icon: typeof Mic;
   recommended?: boolean;
 }[] = [
-  { id: "voice", title: "Sesle anlat", desc: "Konuş, AI proje taslağı oluştursun", icon: Mic, recommended: true },
+  { id: "voice", title: "Sesle anlat", desc: "Kayda bas, fikrini anlat — AI taslağı hazırlar", icon: Mic, recommended: true },
   { id: "classic", title: "Klasik oluştur", desc: "İsim ve tür seç, boş proje aç", icon: FolderPlus },
   { id: "file", title: "Dosyadan aktar", desc: "PDF veya Word dosyası yükle", icon: Upload },
   { id: "paste", title: "Metin yapıştır", desc: "Panodan metin + AI analizi", icon: ClipboardPaste },
@@ -69,6 +70,7 @@ export function NewProjectWizard({
   const [loading, setLoading] = useState(false);
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
+  const [rejectMessage, setRejectMessage] = useState("");
   const [hasRecording, setHasRecording] = useState(false);
 
   const speech = useSpeechCapture();
@@ -83,6 +85,7 @@ export function NewProjectWizard({
     setVoiceText("");
     setFile(null);
     setError("");
+    setRejectMessage("");
     setPhase("idle");
     setHasRecording(false);
     audioBlobRef.current = null;
@@ -106,12 +109,14 @@ export function NewProjectWizard({
     setMethod(m);
     setStep("form");
     setError("");
+    setRejectMessage("");
   };
 
   const goBack = () => {
     if (speech.listening) void speech.stop();
     setStep("pick");
     setError("");
+    setRejectMessage("");
   };
 
   const stopAndTranscribe = async () => {
@@ -137,6 +142,7 @@ export function NewProjectWizard({
 
   const toggleVoice = async () => {
     setError("");
+    setRejectMessage("");
     if (speech.listening) {
       await stopAndTranscribe();
       return;
@@ -199,12 +205,13 @@ export function NewProjectWizard({
       return;
     }
     if (method === "voice" && !voiceText.trim() && !audioBlobRef.current && !speech.listening) {
-      setError("Önce mikrofonla proje fikrini anlatın.");
+      setError("Önce kaydı başlatıp proje fikrini anlatın.");
       return;
     }
 
     setLoading(true);
     setError("");
+    setRejectMessage("");
     setPhase("ai");
 
     try {
@@ -241,7 +248,13 @@ export function NewProjectWizard({
       reset();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Proje oluşturulamadı.");
+      if (e instanceof ProjectRejectedError) {
+        setRejectMessage(e.message);
+        setError("");
+      } else {
+        setRejectMessage("");
+        setError(e instanceof Error ? e.message : "Proje oluşturulamadı.");
+      }
     } finally {
       setLoading(false);
       setPhase("idle");
@@ -250,6 +263,7 @@ export function NewProjectWizard({
 
   const busy = loading || phase === "transcribing";
   const displayError = error || speech.error;
+  const isVoiceForm = step === "form" && method === "voice";
 
   const phaseLabel =
     phase === "transcribing"
@@ -268,9 +282,22 @@ export function NewProjectWizard({
         : !!voiceText.trim() || !!audioBlobRef.current || speech.listening;
 
   return (
-    <Modal open={open} onClose={close} size="lg" className="flex max-h-[92dvh] flex-col overflow-hidden p-0 sm:max-h-[88vh]">
+    <Modal
+      open={open}
+      onClose={close}
+      size="lg"
+      className={cn(
+        "flex flex-col overflow-hidden p-0 min-h-0 sm:min-h-0",
+        isVoiceForm ? "!max-h-[96dvh] !min-h-[96dvh] rounded-t-[20px]" : "max-h-[92dvh] min-h-0 sm:max-h-[88vh] sm:min-h-0"
+      )}
+    >
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 pt-6 sm:px-7">
+        <div
+          className={cn(
+            "min-h-0 flex-1 overscroll-contain px-5 pb-4 pt-5 sm:px-7 sm:pt-6",
+            isVoiceForm ? "flex flex-col overflow-hidden" : "overflow-y-auto"
+          )}
+        >
         {step === "form" && (
           <button
             type="button"
@@ -320,35 +347,40 @@ export function NewProjectWizard({
             </div>
           </>
         ) : method === "voice" ? (
-          <>
-            <p className="mb-4 text-[13px] leading-relaxed text-faint">
-              Proje fikrini sesli anlat — AI türü ve bölümleri doldurur. Ses kaydı proje eklerine saklanır.
+          <div className="flex min-h-0 flex-1 flex-col">
+            <p className="mb-3 shrink-0 text-[13px] leading-relaxed text-faint">
+              Anlatmaya başlamak için mikrofona dokun. Kayıt proje eklerine saklanır; AI türü ve bölümleri doldurur.
             </p>
-            <Field label="Sesli anlatım">
-              <div className="flex flex-col items-center rounded-2xl border border-line bg-canvas2/40 px-4 py-6">
+            <div className="flex min-h-0 flex-1 flex-col gap-3">
+              <div className="flex shrink-0 flex-col items-center rounded-2xl border border-line bg-canvas2/40 px-4 py-8 sm:py-9">
                 <button
                   type="button"
                   onClick={() => void toggleVoice()}
                   disabled={busy}
-                  aria-label={speech.listening ? "Kaydı durdur" : "Konuşmaya başla"}
+                  aria-label={speech.listening ? "Kaydı durdur" : "Kaydı başlatmak için dokun"}
                   className={cn(
-                    "grid h-[72px] w-[72px] place-items-center rounded-full border-2 transition-all duration-200",
+                    "grid h-20 w-20 place-items-center rounded-full border-2 transition-all duration-200 sm:h-[92px] sm:w-[92px]",
                     speech.listening
-                      ? "border-red-500 bg-red-500 text-white shadow-[0_0_0_10px_rgba(239,68,68,.22)]"
+                      ? "border-red-500 bg-red-500 text-white shadow-[0_0_0_12px_rgba(239,68,68,.22)]"
                       : "border-line bg-panel2 text-muted hover:border-red-400/60 hover:bg-red-500/10 hover:text-red-500"
                   )}
                 >
                   {speech.listening ? (
-                    <Square size={26} fill="currentColor" className="text-white" />
+                    <Square size={30} fill="currentColor" className="text-white" />
                   ) : (
-                    <Mic size={30} strokeWidth={2} />
+                    <Mic size={34} strokeWidth={2} />
                   )}
                 </button>
-                <p className="mt-3 text-[13px] font-medium text-ink">
-                  {speech.listening ? "Kaydı durdur" : "Konuşmaya başla"}
+                <p className="mt-4 text-center text-[15px] font-semibold text-ink">
+                  {speech.listening ? "Kaydı durdurmak için dokun" : "Kaydı başlatmak için dokun"}
                 </p>
+                {!speech.listening && !hasRecording && (
+                  <p className="mt-1.5 max-w-[260px] text-center text-[12px] leading-relaxed text-faint">
+                    Mikrofona dokun, fikrini anlat; bitirince tekrar dokun.
+                  </p>
+                )}
                 {speech.listening && (
-                  <p className="mt-1 flex items-center gap-2 text-[12px] font-medium text-red-500">
+                  <p className="mt-2 flex items-center gap-2 text-[12px] font-medium text-red-500">
                     <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-red-500" />
                     Kayıt: {formatRecordingDuration(speech.durationMs)}
                   </p>
@@ -360,7 +392,8 @@ export function NewProjectWizard({
                 )}
               </div>
               <LiveTranscript
-                className="mt-4"
+                className="min-h-0 flex-1"
+                fillHeight
                 value={voiceText}
                 interim={speech.liveInterim}
                 listening={speech.listening}
@@ -369,11 +402,11 @@ export function NewProjectWizard({
                   speech.markManualEdit();
                   setVoiceText(text);
                 }}
-                placeholder="Proje fikrini sesli anlatın… Metin burada görünecek."
+                placeholder="Kaydı başlattıktan sonra anlattıkların burada görünür…"
                 disabled={busy}
               />
-            </Field>
-          </>
+            </div>
+          </div>
         ) : method === "classic" ? (
           <>
             <p className="mb-4 text-[13px] leading-relaxed text-faint">
@@ -415,6 +448,7 @@ export function NewProjectWizard({
                   e.preventDefault();
                   setFile(e.dataTransfer.files?.[0] ?? null);
                   setError("");
+                  setRejectMessage("");
                 }}
                 className={cn(
                   "flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-canvas2/40 px-4 py-8 text-center",
@@ -445,6 +479,7 @@ export function NewProjectWizard({
                   onChange={(e) => {
                     setFile(e.target.files?.[0] ?? null);
                     setError("");
+                    setRejectMessage("");
                   }}
                 />
               </div>
@@ -473,7 +508,29 @@ export function NewProjectWizard({
             <Spinner /> {phaseLabel}
           </p>
         )}
-        {displayError && <p className="mt-3 text-[12px] text-accent2">{displayError}</p>}
+        {rejectMessage && (
+          <div className="mt-5 shrink-0 rounded-3xl border border-line/80 bg-gradient-to-b from-panel2/90 to-canvas2/50 px-5 py-6 shadow-soft sm:px-6 sm:py-7">
+            <div className="flex items-start gap-3.5 sm:gap-4">
+              <span className="text-[26px] leading-none sm:text-[28px]" aria-hidden>
+                🙂
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-semibold tracking-tight text-ink sm:text-base">
+                  Bu fikir henüz proje dosyasına girmedi
+                </p>
+                <p className="mt-3 text-[15px] leading-[1.65] text-muted sm:text-[16px] sm:leading-[1.7]">
+                  {rejectMessage}
+                </p>
+                <p className="mt-4 text-[13px] leading-relaxed text-faint">
+                  Somut bir problem ve net bir hedefle yeniden deneyebilirsin.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+        {displayError && !rejectMessage && (
+          <p className="mt-3 text-[13px] leading-relaxed text-accent2">{displayError}</p>
+        )}
         </div>
 
         {step === "form" && (

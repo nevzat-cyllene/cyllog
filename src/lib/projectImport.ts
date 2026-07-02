@@ -27,6 +27,34 @@ function asString(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
+const BANNED_REJECT_PHRASES =
+  /\b(saçma|saçmalık|saçma-sapan|aptal|gerçekçi değil|gerçekçi görünmemektedir|değerlendirilemiyor|değerlendirilememektedir|absürt)\b/i;
+
+const FALLBACK_REJECT_MESSAGES = [
+  "En son böyle bir fikri bar masasında duymuştum; üçüncü turdan sonra kimse ajandasına yazmamıştı. 🙂 Önce çözülecek gerçek bir problem seçelim.",
+  "Bu daha çok gece yarısı mesajlaşma enerjisi — proje dosyası değil. Net bir hedef koyunca yeniden konuşalım.",
+  "Fikir ilginç; ama henüz bir yol haritasına dönüşecek kadar somut değil. Bir adım geri çekilip problemi netleştirmek iyi olur.",
+  "Bunu bir festival salonunda duysam gülümserdim; yatırımcı masasında ise sessizlik olurdu. 🙂 Ciddi bir ihtiyaç ve ölçülebilir hedefle tekrar gel.",
+];
+
+export class ProjectRejectedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProjectRejectedError";
+  }
+}
+
+function polishRejectMessage(raw: string): string {
+  const trimmed = raw.replace(/\s+/g, " ").trim();
+  if (!trimmed || BANNED_REJECT_PHRASES.test(trimmed) || trimmed.length > 340) {
+    return FALLBACK_REJECT_MESSAGES[Math.floor(Math.random() * FALLBACK_REJECT_MESSAGES.length)];
+  }
+  if (!/[\u{1F300}-\u{1FAFF}]/u.test(trimmed)) {
+    return `${trimmed.replace(/[.!…]+$/, "")}. 🙂`;
+  }
+  return trimmed;
+}
+
 function normalizeParsed(raw: Record<string, unknown>): Partial<Project> {
   const sectionData =
     raw.sectionData && typeof raw.sectionData === "object" && !Array.isArray(raw.sectionData)
@@ -153,8 +181,12 @@ const GATEKEEPER_RULES = `ÖNCE CİDDİYET FİLTRESİ (zorunlu):
    - Fiziksel/operasyonel olarak imkânsız veya ciddi niyet taşımayan "proje" kisvesinde laf oyunu
    - Kurumsal/itibar riski çok yüksek, saçma-sapan girişim maskesi
 2. RED durumunda:
-   - importMeta.verdictSummary: Türkçe, dürüst, keskin, ince mizahlı; kaba hakaret veya küfür YOK.
-   - Ton: deneyimli danışman "bunu ciddiye alamam" der gibi — net, hafif iğneleyici, yapıcı alternatif önerebilirsin.
+   - importMeta.verdictSummary: Türkçe, 2-3 tam ve akıcı cümle (en fazla 300 karakter).
+   - Ton: premium danışman — kuru mizah, sinema/edebiyat tadında keskinlik (Coen, Anderson, yerli auteur diyalogları gibi); zarif, hafif tebessüm.
+   - Kullanıcıya gösterilir; KABA, küfür veya aşağılayıcı dil YOK.
+   - YASAK kelimeler: saçma, saçmalık, aptal, absürt, gerçekçi değil, değerlendirilemiyor, görünmemektedir.
+   - Bürokratik/resmi dil YASAK. Gramer hatası YASAK.
+   - Örnek ton: "Bunu en son bir turnuva tribününde duymuştum; hakem bile kural kitabını açmadı. Önce çözülecek gerçek bir problem seçelim."
    - Diğer alanları minimal bırak; title = "Değerlendirme: Red", notes = kısa gerekçe.
 3. KABUL (importMeta.verdict = "accept") sadece gerçekten uygulanabilir, mantıklı, ciddi niyetli fikirlerde.
    - Şüphede kalırsan reject tercih et; saçma fikirlere uzman raporu yazma.`;
@@ -207,8 +239,8 @@ KABUL durumunda ek kurallar:
 - Proje türünü (type) içeriğe göre en uygun şekilde seç.
 
 TON (accept): Deneyimli danışman raporu — detaylı, yapılandırılmış, güven verici.
-TON (reject): Keskin, dürüst, hafif mizahi; proje dosyası üretme.
-YASAK: Saçma fikirlere ciddi iş planı yazmak; tek cümlelik yüzeysel alanlar; içi boş "harika fikir" övgüleri.`;
+TON (reject): Zarif, kuru mizah; bir cümlelik sinema/edebiyat keskinliği; proje dosyası üretme.
+YASAK: Kullanıcıya "saçma/gerçekçi değil" gibi kaba ifadeler; ciddi iş planı yazmak; içi boş övgü.`;
 
 function buildImportPrompt(input: string, fromVoice: boolean): string {
   const voiceRules = fromVoice
@@ -226,7 +258,7 @@ Kabul edilen projelerde benchmark-companies, market-references ve marketing-stra
   return `Aşağıdaki proje metnini Cyllog uygulaması için yapılandırılmış JSON'a dönüştür.
 SADECE geçerli JSON döndür, markdown veya açıklama ekleme.
 
-ÖNCE importMeta.verdict belirle (accept veya reject). Saçma/troll/absürt fikirlerde reject zorunlu.
+ÖNCE importMeta.verdict belirle (accept veya reject). Şaka, troll veya ciddiyetsiz fikirlerde reject zorunlu.
 ${voiceRules}
 
 Şema:
@@ -246,8 +278,8 @@ function assertImportAccepted(parsed: Record<string, unknown>): void {
     asString(row.verdictSummary) ||
     asString(parsed.notes) ||
     asString(parsed.pitch) ||
-    "Bu fikir ciddi bir proje olarak değerlendirilemiyor. Daha uygulanabilir bir fikirle tekrar dene.";
-  throw new Error(summary);
+    "";
+  throw new ProjectRejectedError(polishRejectMessage(summary));
 }
 
 function stripImportMeta(parsed: Record<string, unknown>): Record<string, unknown> {
