@@ -268,8 +268,9 @@ export function NewProjectWizard({
         : !!voiceText.trim() || !!audioBlobRef.current || speech.listening;
 
   return (
-    <Modal open={open} onClose={close} size="lg">
-      <div className="px-5 pb-5 pt-6 sm:px-7">
+    <Modal open={open} onClose={close} size="lg" className="flex max-h-[92dvh] flex-col overflow-hidden p-0 sm:max-h-[88vh]">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 pt-6 sm:px-7">
         {step === "form" && (
           <button
             type="button"
@@ -323,10 +324,7 @@ export function NewProjectWizard({
             <p className="mb-4 text-[13px] leading-relaxed text-faint">
               Proje fikrini sesli anlat — AI türü ve bölümleri doldurur. Ses kaydı proje eklerine saklanır.
             </p>
-            <Field
-              label="Sesli anlatım"
-              hint="Konuşurken metin birkaç saniyede bir güncellenir"
-            >
+            <Field label="Sesli anlatım">
               <div className="flex flex-col items-center rounded-2xl border border-line bg-canvas2/40 px-4 py-6">
                 <button
                   type="button"
@@ -476,9 +474,11 @@ export function NewProjectWizard({
           </p>
         )}
         {displayError && <p className="mt-3 text-[12px] text-accent2">{displayError}</p>}
+        </div>
 
         {step === "form" && (
-          <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+          <div className="shrink-0 border-t border-line/80 bg-panel px-5 py-3.5 shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4">
+            <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" size="md" onClick={close} disabled={busy}>
               Vazgeç
             </Button>
@@ -492,14 +492,17 @@ export function NewProjectWizard({
                 {busy ? "Hazırlanıyor…" : "Projeyi oluştur"}
               </Button>
             )}
+            </div>
           </div>
         )}
 
         {step === "pick" && (
-          <div className="mt-5 flex justify-end border-t border-line pt-4">
+          <div className="shrink-0 border-t border-line/80 bg-panel px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] sm:px-7 sm:py-4">
+            <div className="flex justify-end">
             <Button variant="ghost" size="md" onClick={close}>
               Vazgeç
             </Button>
+            </div>
           </div>
         )}
       </div>

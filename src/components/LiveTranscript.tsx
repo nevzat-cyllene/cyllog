@@ -55,7 +55,7 @@ export function LiveTranscript({
             </span>
             <div className="min-w-0">
               <p className="text-[12px] font-semibold text-ink">{statusLabel}</p>
-              <p className="truncate text-[11px] text-faint">Konuşman metne dönüşüyor</p>
+              <p className="truncate text-[11px] text-faint">Söylediklerin burada birikir</p>
             </div>
           </div>
           <span className="shrink-0 rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-accent">
@@ -65,7 +65,7 @@ export function LiveTranscript({
 
         <div
           ref={scrollRef}
-          className="max-h-[min(44dvh,360px)] overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 sm:py-5"
+          className="max-h-[min(32dvh,260px)] overflow-y-auto overscroll-contain px-4 py-4 sm:max-h-[min(36dvh,300px)] sm:px-5 sm:py-5"
         >
           {displayValue ? (
             <p className="whitespace-pre-wrap text-[16px] leading-[1.7] tracking-[0.01em] text-ink sm:text-[17px] sm:leading-[1.75]">
