@@ -325,7 +325,7 @@ export function NewProjectWizard({
             </p>
             <Field
               label="Sesli anlatım"
-              hint="Konuşurken metin her ~3 sn'de güncellenir (ilk güncelleme ~2 sn)"
+              hint="Konuşurken metin birkaç saniyede bir güncellenir"
             >
               <div className="flex flex-col items-center rounded-2xl border border-line bg-canvas2/40 px-4 py-6">
                 <button

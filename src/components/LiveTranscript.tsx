@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Mic } from "lucide-react";
 import { cn } from "../utils/cn";
 
 export function LiveTranscript({
@@ -22,46 +23,86 @@ export function LiveTranscript({
   className?: string;
   rows?: number;
 }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const showLive = listening && !disabled;
   const displayValue = [value, showLive ? interim : ""].filter(Boolean).join(" ").trim();
+  const statusLabel = isTranscribingChunk ? "İşleniyor…" : "Dinliyor";
 
   useEffect(() => {
-    if (!showLive || !ref.current) return;
-    const el = ref.current;
-    el.scrollTop = el.scrollHeight;
-  }, [displayValue, showLive]);
+    if (!showLive) return;
+    const scrollToEnd = () => {
+      sentinelRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
+      const el = scrollRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    };
+    requestAnimationFrame(() => requestAnimationFrame(scrollToEnd));
+  }, [displayValue, showLive, isTranscribingChunk]);
+
+  if (showLive) {
+    return (
+      <div
+        className={cn(
+          "overflow-hidden rounded-2xl border border-accent/25 bg-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]",
+          className
+        )}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line/70 bg-panel/50 px-3.5 py-2.5 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-500/12">
+              <Mic size={14} className="text-red-500" />
+              <span className="absolute inset-0 animate-ping rounded-full bg-red-500/25" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold text-ink">{statusLabel}</p>
+              <p className="truncate text-[11px] text-faint">Konuşman metne dönüşüyor</p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-accent">
+            Canlı
+          </span>
+        </div>
+
+        <div
+          ref={scrollRef}
+          className="max-h-[min(44dvh,360px)] overflow-y-auto overscroll-contain px-4 py-4 sm:px-5 sm:py-5"
+        >
+          {displayValue ? (
+            <p className="whitespace-pre-wrap text-[16px] leading-[1.7] tracking-[0.01em] text-ink sm:text-[17px] sm:leading-[1.75]">
+              {displayValue}
+              {isTranscribingChunk && (
+                <span
+                  className="ml-0.5 inline-block h-[1.1em] w-0.5 translate-y-[2px] animate-pulse bg-accent align-middle"
+                  aria-hidden
+                />
+              )}
+            </p>
+          ) : (
+            <p className="text-[15px] leading-relaxed text-faint sm:text-[16px]">
+              {isTranscribingChunk ? "İlk kelimeler hazırlanıyor…" : "Konuşmaya başla, metin burada akacak."}
+            </p>
+          )}
+          <div ref={sentinelRef} className="h-px w-full shrink-0" aria-hidden />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={cn("relative", className)}>
       <textarea
-        ref={ref}
-        value={displayValue}
-        onChange={onChange && !showLive ? (e) => onChange(e.target.value) : undefined}
-        readOnly={showLive || !onChange}
+        value={value}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        readOnly={!onChange}
         rows={rows}
-        placeholder={
-          showLive && isTranscribingChunk && !displayValue
-            ? "Dinleniyor…"
-            : placeholder
-        }
+        placeholder={placeholder}
         disabled={disabled}
         className={cn(
-          "w-full min-h-[160px] resize-y rounded-xl border border-line bg-canvas2/50 px-3.5 py-3 text-[13px] leading-relaxed text-ink",
+          "w-full min-h-[180px] resize-y rounded-2xl border border-line bg-canvas2/50 px-4 py-4 text-[15px] leading-[1.65] text-ink sm:text-[16px] sm:leading-[1.7]",
           "placeholder:text-faint focus:border-accent/50 focus:outline-none focus:ring-2 focus:ring-accent/15",
-          showLive && interim && "text-ink",
           disabled && "opacity-60"
         )}
       />
-      {showLive && (
-        <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-1.5 rounded-full bg-panel/90 px-2 py-1 text-[10px] font-medium text-accent2">
-          <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />
-          {isTranscribingChunk && !interim ? "İşleniyor" : "Canlı"}
-        </div>
-      )}
-      {showLive && interim && (
-        <span className="pointer-events-none absolute bottom-3 right-3 inline-block h-4 w-0.5 animate-pulse bg-accent" />
-      )}
     </div>
   );
 }
