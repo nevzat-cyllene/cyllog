@@ -13,6 +13,7 @@ import {
   FileText,
   Image as ImageIcon,
   Link2,
+  Mic,
   NotebookText,
   Paperclip,
   Plus,
@@ -1626,9 +1627,11 @@ function AttachmentLine({
         ? FileText
         : asset.kind === "video"
           ? Video
-          : asset.kind === "note"
-            ? NotebookText
-            : Link2;
+          : asset.kind === "audio"
+            ? Mic
+            : asset.kind === "note"
+              ? NotebookText
+              : Link2;
   return (
     <div className="flex items-start gap-3 py-3">
       <span className="mt-1 text-faint">
@@ -1642,6 +1645,17 @@ function AttachmentLine({
         </div>
         {asset.kind === "note" ? (
           <p className="mt-1 max-w-prose text-[14.5px] leading-relaxed text-muted">{asset.content}</p>
+        ) : asset.kind === "audio" ? (
+          <div className="mt-2 space-y-2">
+            {asset.url ? (
+              <audio controls preload="metadata" className="w-full max-w-md" src={asset.url}>
+                Tarayıcınız ses oynatmayı desteklemiyor.
+              </audio>
+            ) : null}
+            {asset.content ? (
+              <p className="max-w-prose whitespace-pre-wrap text-[14.5px] leading-relaxed text-muted">{asset.content}</p>
+            ) : null}
+          </div>
         ) : asset.url ? (
           <a href={asset.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[13px] text-accent hover:underline">
             Aç <ExternalLink size={12} />
@@ -1668,7 +1682,7 @@ function AmbientProjectShapes({ accent }: { accent: string }) {
 }
 
 function fallbackTitle(kind: AttachmentKind): string {
-  return { note: "Not", image: "Görsel", document: "Belge", video: "Video", link: "Bağlantı" }[kind];
+  return { note: "Not", image: "Görsel", document: "Belge", video: "Video", link: "Bağlantı", audio: "Ses kaydı" }[kind];
 }
 
 function cryptoId(): string {

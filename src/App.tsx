@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { Auth } from "./components/Auth";
 import { DataProvider, newEntry, useData } from "./lib/storage";
-import type { JournalEntry, Project, View } from "./lib/types";
+import type { JournalEntry, Project, ProjectCreateMeta, View } from "./lib/types";
 import { Sidebar, MobileNav, type NavState } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { JournalEditor } from "./components/JournalEditor";
@@ -20,7 +20,7 @@ import { CylleneTechLogo } from "./components/CylleneTechLogo";
 import { InstallAppHint } from "./components/InstallAppHint";
 
 function Shell() {
-  const { settings, updateSettings, addProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
+  const { settings, updateSettings, addProject, updateProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
 
   const [nav, setNav] = useState<NavState>(() => {
     if (typeof window !== "undefined") {
@@ -83,10 +83,24 @@ function Shell() {
 
   const startProject = useCallback(() => setWizardOpen(true), []);
 
-  const createProject = useCallback((partial: Partial<Project>) => {
+  const createProject = useCallback(async (
+    partial: Partial<Project>,
+    meta?: ProjectCreateMeta
+  ) => {
     const p = addProject(partial);
+
+    if (meta?.voiceRecording && meta.voiceRecording.size > 0) {
+      const { buildVoiceAttachment } = await import("./lib/speech");
+      const attachment = await buildVoiceAttachment(
+        p.id,
+        meta.voiceRecording,
+        meta.voiceTranscript ?? ""
+      );
+      updateProject(p.id, { attachments: [...p.attachments, attachment] });
+    }
+
     navigate("project", { projectId: p.id });
-  }, [addProject, navigate]);
+  }, [addProject, updateProject, navigate]);
 
   const openProject = useCallback((id: string) => navigate("project", { projectId: id }), [navigate]);
 

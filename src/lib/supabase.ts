@@ -19,9 +19,10 @@ export async function uploadProjectFile(file: File, projectId: string): Promise<
   mimeType: string;
   sizeKb: number;
 }> {
-  const ext = file.name.split(".").pop() || "bin";
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-");
-  const path = `${projectId}/${Date.now()}-${safeName}.${ext}`;
+  const nameParts = file.name.split(".");
+  const ext = nameParts.length > 1 ? nameParts.pop()! : "bin";
+  const base = (nameParts.join(".") || "file").replace(/[^a-zA-Z0-9._-]+/g, "-");
+  const path = `${projectId}/${Date.now()}-${base}.${ext}`;
 
   const { error } = await supabase.storage.from(SUPABASE_BUCKET).upload(path, file, {
     cacheControl: "3600",

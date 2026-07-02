@@ -53,7 +53,13 @@ export interface BudgetItem {
   currency: string;
 }
 
-export type AttachmentKind = "note" | "image" | "document" | "video" | "link";
+export type AttachmentKind = "note" | "image" | "document" | "video" | "link" | "audio";
+
+export type ProjectCreateMeta = {
+  voiceRecording?: Blob | null;
+  voiceTranscript?: string;
+};
+
 
 export interface ProjectAttachment {
   id: string;

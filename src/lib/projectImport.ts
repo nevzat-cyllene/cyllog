@@ -99,19 +99,7 @@ function localParseProjectText(text: string): Partial<Project> {
   };
 }
 
-export async function parseProjectFromText(settings: Settings, text: string): Promise<Partial<Project>> {
-  const input = text.trim();
-  if (!input) throw new Error("Metin boş olamaz.");
-
-  if (!hasGrok(settings)) {
-    return localParseProjectText(input);
-  }
-
-  const prompt = `Aşağıdaki serbest proje metnini Cyllog uygulaması için yapılandırılmış JSON'a dönüştür.
-SADECE geçerli JSON döndür, markdown veya açıklama ekleme.
-
-Şema:
-{
+const PROJECT_JSON_SCHEMA = `{
   "title": "string",
   "tagline": "string",
   "pitch": "string",
@@ -134,25 +122,110 @@ SADECE geçerli JSON döndür, markdown veya açıklama ekleme.
   "sectionData": {
     "market-size": "",
     "alternatives": "",
+    "opportunity": "",
     "direct-competitors": "",
+    "indirect-competitors": "",
+    "differentiation": "",
+    "moat": "",
     "channels": "",
-    "finance-notes": ""
+    "message": "",
+    "campaign": "",
+    "primary-metric": "",
+    "secondary-metrics": "",
+    "risk-signals": "",
+    "finance-notes": "",
+    "materials": "",
+    "checklist": ""
   }
-}
+}`;
 
+const IMPORT_SYSTEM = `Sen Cyllog için proje yapılandırma motorusun.
+Kurallar:
+- SADECE geçerli JSON döndür.
+- Klişe motivasyon dili kullanma; rasyonel, yapısal ve pragmatik yaz.
+- Konuşmada/metinde açıkça geçen bilgileri doğru alanlara yerleştir.
+- Eksik ama proje için gerekli bölümleri makul varsayımlarla tamamla.
+- Uydurduğun veya çıkardığın varsayımları assumptions alanında ve ilgili sectionData metinlerinde "Varsayım:" ile işaretle.
+- Bütçe kalemleri için gerçekçi tahmini tutarlar öner; emin değilsen düşük/orta senaryo yaz.`;
+
+function buildImportPrompt(input: string, fromVoice: boolean): string {
+  const voiceRules = fromVoice
+    ? `
+Bu metin SESLİ ANLATIM transkriptidir; dağınık, tekrarlı veya eksik olabilir.
+Ana fikri çıkar, bölük börçük cümleleri birleştir ve Cyllog proje şablonunun TÜM kritik alanlarını doldur:
+amaç/vizyon, segment, pazar, rakip, bütçe, pazarlama, metrikler, yol haritası (milestones).
+Konuşmada hiç geçmeyen ama proje türü için zorunlu alanları rasyonel taslak olarak üret.`
+  : `
 Metinde geçen amaç, vizyon, bütçe, pazar, rakip, pazarlama, metrik bilgilerini uygun alanlara dağıt.
-Boş alanlar için "" kullan.
+Boş alanlar için "" kullan.`;
+
+  return `Aşağıdaki proje metnini Cyllog uygulaması için yapılandırılmış JSON'a dönüştür.
+SADECE geçerli JSON döndür, markdown veya açıklama ekleme.
+${voiceRules}
+
+Şema:
+${PROJECT_JSON_SCHEMA}
 
 METİN:
 ${input.slice(0, 12000)}`;
+}
 
-  const raw = await askGrok(settings, [{ role: "user", content: prompt }]);
+async function parseWithGrok(settings: Settings, input: string, fromVoice: boolean): Promise<Partial<Project>> {
+  const raw = await askGrok(
+    settings,
+    [{ role: "user", content: buildImportPrompt(input, fromVoice) }],
+    { maxTokens: fromVoice ? 3500 : 2000, system: IMPORT_SYSTEM }
+  );
   try {
     const parsed = JSON.parse(extractJson(raw)) as Record<string, unknown>;
     return normalizeParsed(parsed);
   } catch {
     return localParseProjectText(input);
   }
+}
+
+export async function parseProjectFromText(settings: Settings, text: string): Promise<Partial<Project>> {
+  const input = text.trim();
+  if (!input) throw new Error("Metin boş olamaz.");
+
+  if (!hasGrok(settings)) {
+    return localParseProjectText(input);
+  }
+
+  return parseWithGrok(settings, input, false);
+}
+
+export async function parseProjectFromVoiceTranscript(
+  settings: Settings,
+  transcript: string,
+  audioBlob?: Blob | null
+): Promise<{ partial: Partial<Project>; transcript: string }> {
+  let input = transcript.trim();
+  if (!input && audioBlob) {
+    const { transcribeAudio } = await import("./speech");
+    input = await transcribeAudio(audioBlob);
+  }
+  if (!input) throw new Error("Konuşma metni boş. Lütfen tekrar kaydedin.");
+
+  if (!hasGrok(settings)) {
+    return { partial: localParseProjectText(input), transcript: input };
+  }
+
+  if (audioBlob && audioBlob.size > 0) {
+    try {
+      const { transcribeAudio } = await import("./speech");
+      const whisperText = await transcribeAudio(audioBlob);
+      if (whisperText.length > input.length * 0.6) {
+        input = whisperText;
+      } else if (!input.includes(whisperText) && whisperText.length > 20) {
+        input = `${input}\n\n${whisperText}`.trim();
+      }
+    } catch {
+      /* live transcript yeterli */
+    }
+  }
+
+  return { partial: await parseWithGrok(settings, input, true), transcript: input };
 }
 
 export async function parseProjectFromFile(settings: Settings, file: File): Promise<Partial<Project>> {
