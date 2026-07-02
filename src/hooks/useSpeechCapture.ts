@@ -40,7 +40,6 @@ export function useSpeechCapture() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
-  const transcribedChunkCountRef = useRef(0);
   const startedAtRef = useRef(0);
   const durationTimerRef = useRef<number | null>(null);
   const whisperTimerRef = useRef<number | null>(null);
@@ -82,7 +81,6 @@ export function useSpeechCapture() {
       mediaStreamRef.current = null;
     }
     chunksRef.current = [];
-    transcribedChunkCountRef.current = 0;
     whisperBusyRef.current = false;
     whisperLiveRef.current = false;
     setIsTranscribingChunk(false);
@@ -104,41 +102,51 @@ export function useSpeechCapture() {
     return new Blob(chunksRef.current, { type: mimeTypeRef.current || "audio/webm" });
   }, []);
 
-  const buildNewChunksBlob = useCallback((): Blob | null => {
-    const newChunks = chunksRef.current.slice(transcribedChunkCountRef.current);
-    if (!newChunks.length) return null;
-    return new Blob(newChunks, { type: mimeTypeRef.current || "audio/webm" });
-  }, []);
-
   const runWhisperChunk = useCallback(async () => {
-    if (whisperBusyRef.current || manualEditRef.current) return;
-    const blob = buildNewChunksBlob();
-    if (!blob || blob.size < 400) return;
+    if (whisperBusyRef.current || manualEditRef.current || !listeningRef.current) return;
+    const blob = buildBlob();
+    if (!blob || blob.size < 1200) {
+      // #region agent log
+      debugLog({
+        location: "useSpeechCapture.ts",
+        message: "whisper skip small blob",
+        hypothesisId: "H8",
+        data: { blobSize: blob?.size ?? 0 },
+      });
+      // #endregion
+      return;
+    }
 
     whisperBusyRef.current = true;
     setIsTranscribingChunk(true);
     try {
-      const piece = await transcribeAudioChunk(blob);
-      if (piece && !manualEditRef.current) {
-        liveTranscriptRef.current = `${liveTranscriptRef.current} ${piece}`.trim();
-        transcribedChunkCountRef.current = chunksRef.current.length;
+      const text = await transcribeAudioChunk(blob);
+      if (text && !manualEditRef.current && listeningRef.current) {
+        liveTranscriptRef.current = text;
         // #region agent log
         debugLog({
           location: "useSpeechCapture.ts",
-          message: "whisper chunk appended",
-          hypothesisId: "H7",
-          data: { pieceLen: piece.length, totalLen: liveTranscriptRef.current.length },
+          message: "whisper live updated",
+          hypothesisId: "H8",
+          data: { textLen: text.length, blobSize: blob.size },
         });
         // #endregion
-        emitTranscript(liveTranscriptRef.current, "");
+        emitTranscript(text, "");
       }
-    } catch {
-      /* ignore chunk errors */
+    } catch (err) {
+      // #region agent log
+      debugLog({
+        location: "useSpeechCapture.ts",
+        message: "whisper chunk error",
+        hypothesisId: "H8",
+        data: { error: err instanceof Error ? err.message : String(err) },
+      });
+      // #endregion
     } finally {
       whisperBusyRef.current = false;
       setIsTranscribingChunk(false);
     }
-  }, [buildNewChunksBlob, emitTranscript]);
+  }, [buildBlob, emitTranscript]);
 
   const runWhisperChunkRef = useRef(runWhisperChunk);
   runWhisperChunkRef.current = runWhisperChunk;
@@ -158,17 +166,18 @@ export function useSpeechCapture() {
 
     const tick = () => {
       const recorder = mediaRecorderRef.current;
-      if (recorder?.state === "recording") {
-        try {
-          recorder.requestData();
-        } catch {
-          /* ignore */
-        }
-        void runWhisperChunkRef.current();
+      if (recorder?.state !== "recording") return;
+      try {
+        recorder.requestData();
+      } catch {
+        /* ignore */
       }
+      window.setTimeout(() => {
+        void runWhisperChunkRef.current();
+      }, 120);
     };
 
-    window.setTimeout(tick, 1800);
+    window.setTimeout(tick, 2200);
     whisperTimerRef.current = window.setInterval(tick, WHISPER_CHUNK_MS);
   }, [stopRecognition]);
 
@@ -354,7 +363,6 @@ export function useSpeechCapture() {
 
       mediaStreamRef.current = stream;
       chunksRef.current = [];
-      transcribedChunkCountRef.current = 0;
 
       listeningRef.current = true;
       startMediaRecorder(stream);

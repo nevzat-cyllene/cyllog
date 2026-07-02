@@ -44,14 +44,10 @@ export async function transcribeAudio(blob: Blob, filename?: string): Promise<st
   return text;
 }
 
-/** Kayıt sırasında yalnızca yeni ses dilimini metne çevirir (mobil canlı transkript). */
+/** Kayıt sırasında biriken tam ses dosyasını metne çevirir. Kısmi webm dilimleri API'de geçersizdir. */
 export async function transcribeAudioChunk(blob: Blob): Promise<string> {
-  if (blob.size < 400) return "";
-  try {
-    return await transcribeAudio(blob);
-  } catch {
-    return "";
-  }
+  if (blob.size < 800) return "";
+  return transcribeAudio(blob);
 }
 
 export function isIOSDevice(): boolean {
