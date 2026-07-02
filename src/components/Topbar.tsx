@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BookPlus, ChevronDown, FolderPlus, Moon, Plus, Sun } from "lucide-react";
+import { BookPlus, ChevronDown, FolderPlus, Moon, Sun } from "lucide-react";
 import { Button } from "./ui";
 import { formatLong, weekdayLong, dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
@@ -84,16 +84,15 @@ export function Topbar({
           <Button
             type="button"
             variant="primary"
-            size="sm"
+            size="md"
             aria-expanded={menu}
             aria-haspopup="menu"
             aria-label="Hızlı ekle"
             onClick={() => setMenu((open) => !open)}
-            className="shrink-0 gap-1 px-2.5 sm:h-10 sm:gap-1.5 sm:px-4"
+            className="shrink-0 gap-1.5 px-3.5 sm:px-4"
           >
-            <Plus size={16} className="shrink-0" />
-            <span className="text-[12px] font-semibold text-slate-950 sm:hidden">Ekle</span>
-            <span className="hidden text-sm font-semibold text-slate-950 sm:inline">Hızlı Ekle</span>
+            <span className="text-[14px] font-semibold text-slate-950 sm:hidden">Ekle</span>
+            <span className="hidden text-[15px] font-semibold text-slate-950 sm:inline">Hızlı Ekle</span>
             <ChevronDown size={14} className={cn("shrink-0 transition-transform", menu && "rotate-180")} />
           </Button>
 
