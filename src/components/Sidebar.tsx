@@ -104,26 +104,31 @@ export function MobileNav({
   nav: NavState;
   onNavigate: (view: View) => void;
 }) {
-  const isActive = (view: View) =>
-    nav.view === view || (view === "projects" && nav.view === "project");
-
-  const visibleItems = MOBILE_NAV_ITEMS.filter((it) => !isActive(it.view));
-
   return (
     <nav
       style={{ backgroundColor: "var(--color-panel)" }}
       className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      {visibleItems.map((it) => {
+      {MOBILE_NAV_ITEMS.map((it) => {
+        const active = nav.view === it.view || (it.view === "projects" && nav.view === "project");
         const Icon = it.icon;
         return (
           <button
             key={it.view}
             onClick={() => onNavigate(it.view)}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1 px-1 py-2.5 text-muted transition-colors active:text-accent"
+            className={cn(
+              "flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 transition-colors sm:gap-1 sm:py-2.5",
+              active ? "text-accent" : "text-muted"
+            )}
           >
-            <Icon size={22} strokeWidth={2} />
-            <span className="max-w-full truncate text-[11px] font-semibold leading-tight sm:text-[12px]">
+            <Icon size={18} strokeWidth={active ? 2.25 : 2} className="sm:hidden" />
+            <Icon size={20} strokeWidth={active ? 2.25 : 2} className="hidden sm:block" />
+            <span
+              className={cn(
+                "max-w-full truncate text-[10px] font-semibold sm:text-[11px]",
+                active ? "text-accent" : "text-muted"
+              )}
+            >
               {it.label}
             </span>
           </button>

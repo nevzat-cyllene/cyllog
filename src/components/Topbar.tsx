@@ -51,12 +51,12 @@ export function Topbar({
   };
 
   return (
-    <header className="sticky top-0 z-50 -mx-4 mb-2 flex flex-col gap-2.5 border-b border-line bg-canvas/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+    <header className="sticky top-0 z-50 -mx-4 mb-2 flex items-center justify-between gap-2 border-b border-line bg-canvas/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:gap-3 sm:px-6 sm:py-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         <button
           type="button"
           onClick={onHome}
-          className="hidden shrink-0 bg-transparent p-0 leading-none min-[420px]:inline-block lg:hidden"
+          className="shrink-0 bg-transparent p-0 leading-none lg:hidden"
           aria-label="Ana sayfa"
         >
           <LogoMark compact />
@@ -69,42 +69,44 @@ export function Topbar({
         </div>
       </div>
 
-      <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <Button
           variant="ghost"
           size="icon"
           onClick={onToggleTheme}
           aria-label="Tema değiştir"
-          className="hidden shrink-0 sm:inline-flex"
+          className="hidden sm:inline-flex"
         >
           {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
         </Button>
 
-        <div ref={ref} className="relative w-full sm:w-auto">
+        <div ref={ref} className="relative">
           <Button
             type="button"
             variant="primary"
-            size="md"
+            size="sm"
             aria-expanded={menu}
             aria-haspopup="menu"
+            aria-label="Hızlı ekle"
             onClick={() => setMenu((open) => !open)}
-            className="w-full justify-center gap-2 px-4 sm:min-w-[148px] sm:w-auto"
+            className="shrink-0 gap-1 px-2.5 sm:h-10 sm:gap-1.5 sm:px-4"
           >
             <Plus size={16} className="shrink-0" />
-            <span className="text-sm font-semibold text-slate-950">Hızlı Ekle</span>
+            <span className="text-[12px] font-semibold text-slate-950 sm:hidden">Ekle</span>
+            <span className="hidden text-sm font-semibold text-slate-950 sm:inline">Hızlı Ekle</span>
             <ChevronDown size={14} className={cn("shrink-0 transition-transform", menu && "rotate-180")} />
           </Button>
 
           {menu && (
             <div
               role="menu"
-              className="absolute inset-x-0 top-[calc(100%+6px)] z-[60] overflow-hidden rounded-xl border border-line bg-panel p-1.5 shadow-soft animate-pop sm:inset-x-auto sm:right-0 sm:w-56"
+              className="absolute right-0 top-[calc(100%+6px)] z-[60] w-56 overflow-hidden rounded-xl border border-line bg-panel p-1.5 shadow-soft animate-pop"
             >
               <button
                 type="button"
                 role="menuitem"
                 onClick={pickEntry}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-ink active:bg-panel2 sm:py-2.5 sm:hover:bg-panel2"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink active:bg-panel2 sm:hover:bg-panel2"
               >
                 <BookPlus size={17} className="shrink-0 text-accent" />
                 <span className="text-left leading-tight">
@@ -116,7 +118,7 @@ export function Topbar({
                 type="button"
                 role="menuitem"
                 onClick={pickProject}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm text-ink active:bg-panel2 sm:py-2.5 sm:hover:bg-panel2"
+                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink active:bg-panel2 sm:hover:bg-panel2"
               >
                 <FolderPlus size={17} className="shrink-0 text-accent2" />
                 <span className="text-left leading-tight">
