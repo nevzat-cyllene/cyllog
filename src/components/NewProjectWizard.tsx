@@ -255,7 +255,7 @@ export function NewProjectWizard({
     phase === "transcribing"
       ? "Ses metne çevriliyor…"
       : phase === "ai"
-        ? "AI proje taslağı hazırlıyor…"
+        ? "AI uzman danışman gibi detaylı proje taslağı hazırlıyor…"
         : phase === "saving"
           ? "Proje kaydediliyor…"
           : "";
@@ -336,21 +336,26 @@ export function NewProjectWizard({
                   type="button"
                   onClick={() => void toggleVoice()}
                   disabled={busy}
+                  aria-label={speech.listening ? "Kaydı durdur" : "Konuşmaya başla"}
                   className={cn(
-                    "grid h-20 w-20 place-items-center rounded-full border-2 transition-all",
+                    "grid h-[72px] w-[72px] place-items-center rounded-full border-2 transition-all duration-200",
                     speech.listening
-                      ? "border-accent2 bg-accent2/15 text-accent2 shadow-[0_0_0_8px_rgba(248,113,113,.12)]"
-                      : "border-accent/40 bg-accent/10 text-accent hover:border-accent hover:bg-accent/15"
+                      ? "border-red-500 bg-red-500 text-white shadow-[0_0_0_10px_rgba(239,68,68,.22)]"
+                      : "border-line bg-panel2 text-muted hover:border-red-400/60 hover:bg-red-500/10 hover:text-red-500"
                   )}
                 >
-                  {speech.listening ? <Square size={28} fill="currentColor" /> : <Mic size={32} />}
+                  {speech.listening ? (
+                    <Square size={26} fill="currentColor" className="text-white" />
+                  ) : (
+                    <Mic size={30} strokeWidth={2} />
+                  )}
                 </button>
                 <p className="mt-3 text-[13px] font-medium text-ink">
                   {speech.listening ? "Kaydı durdur" : "Konuşmaya başla"}
                 </p>
                 {speech.listening && (
-                  <p className="mt-1 flex items-center gap-2 text-[12px] text-accent2">
-                    <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent2" />
+                  <p className="mt-1 flex items-center gap-2 text-[12px] font-medium text-red-500">
+                    <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-red-500" />
                     Kayıt: {formatRecordingDuration(speech.durationMs)}
                   </p>
                 )}

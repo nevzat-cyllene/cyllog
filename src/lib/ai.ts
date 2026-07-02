@@ -65,7 +65,7 @@ Kurallar:
 export async function askGrok(
   settings: Settings,
   messages: { role: "system" | "user"; content: string }[],
-  opts?: { maxTokens?: number; system?: string }
+  opts?: { maxTokens?: number; system?: string; temperature?: number }
 ): Promise<string> {
   const apiKey = import.meta.env.VITE_GROQ_API_KEY;
   if (!apiKey) throw new Error("Grok API anahtarı frontend ortamında tanımlı değil.");
@@ -77,7 +77,7 @@ export async function askGrok(
     },
     body: JSON.stringify({
       model: "llama-3.3-70b-versatile",
-      temperature: 0.35,
+      temperature: opts?.temperature ?? 0.35,
       max_tokens: opts?.maxTokens ?? 900,
       messages: [{ role: "system", content: opts?.system ?? systemPrompt(settings.name) }, ...messages],
     }),

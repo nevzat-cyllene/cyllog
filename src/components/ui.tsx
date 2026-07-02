@@ -359,9 +359,9 @@ export function Modal({
   if (!open) return null;
   const widths = { sm: "max-w-md", md: "max-w-lg", lg: "max-w-2xl", xl: "max-w-4xl" };
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center">
+    <div className="fixed inset-0 z-[200] flex items-end justify-center sm:items-center">
       <div
-        className="absolute inset-0 bg-black/55 backdrop-blur-sm animate-fade"
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden
       />
@@ -369,7 +369,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-10 m-0 w-full min-h-[40dvh] max-h-[min(92dvh,calc(100vh-env(safe-area-inset-bottom)-1rem))] animate-pop overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-panel pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-soft sm:m-4 sm:max-h-[min(90dvh,900px)] sm:rounded-3xl",
+          "relative z-10 m-0 w-full max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-[var(--color-panel)] pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-8px_40px_rgba(0,0,0,.35)] sm:m-4 sm:max-h-[90dvh] sm:rounded-3xl sm:pt-0 sm:shadow-soft",
           widths[size],
           className
         )}

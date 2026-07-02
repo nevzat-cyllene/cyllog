@@ -45,6 +45,7 @@ export function useSpeechCapture() {
   const mimeTypeRef = useRef("audio/webm");
   const onTranscriptRef = useRef<((update: TranscriptUpdate) => void) | null>(null);
   const whisperBusyRef = useRef(false);
+  const runWhisperChunkRef = useRef<() => Promise<void>>(async () => {});
 
   const emitTranscript = useCallback((final: string, interim = "") => {
     setLiveInterim(interim);
@@ -95,7 +96,7 @@ export function useSpeechCapture() {
   const runWhisperChunk = useCallback(async () => {
     if (whisperBusyRef.current || manualEditRef.current) return;
     const blob = buildNewChunksBlob();
-    if (!blob || blob.size < 800) return;
+    if (!blob || blob.size < 400) return;
 
     whisperBusyRef.current = true;
     setIsTranscribingChunk(true);
@@ -104,18 +105,37 @@ export function useSpeechCapture() {
       if (piece && !manualEditRef.current) {
         liveTranscriptRef.current = `${liveTranscriptRef.current} ${piece}`.trim();
         transcribedChunkCountRef.current = chunksRef.current.length;
-        emitTranscript(liveTranscriptRef.current, "…");
+        emitTranscript(liveTranscriptRef.current, "");
       }
     } catch {
       /* ignore chunk errors */
     } finally {
       whisperBusyRef.current = false;
       setIsTranscribingChunk(false);
-      if (!manualEditRef.current) {
-        emitTranscript(liveTranscriptRef.current, "");
-      }
     }
   }, [buildNewChunksBlob, emitTranscript]);
+
+  runWhisperChunkRef.current = runWhisperChunk;
+
+  const startWhisperInterval = useCallback(() => {
+    if (whisperTimerRef.current !== null) return;
+    setUseWhisperLive(true);
+
+    const tick = () => {
+      const recorder = mediaRecorderRef.current;
+      if (recorder?.state === "recording") {
+        try {
+          recorder.requestData();
+        } catch {
+          /* ignore */
+        }
+        void runWhisperChunkRef.current();
+      }
+    };
+
+    window.setTimeout(tick, 2500);
+    whisperTimerRef.current = window.setInterval(tick, WHISPER_CHUNK_MS);
+  }, []);
 
   const stop = useCallback((): Promise<Blob | null> => {
     setListening(false);
@@ -172,7 +192,7 @@ export function useSpeechCapture() {
     };
 
     try {
-      recorder.start(1000);
+      recorder.start(500);
     } catch {
       recorder.start();
     }
@@ -206,8 +226,7 @@ export function useSpeechCapture() {
       if (event.error === "not-allowed") {
         setError("Mikrofon izni reddedildi.");
       } else if (event.error !== "aborted" && event.error !== "no-speech") {
-        setUseWhisperLive(true);
-        setError("Canlı tanıma kesildi; Whisper ile devam ediliyor.");
+        startWhisperInterval();
       }
     };
 
@@ -216,7 +235,7 @@ export function useSpeechCapture() {
         try {
           recognition.start();
         } catch {
-          /* ignore restart race */
+          startWhisperInterval();
         }
       }
     };
@@ -228,7 +247,7 @@ export function useSpeechCapture() {
     } catch {
       return false;
     }
-  }, [emitTranscript]);
+  }, [emitTranscript, startWhisperInterval]);
 
   const startListening = useCallback(
     async (onTranscript: (update: TranscriptUpdate) => void) => {
@@ -245,12 +264,18 @@ export function useSpeechCapture() {
         throw new Error("Bu tarayıcı ses kaydını desteklemiyor.");
       }
 
+      if (!whisperLive) {
+        const srOk = startSpeechRecognition();
+        if (!srOk) whisperLive = true;
+      }
+
       let stream: MediaStream;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true },
         });
       } catch {
+        stopRecognition();
         throw new Error("Mikrofon izni verilmedi.");
       }
 
@@ -258,29 +283,11 @@ export function useSpeechCapture() {
       chunksRef.current = [];
       transcribedChunkCountRef.current = 0;
 
-      if (!whisperLive) {
-        const srOk = startSpeechRecognition();
-        if (!srOk) {
-          whisperLive = true;
-          setUseWhisperLive(true);
-        }
-        await new Promise((r) => setTimeout(r, 300));
-      }
-
       startMediaRecorder(stream);
 
       if (whisperLive) {
-        whisperTimerRef.current = window.setInterval(() => {
-          const recorder = mediaRecorderRef.current;
-          if (recorder?.state === "recording") {
-            try {
-              recorder.requestData();
-            } catch {
-              /* ignore */
-            }
-            void runWhisperChunk();
-          }
-        }, WHISPER_CHUNK_MS);
+        setUseWhisperLive(true);
+        startWhisperInterval();
       }
 
       startedAtRef.current = Date.now();
@@ -295,7 +302,7 @@ export function useSpeechCapture() {
         }
       }, 250);
     },
-    [emitTranscript, runWhisperChunk, startMediaRecorder, startSpeechRecognition, stop]
+    [emitTranscript, startMediaRecorder, startSpeechRecognition, startWhisperInterval, stop, stopRecognition]
   );
 
   const markManualEdit = useCallback(() => {

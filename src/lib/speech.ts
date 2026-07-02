@@ -3,7 +3,7 @@ import type { ProjectAttachment } from "./types";
 const WHISPER_ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions";
 const WHISPER_MODEL = "whisper-large-v3-turbo";
 export const MAX_RECORDING_MS = 5 * 60 * 1000;
-export const WHISPER_CHUNK_MS = 5000;
+export const WHISPER_CHUNK_MS = 4000;
 
 export function hasSpeechRecognition(): boolean {
   if (typeof window === "undefined") return false;
@@ -46,7 +46,7 @@ export async function transcribeAudio(blob: Blob, filename?: string): Promise<st
 
 /** Kayıt sırasında yalnızca yeni ses dilimini metne çevirir (mobil canlı transkript). */
 export async function transcribeAudioChunk(blob: Blob): Promise<string> {
-  if (blob.size < 800) return "";
+  if (blob.size < 400) return "";
   try {
     return await transcribeAudio(blob);
   } catch {

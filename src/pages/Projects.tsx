@@ -66,8 +66,8 @@ export function Projects({
   return (
     <div className="space-y-4">
       {/* Controls */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative min-w-0 flex-1">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <Input
             value={q}
@@ -76,21 +76,16 @@ export function Projects({
             className="pl-9"
           />
         </div>
-        <div className="flex items-center gap-2">
-          <Select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
-            aria-label="Sırala"
-            className="min-w-[118px] shrink-0"
-          >
-            <option value="recent">En yeni</option>
-            <option value="progress">İlerleme</option>
-            <option value="deadline">Tarih</option>
-          </Select>
-          <Button variant="primary" size="md" onClick={onNewProject} className="shrink-0">
-            <Plus size={16} /> Yeni proje
-          </Button>
-        </div>
+        <Select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as Sort)}
+          aria-label="Sırala"
+          className="w-full shrink-0 sm:w-[140px]"
+        >
+          <option value="recent">En yeni</option>
+          <option value="progress">İlerleme</option>
+          <option value="deadline">Tarih</option>
+        </Select>
       </div>
 
       {/* Status filter */}

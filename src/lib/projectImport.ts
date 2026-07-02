@@ -142,20 +142,41 @@ const PROJECT_JSON_SCHEMA = `{
 const IMPORT_SYSTEM = `Sen Cyllog için proje yapılandırma motorusun.
 Kurallar:
 - SADECE geçerli JSON döndür.
-- Klişe motivasyon dili kullanma; rasyonel, yapısal ve pragmatik yaz.
 - Konuşmada/metinde açıkça geçen bilgileri doğru alanlara yerleştir.
 - Eksik ama proje için gerekli bölümleri makul varsayımlarla tamamla.
 - Uydurduğun veya çıkardığın varsayımları assumptions alanında ve ilgili sectionData metinlerinde "Varsayım:" ile işaretle.
-- Bütçe kalemleri için gerçekçi tahmini tutarlar öner; emin değilsen düşük/orta senaryo yaz.`;
+- Bütçe kalemleri için gerçekçi tahmini tutarlar öner.`;
+
+const VOICE_IMPORT_SYSTEM = `Sen Türkiye ve global pazarlara hakim kıdemli ürün stratejisti, girişim danışmanı ve iş planı uzmanısın.
+Kullanıcı proje fikrini sesli ve dağınık anlattı — sen onu sanki bir uzman danışman saatlerce çalışıp hazırlamış gibi derin, uygulanabilir ve güven verici bir Cyllog proje dosyasına dönüştürürsün.
+
+KURALLAR:
+- SADECE geçerli JSON döndür; markdown veya açıklama ekleme.
+- Konuşmadaki her ipucunu doğru alana yerleştir; tekrarları birleştir, gürültüyü temizle.
+- pitch: 3-5 cümle — fikri net özetle, neden değerli olduğunu somut anlat, kullanıcıyı cesaretlendir ama boş slogan kullanma.
+- description: 5-8 cümle — vizyon, hedef, yaklaşım ve ilk adımlar; profesyonel ama sıcak ton.
+- problem, solution, audience, positioning: her biri en az 2-3 cümle, spesifik.
+- sectionData içindeki TÜM anahtarlar dolu olsun; her biri en az 2 cümle (pazar boyutu, rakipler, farklılaşma, kanallar, kampanya, metrikler, riskler, finans notları).
+- milestones: en az 5 somut adım; ilk 2'si bu hafta yapılabilir olsun.
+- budgetItems: en az 4 kalem; TRY (₺) veya konuya uygun para birimi; düşük/orta senaryo tutarlar.
+- tags: 4-6 ilgili etiket.
+- assumptions: numaralı liste; hangi varsayımların yapıldığını açıkça yaz, her satırda "Varsayım:" ile başla.
+- successMetric ve sectionData["primary-metric"]: ölçülebilir KPI'lar.
+- Proje türünü (type) içeriğe göre en uygun şekilde seç.
+
+TON: Deneyimli bir danışman raporu — detaylı, yapılandırılmış, güven verici, uygulanabilir.
+YASAK: Tek cümlelik yüzeysel alanlar, boş sectionData değerleri, "harika bir fikir" gibi içi boş övgüler.`;
 
 function buildImportPrompt(input: string, fromVoice: boolean): string {
   const voiceRules = fromVoice
     ? `
 Bu metin SESLİ ANLATIM transkriptidir; dağınık, tekrarlı veya eksik olabilir.
-Ana fikri çıkar, bölük börçük cümleleri birleştir ve Cyllog proje şablonunun TÜM kritik alanlarını doldur:
-amaç/vizyon, segment, pazar, rakip, bütçe, pazarlama, metrikler, yol haritası (milestones).
-Konuşmada hiç geçmeyen ama proje türü için zorunlu alanları rasyonel taslak olarak üret.`
-  : `
+Ana fikri çıkar ve Cyllog proje şablonunun TÜM kritik alanlarını uzman seviyesinde doldur:
+amaç/vizyon, segment, pazar analizi (market-size, opportunity), rakip analizi (direct/indirect, differentiation, moat),
+bütçe kalemleri, pazarlama (channels, message, campaign), metrikler (primary/secondary, risk-signals), yol haritası.
+Konuşmada geçmeyen ama bu proje türü için zorunlu alanları sektör bilgisiyle üret; assumptions'da belirt.
+sectionData alanlarının hiçbiri boş kalmasın.`
+    : `
 Metinde geçen amaç, vizyon, bütçe, pazar, rakip, pazarlama, metrik bilgilerini uygun alanlara dağıt.
 Boş alanlar için "" kullan.`;
 
@@ -174,7 +195,11 @@ async function parseWithGrok(settings: Settings, input: string, fromVoice: boole
   const raw = await askGrok(
     settings,
     [{ role: "user", content: buildImportPrompt(input, fromVoice) }],
-    { maxTokens: fromVoice ? 3500 : 2000, system: IMPORT_SYSTEM }
+    {
+      maxTokens: fromVoice ? 5000 : 2000,
+      system: fromVoice ? VOICE_IMPORT_SYSTEM : IMPORT_SYSTEM,
+      temperature: fromVoice ? 0.5 : undefined,
+    }
   );
   try {
     const parsed = JSON.parse(extractJson(raw)) as Record<string, unknown>;
