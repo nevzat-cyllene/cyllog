@@ -287,40 +287,47 @@ export function NewProjectWizard({
       onClose={close}
       size="lg"
       className={cn(
-        "flex flex-col overflow-hidden p-0 min-h-0 sm:min-h-0",
-        isVoiceForm ? "!max-h-[96dvh] !min-h-[96dvh] rounded-t-[20px]" : "max-h-[92dvh] min-h-0 sm:max-h-[88vh] sm:min-h-0"
+        "!min-h-0 overflow-hidden p-0",
+        isVoiceForm ? "!max-h-[min(96dvh,900px)]" : "!max-h-[min(90dvh,820px)]"
       )}
     >
       <div className="flex min-h-0 flex-1 flex-col">
+        <div className="shrink-0 border-b border-line/50 px-6 pb-4 pt-3 sm:px-7 sm:pt-5">
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line2 sm:hidden" aria-hidden />
+          {step === "form" && (
+            <button
+              type="button"
+              onClick={goBack}
+              disabled={busy}
+              className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink"
+            >
+              <ArrowLeft size={14} /> Yöntem seç
+            </button>
+          )}
+          <div className="flex items-start gap-3 pr-8">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
+              <FolderPlus size={18} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-semibold leading-snug tracking-tight sm:text-xl">
+                {step === "pick" ? "Nasıl oluşturmak istersin?" : METHODS.find((m) => m.id === method)?.title}
+              </h2>
+              {step === "pick" && (
+                <p className="mt-2 max-w-prose text-[13px] leading-relaxed text-muted sm:text-[14px]">
+                  Sesle anlatabilir, klasik şekilde isim ve tür seçebilir, dosya yükleyebilir veya metin yapıştırabilirsin.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div
           className={cn(
-            "min-h-0 flex-1 overscroll-contain px-5 pb-4 pt-5 sm:px-7 sm:pt-6",
+            "min-h-0 flex-1 overscroll-contain px-6 py-4 sm:px-7 sm:py-5",
             isVoiceForm ? "flex flex-col overflow-hidden" : "overflow-y-auto"
           )}
         >
-        {step === "form" && (
-          <button
-            type="button"
-            onClick={goBack}
-            disabled={busy}
-            className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink"
-          >
-            <ArrowLeft size={14} /> Yöntem seç
-          </button>
-        )}
-
-        <div className="mb-1 flex items-center gap-2">
-          <FolderPlus size={18} className="text-accent" />
-          <h2 className="text-lg font-semibold">
-            {step === "pick" ? "Nasıl oluşturmak istersin?" : METHODS.find((m) => m.id === method)?.title}
-          </h2>
-        </div>
-
         {step === "pick" ? (
-          <>
-            <p className="mb-5 text-[13px] leading-relaxed text-faint">
-              Sesle anlatabilir, klasik şekilde isim ve tür seçebilir, dosya yükleyebilir veya metin yapıştırabilirsin.
-            </p>
             <div className="grid gap-3 sm:grid-cols-2">
               {METHODS.map((m) => {
                 const Icon = m.icon;
@@ -329,7 +336,7 @@ export function NewProjectWizard({
                     key={m.id}
                     type="button"
                     onClick={() => pickMethod(m.id)}
-                    className="group relative flex flex-col items-start rounded-2xl border border-line bg-canvas2/40 p-4 text-left transition-all hover:border-accent/35 hover:bg-accent/5"
+                    className="group relative flex flex-col items-start rounded-2xl border border-line bg-canvas2/40 p-4 text-left transition-all hover:border-accent/35 hover:bg-accent/5 sm:p-5"
                   >
                     {m.recommended && (
                       <span className="absolute right-3 top-3 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
@@ -345,7 +352,6 @@ export function NewProjectWizard({
                 );
               })}
             </div>
-          </>
         ) : method === "voice" ? (
           <div className="flex min-h-0 flex-1 flex-col">
             <p className="mb-3 shrink-0 text-[13px] leading-relaxed text-faint">
@@ -534,7 +540,7 @@ export function NewProjectWizard({
         </div>
 
         {step === "form" && (
-          <div className="shrink-0 border-t border-line/80 bg-panel px-5 py-3.5 shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4">
+          <div className="shrink-0 border-t border-line/80 bg-panel px-6 py-3.5 shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4">
             <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" size="md" onClick={close} disabled={busy}>
               Vazgeç
@@ -554,7 +560,7 @@ export function NewProjectWizard({
         )}
 
         {step === "pick" && (
-          <div className="shrink-0 border-t border-line/80 bg-panel px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] sm:px-7 sm:py-4">
+          <div className="shrink-0 border-t border-line/80 bg-panel px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] sm:px-7 sm:py-4">
             <div className="flex justify-end">
             <Button variant="ghost" size="md" onClick={close}>
               Vazgeç

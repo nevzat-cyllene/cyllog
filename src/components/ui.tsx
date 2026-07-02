@@ -393,7 +393,7 @@ export function Modal({
           visible: height > 80,
         },
       });
-      if (panelRef.current && height < 80) {
+      if (panelRef.current && height < 80 && !panelRef.current.className.includes("min-h-0")) {
         panelRef.current.style.minHeight = "min(72dvh, 560px)";
         debugLog({
           location: "ui.tsx:Modal",
@@ -439,8 +439,8 @@ export function Modal({
           WebkitOverflowScrolling: "touch",
         }}
         className={cn(
-          "absolute inset-x-0 bottom-0 max-h-[92dvh] min-h-[min(72dvh,560px)] overflow-y-auto overscroll-contain rounded-t-3xl border border-line pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-18px_60px_rgba(0,0,0,.55)]",
-          "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[88vh] sm:min-h-0 sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:pb-0 sm:shadow-soft",
+          "absolute left-3 right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex max-h-[92dvh] min-h-0 flex-col overflow-hidden rounded-[22px] border border-line shadow-[0_-18px_60px_rgba(0,0,0,.55)]",
+          "sm:left-1/2 sm:right-auto sm:bottom-auto sm:top-1/2 sm:max-h-[88vh] sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:shadow-soft",
           widths[size],
           className
         )}
