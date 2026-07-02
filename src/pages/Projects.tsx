@@ -9,6 +9,7 @@ import {
   Search,
 } from "lucide-react";
 import type { Project, ProjectStatus } from "../lib/types";
+import type { WizardMode } from "../components/NewProjectWizard";
 import { useData } from "../lib/storage";
 import {
   Badge,
@@ -28,11 +29,9 @@ type Sort = "recent" | "progress" | "deadline";
 export function Projects({
   onOpenProject,
   onNewProject,
-  onImportProject,
 }: {
   onOpenProject: (id: string) => void;
-  onNewProject: () => void;
-  onImportProject: () => void;
+  onNewProject: (mode?: WizardMode) => void;
 }) {
   const { activeProjects } = useData();
   const [q, setQ] = useState("");
@@ -89,10 +88,10 @@ export function Projects({
               { value: "deadline", label: "Tarih" },
             ]}
           />
-          <Button variant="outline" size="md" onClick={onImportProject} className="shrink-0">
-            <FileUp size={16} /> <span className="hidden sm:inline">Dosyadan</span>
+          <Button variant="outline" size="md" onClick={() => onNewProject("file")} className="shrink-0">
+            <FileUp size={16} /> <span className="hidden sm:inline">Dosya</span>
           </Button>
-          <Button variant="primary" size="md" onClick={onNewProject} className="shrink-0">
+          <Button variant="primary" size="md" onClick={() => onNewProject("voice")} className="shrink-0">
             <Plus size={16} /> <span className="hidden sm:inline">Yeni</span>
           </Button>
         </div>
@@ -127,7 +126,7 @@ export function Projects({
               : "Tek tıkla yeni proje aç: SaaS, ders planı, çocuk etkinliği, içerik serisi, aile planı, kariyer dosyası veya kişisel yaşam sistemi."
           }
           action={
-            <Button variant="primary" size="md" onClick={onNewProject}>
+            <Button variant="primary" size="md" onClick={() => onNewProject("voice")}>
               <Plus size={16} /> Yeni proje aç
             </Button>
           }

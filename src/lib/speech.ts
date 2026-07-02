@@ -16,12 +16,12 @@ export function hasMediaRecorder(): boolean {
   return typeof window !== "undefined" && typeof MediaRecorder !== "undefined";
 }
 
-export async function transcribeAudio(blob: Blob, filename = "recording.webm"): Promise<string> {
+export async function transcribeAudio(blob: Blob, filename?: string): Promise<string> {
   const apiKey = import.meta.env.VITE_GROQ_API_KEY;
   if (!apiKey) throw new Error("Grok API anahtarı tanımlı değil.");
 
   const form = new FormData();
-  form.append("file", blob, filename);
+  form.append("file", blob, filename ?? audioBlobFilename(blob));
   form.append("model", WHISPER_MODEL);
   form.append("language", "tr");
   form.append("response_format", "json");
@@ -44,11 +44,24 @@ export async function transcribeAudio(blob: Blob, filename = "recording.webm"): 
 }
 
 export function pickRecorderMime(): string | undefined {
-  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  const isIOS =
+    typeof navigator !== "undefined" &&
+    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const candidates = isIOS
+    ? ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]
+    : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
   for (const type of candidates) {
     if (MediaRecorder.isTypeSupported(type)) return type;
   }
   return undefined;
+}
+
+export function audioBlobFilename(blob: Blob): string {
+  const t = blob.type || "";
+  if (t.includes("mp4") || t.includes("m4a")) return "recording.m4a";
+  if (t.includes("ogg")) return "recording.ogg";
+  return "recording.webm";
 }
 
 export function formatRecordingDuration(ms: number): string {

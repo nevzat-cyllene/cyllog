@@ -7,8 +7,7 @@ import { Sidebar, MobileNav, type NavState } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { JournalEditor } from "./components/JournalEditor";
 import { ShareModal } from "./components/ShareModal";
-import { NewProjectWizard } from "./components/NewProjectWizard";
-import { ProjectImportModal } from "./components/ProjectImportModal";
+import { NewProjectWizard, type WizardMode } from "./components/NewProjectWizard";
 import { Dashboard } from "./pages/Dashboard";
 import { Projects } from "./pages/Projects";
 import { ProjectDetail } from "./pages/ProjectDetail";
@@ -39,7 +38,7 @@ function Shell() {
   const [editor, setEditor] = useState<{ open: boolean; entry: JournalEntry | null }>({ open: false, entry: null });
   const [share, setShare] = useState<{ open: boolean; project: Project | null }>({ open: false, project: null });
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  const [wizardMode, setWizardMode] = useState<WizardMode>("voice");
 
   // Sync back/forward buttons
   useEffect(() => {
@@ -81,7 +80,10 @@ function Shell() {
     setEditor({ open: true, entry: existing ?? newEntry(date, settings) });
   }, [getEntryByDate, settings]);
 
-  const startProject = useCallback(() => setWizardOpen(true), []);
+  const startProject = useCallback((mode: WizardMode = "voice") => {
+    setWizardMode(mode);
+    setWizardOpen(true);
+  }, []);
 
   const createProject = useCallback(async (
     partial: Partial<Project>,
@@ -99,6 +101,7 @@ function Shell() {
       updateProject(p.id, { attachments: [...p.attachments, attachment] });
     }
 
+    setWizardOpen(false);
     navigate("project", { projectId: p.id });
   }, [addProject, updateProject, navigate]);
 
@@ -148,7 +151,6 @@ function Shell() {
               <Projects
                 onOpenProject={openProject}
                 onNewProject={startProject}
-                onImportProject={() => setImportOpen(true)}
               />
             )}
             {nav.view === "project" && nav.projectId && (
@@ -192,12 +194,11 @@ function Shell() {
 
       <ShareModal open={share.open} project={share.project} onClose={() => setShare((s) => ({ ...s, open: false }))} />
 
-      <NewProjectWizard open={wizardOpen} onClose={() => setWizardOpen(false)} onCreate={createProject} />
-
-      <ProjectImportModal
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
+      <NewProjectWizard
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
         settings={settings}
+        initialMode={wizardMode}
         onCreate={createProject}
       />
     </div>
