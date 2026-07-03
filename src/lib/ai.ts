@@ -11,6 +11,7 @@ import { dateKey } from "./date";
 import { dayDrift, energyDrift, getEveningMetrics, getMorningMetrics } from "./journalCheckIns";
 import { resolveRoutineUnit } from "./content";
 import { formatRoutineValue, displayNormalizedScore } from "./routineUnits";
+import { markerDictionaryPrompt } from "./labMarkers";
 
 function routineMetricText(entry: JournalEntry, names: string[]): string {
   const match = (entry.routines ?? []).find((r) => {
@@ -119,6 +120,56 @@ export async function askGrok(
   return text as string;
 }
 
+function briefLabSummary(settings: Settings): string {
+  const reports = settings.labReports ?? [];
+  if (!reports.length) return "";
+  const latest = [...reports].sort((a, b) => b.date.localeCompare(a.date))[0]!;
+  const parts = latest.values.slice(0, 8).map((v) => `${v.name}=${v.value}${v.unit ? ` ${v.unit}` : ""}`);
+  if (!parts.length) return "";
+  return `\nBiyolojik bağlam — son tahlil (${latest.date}): ${parts.join("; ")}.`;
+}
+
+export async function extractLabValues(
+  settings: Settings,
+  rawText: string
+): Promise<Array<{ code?: string; name?: string; value?: number; unit?: string; refLow?: number | null; refHigh?: number | null }>> {
+  if (!hasGrok(settings)) {
+    return [];
+  }
+
+  const prompt =
+    `Kan tahlili ham metni:\n${rawText.slice(0, 12000)}\n\n` +
+    `Bilinen belirteçler:\n${markerDictionaryPrompt()}\n\n` +
+    `Görev: Metindeki laboratuvar değerlerini çıkar. Sadece JSON dizisi döndür:\n` +
+    `[{"code":"b12","name":"B12","value":350,"unit":"pg/mL","refLow":200,"refHigh":900}]`;
+
+  try {
+    const text = await askGrok(
+      settings,
+      [{ role: "user", content: prompt }],
+      {
+        maxTokens: 1200,
+        temperature: 0.1,
+        system:
+          "Sen tahlil çıkarım asistanısın. Yalnızca geçerli JSON dizisi döndür. Türkçe tahlil raporlarından sayısal değerleri çıkar.",
+      }
+    );
+    const match = text.match(/\[[\s\S]*\]/);
+    if (!match) return [];
+    const parsed = JSON.parse(match[0]) as Array<{
+      code?: string;
+      name?: string;
+      value?: number;
+      unit?: string;
+      refLow?: number | null;
+      refHigh?: number | null;
+    }>;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function analyzeWeek(
   settings: Settings,
   entries: JournalEntry[]
@@ -129,9 +180,12 @@ export async function analyzeWeek(
     entries.filter((e) => series.some((s) => s.date === e.date)),
     settings
   );
+  const labLine = briefLabSummary(settings);
   const prompt =
     `Son 14 günlük ampirik veri seti:\n${compact}\n\n` +
-    `Özet Metrikler: Uyku ${stats.sleep ?? "?"}s, Sabah E ${stats.morningEnergy ?? "?"}/5, Akşam Mood ${stats.eveningMood ?? "?"}/5, Drift ${stats.avgDayDrift ?? "?"}, Rutin ${displayNormalizedScore(stats.routine)}, Somut Çıktı %${stats.tangibleRate ?? "?"}.\n\n` +
+    `Özet Metrikler: Uyku ${stats.sleep ?? "?"}s, Sabah E ${stats.morningEnergy ?? "?"}/5, Akşam Mood ${stats.eveningMood ?? "?"}/5, Drift ${stats.avgDayDrift ?? "?"}, Rutin ${displayNormalizedScore(stats.routine)}, Somut Çıktı %${stats.tangibleRate ?? "?"}.${
+      labLine ? labLine + "\n" : "\n"
+    }` +
     `Görev:\n` +
     `1. Sabah kotası (uyku etkisi) ile akşam kotası (gün içi yürütme) arasındaki nedensel örüntüyü ayır.\n` +
     `2. Sistemin işleyişindeki en kritik sürtünmeyi (friction) acımasızca yüzleştir.\n` +

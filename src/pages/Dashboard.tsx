@@ -24,6 +24,8 @@ import {
 import { cn } from "../utils/cn";
 import { ParticleField } from "../components/ParticleField";
 import { ExperimentSuggestionCard } from "../components/ExperimentCards";
+import { HealthSetupPrompt } from "../components/HealthSetupPrompt";
+import { isHealthProfileComplete } from "../lib/labParse";
 import {
   acceptSuggestedExperiment,
   dismissSuggestedExperiment,
@@ -67,6 +69,7 @@ export function Dashboard({
         : "Bugünü güncelle";
 
   const pendingExperiment = useMemo(() => suggestedExperiment(settings), [settings]);
+  const healthProfileComplete = useMemo(() => isHealthProfileComplete(settings), [settings]);
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-5">
@@ -141,6 +144,11 @@ export function Dashboard({
           </div>
         </div>
       </section>
+
+      <HealthSetupPrompt
+        hasHealthProfile={healthProfileComplete}
+        onOpenSettings={() => onNavigate("settings")}
+      />
 
       {pendingExperiment && (
         <ExperimentSuggestionCard

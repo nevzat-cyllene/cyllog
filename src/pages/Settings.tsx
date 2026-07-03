@@ -4,6 +4,7 @@ import {
   Database,
   Download,
   FileText,
+  HeartPulse,
   LogOut,
   Shield,
   SlidersHorizontal,
@@ -17,10 +18,12 @@ import { APP_NAME, APP_TAGLINE, resolveRoutineUnit } from "../lib/content";
 import { formatRoutineValue } from "../lib/routineUnits";
 import { supabase } from "../lib/supabase";
 import { parseUserProfile, syncOAuthProfileToSettings } from "../lib/userProfile";
-import type { TrackingGoal } from "../lib/types";
+import type { HealthSex, LabReport, TrackingGoal } from "../lib/types";
 import { MONTHS_TR } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 import { AccountSecurity } from "../components/AccountSecurity";
+import { LabImport } from "../components/LabImport";
+import { computeBmi, isHealthProfileComplete, latestLabReport } from "../lib/labParse";
 
 export function Settings() {
   const { data, settings, updateSettings, exportData, importData } = useData();
@@ -30,6 +33,7 @@ export function Settings() {
   const [exportYear, setExportYear] = useState(now.getFullYear());
   const [exportMonth, setExportMonth] = useState(now.getMonth() + 1);
   const [exportBusy, setExportBusy] = useState<"pdf" | "word" | null>(null);
+  const [labImportOpen, setLabImportOpen] = useState(false);
   const [profile, setProfile] = useState({
     email: "",
     firstName: "",
@@ -44,7 +48,13 @@ export function Settings() {
   settingsRef.current = settings;
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("security") === "1") {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("health") === "1") {
+      requestAnimationFrame(() => {
+        document.getElementById("health-profile")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+    if (params.get("security") === "1") {
       requestAnimationFrame(() => {
         document.getElementById("account-security")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
@@ -158,6 +168,20 @@ export function Settings() {
     setProfile((p) => ({ ...p, saving: false, msg: "Profil güncellendi." }));
   };
 
+  const health = settings.health ?? { heightCm: null, weightKg: null, birthYear: null, sex: "unspecified" as HealthSex };
+  const bmi = computeBmi(health);
+  const latestLab = latestLabReport(settings);
+  const age = health.birthYear ? new Date().getFullYear() - health.birthYear : null;
+
+  const patchHealth = (patch: Partial<typeof health>) => {
+    updateSettings({ health: { ...health, ...patch } });
+  };
+
+  const saveLabReport = (report: LabReport) => {
+    const reports = settings.labReports ?? [];
+    updateSettings({ labReports: [...reports.filter((r) => r.id !== report.id), report] });
+  };
+
   return (
     <div className="max-w-4xl space-y-4">
       <Card className="p-5 sm:p-6">
@@ -221,6 +245,77 @@ export function Settings() {
           {profile.msg && <span className="text-[12px] text-muted">{profile.msg}</span>}
         </div>
       </Card>
+
+      <Card id="health-profile" className="p-5 scroll-mt-24">
+        <SectionTitle icon={<HeartPulse size={16} />} title="Sağlık profili" />
+        <p className="mb-4 text-[12.5px] leading-relaxed text-muted">
+          Boy, kilo ve yaş referans aralıklarını kişiselleştirir. Son kan tahlilini e-Nabız PDF&apos;i veya manuel girişle ekle — Cyllog değerleri enerji, odak ve uyku metriklerinle ilişkilendirir.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Boy (cm)">
+            <Input
+              type="number"
+              min={100}
+              max={250}
+              value={health.heightCm ?? ""}
+              onChange={(e) => patchHealth({ heightCm: e.target.value ? Number(e.target.value) : null })}
+              placeholder="175"
+            />
+          </Field>
+          <Field label="Kilo (kg)">
+            <Input
+              type="number"
+              min={30}
+              max={250}
+              value={health.weightKg ?? ""}
+              onChange={(e) => patchHealth({ weightKg: e.target.value ? Number(e.target.value) : null })}
+              placeholder="72"
+            />
+          </Field>
+          <Field label="Doğum yılı">
+            <Input
+              type="number"
+              min={1940}
+              max={new Date().getFullYear()}
+              value={health.birthYear ?? ""}
+              onChange={(e) => patchHealth({ birthYear: e.target.value ? Number(e.target.value) : null })}
+              placeholder="1990"
+            />
+          </Field>
+          <Field label="Cinsiyet" hint="referans aralıkları için">
+            <Select
+              value={health.sex}
+              onChange={(e) => patchHealth({ sex: e.target.value as HealthSex })}
+            >
+              <option value="unspecified">Belirtmek istemiyorum</option>
+              <option value="female">Kadın</option>
+              <option value="male">Erkek</option>
+            </Select>
+          </Field>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-3 text-[12px] text-muted">
+          {bmi != null && <span>BMI: <strong className="text-ink">{bmi}</strong></span>}
+          {age != null && <span>Yaş: <strong className="text-ink">{age}</strong></span>}
+          {latestLab && (
+            <span>Son tahlil: <strong className="text-ink">{latestLab.date}</strong> ({latestLab.values.length} değer)</span>
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="primary" size="md" onClick={() => setLabImportOpen(true)}>
+            <Upload size={15} /> Tahlil yükle
+          </Button>
+          {!isHealthProfileComplete(settings) && (
+            <span className="self-center text-[12px] text-faint">Profil tamamlanmadı</span>
+          )}
+        </div>
+      </Card>
+
+      <LabImport
+        open={labImportOpen}
+        onClose={() => setLabImportOpen(false)}
+        settings={settings}
+        onSave={saveLabReport}
+      />
 
       <Card id="account-security" className="p-5 scroll-mt-24">
         <SectionTitle icon={<Shield size={16} />} title="Şifre ve güvenlik" />

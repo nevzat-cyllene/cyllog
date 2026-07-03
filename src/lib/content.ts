@@ -197,4 +197,11 @@ export const DEFAULT_SETTINGS: Settings = {
   goals: { sleep: 7.5, journalDaysPerWeek: 7, moveDaysPerWeek: 4 },
   trackingGoals: [],
   experiments: [],
+  health: {
+    heightCm: null,
+    weightKg: null,
+    birthYear: null,
+    sex: "unspecified",
+  },
+  labReports: [],
 };

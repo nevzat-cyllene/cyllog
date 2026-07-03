@@ -203,6 +203,51 @@ export interface TrackingExperiment {
   verdict?: ExperimentVerdict;
 }
 
+export type HealthSex = "male" | "female" | "unspecified";
+
+export interface HealthProfile {
+  heightCm: number | null;
+  weightKg: number | null;
+  birthYear: number | null;
+  sex: HealthSex;
+}
+
+export type LabMarkerCode =
+  | "b12"
+  | "vitd"
+  | "ferritin"
+  | "iron"
+  | "tsh"
+  | "hgb"
+  | "glucose"
+  | "crp"
+  | "alt"
+  | "ast"
+  | "ldl"
+  | "hdl"
+  | "triglycerides"
+  | "wbc"
+  | "platelets";
+
+export interface LabValue {
+  code: LabMarkerCode | string;
+  name: string;
+  value: number;
+  unit: string;
+  refLow: number | null;
+  refHigh: number | null;
+}
+
+export interface LabReport {
+  id: string;
+  date: string;
+  source: "pdf" | "manual";
+  values: LabValue[];
+  createdAt: string;
+}
+
+export type LabBand = "low" | "lowNormal" | "normal" | "highNormal" | "high";
+
 export interface Settings {
   name: string;
   avatarUrl?: string;
@@ -216,6 +261,8 @@ export interface Settings {
   };
   trackingGoals: TrackingGoal[];
   experiments?: TrackingExperiment[];
+  health?: HealthProfile;
+  labReports?: LabReport[];
 }
 
 export interface AppData {

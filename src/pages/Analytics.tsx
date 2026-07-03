@@ -16,12 +16,14 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  HeartPulse,
   Info,
   Moon,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 import { useData } from "../lib/storage";
-import { Card, Segmented, Select, Stat } from "../components/ui";
+import { Card, Segmented, Select, Stat, Button } from "../components/ui";
 import { AIPanel } from "../components/AIPanel";
 import { analyzeWeek } from "../lib/ai";
 import { buildInsights, dailySeries, namedRoutineNormalizedValue, periodStats } from "../lib/insights";
@@ -41,6 +43,10 @@ import {
   ExperimentProgressRow,
   ExperimentResultCard,
 } from "../components/ExperimentCards";
+import { buildHealthInsights } from "../lib/healthInsights";
+import { bandLabel, evaluateBand, latestLabReport } from "../lib/labParse";
+import { LabImport } from "../components/LabImport";
+import type { LabReport, LabValue } from "../lib/types";
 
 type Range = 7 | 14 | 30;
 type SeriesMode = "evening" | "morning" | "both";
@@ -70,6 +76,7 @@ const CORE_METRICS = [
 
 export function Analytics() {
   const { journal, settings, updateSettings } = useData();
+  const [labImportOpen, setLabImportOpen] = useState(false);
   const [range, setRange] = useState<Range>(14);
   const [seriesMode, setSeriesMode] = useState<SeriesMode>("both");
   const [extraA, setExtraA] = useState<string>("");
@@ -81,6 +88,17 @@ export function Analytics() {
   const stats = useMemo(() => periodStats(inRange, settings), [inRange, settings]);
   const series = useMemo(() => dailySeries(journal, range), [journal, range]);
   const insights = useMemo(() => buildInsights(inRange, settings, `Son ${range} gün`), [inRange, settings, range]);
+  const healthInsights = useMemo(
+    () => buildHealthInsights(inRange, settings, `Son ${range} gün`),
+    [inRange, settings, range]
+  );
+  const allInsights = useMemo(() => [...healthInsights, ...insights], [healthInsights, insights]);
+  const latestLab = useMemo(() => latestLabReport(settings), [settings]);
+
+  const saveLabReport = (report: LabReport) => {
+    const reports = settings.labReports ?? [];
+    updateSettings({ labReports: [...reports.filter((r) => r.id !== report.id), report] });
+  };
 
   const runningExperiment = useMemo(() => activeExperiment(settings), [settings]);
   const experimentProgressInfo = useMemo(
@@ -192,6 +210,11 @@ export function Analytics() {
         <Stat label="Çıktı" value={stats.tangibleRate != null ? `%${stats.tangibleRate}` : "—"} sub="iz bırakan gün" icon={<CheckCircle2 size={16} />} accent="#60a5fa" />
       </div>
 
+      <HealthPanel
+        report={latestLab}
+        onUpload={() => setLabImportOpen(true)}
+      />
+
       {runningExperiment && experimentProgressInfo && (
         <ExperimentProgressRow
           experiment={runningExperiment}
@@ -209,7 +232,7 @@ export function Analytics() {
             onDrop={() => updateSettings(dropCompletedExperiment(settings, exp.id))}
           />
         ))}
-        {insights.map((ins) => {
+        {allInsights.map((ins) => {
           const t = TONE[ins.tone];
           const Icon = t.icon;
           return (
@@ -334,7 +357,97 @@ export function Analytics() {
         </Card>
       </div>
 
-      <AnalysisSummary sampleSize={inRange.length} stats={stats} insights={insights} />
+      <AnalysisSummary sampleSize={inRange.length} stats={stats} insights={allInsights} />
+
+      <LabImport
+        open={labImportOpen}
+        onClose={() => setLabImportOpen(false)}
+        settings={settings}
+        onSave={saveLabReport}
+      />
+    </div>
+  );
+}
+
+function HealthPanel({
+  report,
+  onUpload,
+}: {
+  report: ReturnType<typeof latestLabReport>;
+  onUpload: () => void;
+}) {
+  if (!report?.values.length) {
+    return (
+      <Card className="border-violet/20 bg-violet/5 p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <HeartPulse size={16} className="text-violet" /> Sağlık paneli
+            </h3>
+            <p className="mt-1 text-[12px] text-muted">
+              e-Nabız&apos;dan son kan tahlilini yükle; Cyllog değerleri enerji, odak ve uyku metriklerinle ilişkilendirir.
+            </p>
+          </div>
+          <Button variant="primary" size="sm" onClick={onUpload}>
+            <Upload size={15} /> Tahlil yükle
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <HeartPulse size={16} className="text-violet" /> Sağlık paneli
+        </h3>
+        <span className="text-[12px] text-faint">Tahlil: {report.date}</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {report.values.slice(0, 9).map((v) => (
+          <LabValueBar key={String(v.code)} value={v} />
+        ))}
+      </div>
+      <Button variant="soft" size="sm" className="mt-4" onClick={onUpload}>
+        <Upload size={15} /> Yeni tahlil yükle
+      </Button>
+    </Card>
+  );
+}
+
+function LabValueBar({ value }: { value: LabValue }) {
+  const band = evaluateBand(value);
+  const { refLow, refHigh } = value;
+  let pct = 50;
+  if (refLow != null && refHigh != null && refHigh > refLow) {
+    pct = Math.min(100, Math.max(0, ((value.value - refLow) / (refHigh - refLow)) * 100));
+  }
+  const barColor =
+    band === "low" || band === "high"
+      ? "from-red-400 to-red-300"
+      : band === "lowNormal" || band === "highNormal"
+        ? "from-amber-300 to-amber-200"
+        : "from-accent to-violet";
+
+  return (
+    <div className="rounded-xl border border-line/60 bg-canvas2/35 p-3">
+      <div className="mb-1 flex items-center justify-between gap-2 text-[12px]">
+        <span className="truncate font-medium text-ink">{value.name}</span>
+        <span className="shrink-0 text-muted">
+          {value.value} {value.unit}
+        </span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-line">
+        <div
+          className={cn("h-full rounded-full bg-gradient-to-r transition-all", barColor)}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="mt-1 text-[10px] text-faint">
+        {refLow != null && refHigh != null ? `${refLow}–${refHigh} ${value.unit}` : "ref yok"}
+        {band ? ` · ${bandLabel(band)}` : ""}
+      </p>
     </div>
   );
 }
