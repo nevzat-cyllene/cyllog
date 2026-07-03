@@ -134,10 +134,10 @@ export function Analytics() {
       <Card className="p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Cyllog Pattern Review</div>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight">Zaman içinde ilişki ve değişim</h2>
+            <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Cyllog inceleme</div>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">Zaman içindeki değişim</h2>
             <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted">
-              Amaç, tek tek günleri yorumlamak değil; birkaç hafta içinde tekrar eden eşlikleri ve kırılmaları görünür kılmak.
+              Tek tek günleri değil; birkaç haftalık kayıtlarındaki tekrarları ve kırılmaları gör.
             </p>
           </div>
           <Segmented<Range>
@@ -245,9 +245,9 @@ export function Analytics() {
       )}
 
       <AIPanel
-        title="Haftalık ampirik inceleme"
-        description="Sabah/akşam kotası ayrımıyla nedensel örüntü analizi."
-        actionLabel="Analizi çalıştır"
+        title="Haftalık inceleme"
+        description="Son kayıtlarından kısa bir özet ve bir sonraki adım önerisi."
+        actionLabel="İncelemeyi başlat"
         run={() => analyzeWeek(settings, inRange)}
       />
 
@@ -306,7 +306,7 @@ function AnalysisSummary({
   return (
     <Card className="p-5">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-        <Info size={16} className="text-accent" /> Sistem yorumu
+        <Info size={16} className="text-accent" /> Özet
       </h3>
       <p className="text-[12px] text-faint">
         {enoughData ? `${sampleSize} günlük kayıttan otomatik özet.` : `${sampleSize} kayıt var; sağlıklı özet için en az 7 kayıt gerekir.`}

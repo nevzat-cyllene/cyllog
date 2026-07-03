@@ -5,6 +5,7 @@ import {
   Download,
   FileText,
   LogOut,
+  Shield,
   SlidersHorizontal,
   Upload,
   User,
@@ -41,6 +42,14 @@ export function Settings() {
 
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("security") === "1") {
+      requestAnimationFrame(() => {
+        document.getElementById("account-security")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -211,6 +220,10 @@ export function Settings() {
           </Button>
           {profile.msg && <span className="text-[12px] text-muted">{profile.msg}</span>}
         </div>
+      </Card>
+
+      <Card id="account-security" className="p-5 scroll-mt-24">
+        <SectionTitle icon={<Shield size={16} />} title="Şifre ve güvenlik" />
         <AccountSecurity />
       </Card>
 

@@ -508,10 +508,6 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                 Şifresiz giriş bağlantısı gönder
               </button>
 
-              <p className="mt-8 flex items-start justify-center gap-2 text-center text-[12px] leading-relaxed text-faint lg:justify-start">
-                <Lock size={14} className="mt-0.5 shrink-0" />
-                Google ile giriş yaptıktan sonra Ayarlar'dan e-posta şifresi ekleyerek iki yöntemi birleştirebilirsin.
-              </p>
             </div>
           )}
         </div>
