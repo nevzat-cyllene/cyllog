@@ -437,6 +437,8 @@ function correlationPairs(
   return { r, n };
 }
 
+export { correlationPairs };
+
 function bestWeekday(entries: JournalEntry[]): { day: string; score: number } | null {
   const buckets: Record<number, number[]> = {};
   for (const e of entries) {

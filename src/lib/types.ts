@@ -169,6 +169,40 @@ export interface TrackingGoal {
   unit?: RoutineUnit;
 }
 
+export type ExperimentTargetMetric = "morningEnergy" | "eveningMood" | "eveningFocus" | "dayDrift";
+
+export type ExperimentTriggerId =
+  | "morning_energy_mystery"
+  | "day_collapse"
+  | "focus_gap"
+  | "unexplained_mood_swing";
+
+export type ExperimentStatus = "suggested" | "active" | "completed" | "dismissed";
+
+export interface ExperimentVerdict {
+  r: number | null;
+  n: number;
+  summary: string;
+  signal: boolean;
+}
+
+export interface TrackingExperiment {
+  id: string;
+  triggerId: ExperimentTriggerId;
+  hypothesis: string;
+  metricLabel: string;
+  unit: RoutineUnit;
+  targetMetric: ExperimentTargetMetric;
+  status: ExperimentStatus;
+  startedAt: string | null;
+  durationDays: number;
+  createdAt: string;
+  dismissedAt?: string | null;
+  source: "ai" | "rule";
+  reason?: string;
+  verdict?: ExperimentVerdict;
+}
+
 export interface Settings {
   name: string;
   avatarUrl?: string;
@@ -181,6 +215,7 @@ export interface Settings {
     moveDaysPerWeek: number;
   };
   trackingGoals: TrackingGoal[];
+  experiments?: TrackingExperiment[];
 }
 
 export interface AppData {

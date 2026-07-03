@@ -1,4 +1,6 @@
-import type { JournalEntry, Project, Settings } from "./types";
+import type { JournalEntry, Project, RoutineUnit, Settings } from "./types";
+import type { ExperimentTrigger } from "./experiments";
+import { TRIGGER_TARGET } from "./experiments";
 import {
   buildInsights,
   computeStreak,
@@ -303,4 +305,166 @@ function localProjectCoach(project: Project): string {
 
 export function todayKeyLocal(): string {
   return dateKey();
+}
+
+export interface ExperimentSuggestion {
+  hypothesis: string;
+  metricLabel: string;
+  unit: RoutineUnit;
+  reason?: string;
+  source: "ai" | "rule";
+}
+
+const LOCAL_EXPERIMENT_TEMPLATES: Record<
+  ExperimentTrigger["id"],
+  { hypothesis: string; metricLabel: string; unit: RoutineUnit; reason: string }[]
+> = {
+  morning_energy_mystery: [
+    {
+      hypothesis: "Uyku yeterli görünüyor ama sabah enerjisi düşük kalıyor — yatmadan önce ekran süresi etkili olabilir.",
+      metricLabel: "Ekran süresi (yatmadan önce)",
+      unit: "minutes",
+      reason: "Mavi ışık ve uyarıcı içerik sabah toparlanmasını geciktirebilir.",
+    },
+    {
+      hypothesis: "Sabah enerjisi beklediğinden düşük — son kafein saatini birkaç hafta izlemek faydalı olabilir.",
+      metricLabel: "Kafein (son içim saati)",
+      unit: "score",
+      reason: "Geç kafein uyku kalitesini bozmadan sabah enerjisini düşürebilir.",
+    },
+    {
+      hypothesis: "Akşam yemeği ağırlığı sabah enerjini etkiliyor olabilir — kısa süre ölçmeyi dene.",
+      metricLabel: "Akşam yemeği ağırlığı",
+      unit: "score",
+      reason: "Geç veya ağır öğünler sabah dinlenmiş hissetmeyi zorlaştırabilir.",
+    },
+  ],
+  day_collapse: [
+    {
+      hypothesis: "Gün içi ruh düşüşü belirgin — öğle sonrası kafein alışkanlığını izlemek mantıklı.",
+      metricLabel: "Öğle sonrası kafein",
+      unit: "score",
+      reason: "Geç kafein öğleden sonra enerji dalgalanması yaratabilir.",
+    },
+    {
+      hypothesis: "Gün ortasında çöküş var — gün içi hareket miktarını bir süre kaydet.",
+      metricLabel: "Gün içi hareket",
+      unit: "minutes",
+      reason: "Kısa hareket molaları öğleden sonra odağı destekleyebilir.",
+    },
+    {
+      hypothesis: "Öğle yemeği ağırlığı gün içi enerjini etkiliyor olabilir.",
+      metricLabel: "Öğle yemeği",
+      unit: "score",
+      reason: "Ağır öğle yemeği öğleden sonra yavaşlama yaratabilir.",
+    },
+  ],
+  focus_gap: [
+    {
+      hypothesis: "Rutinler yüksek ama akşam odağı düşük — derin çalışma süresini ölçmeyi dene.",
+      metricLabel: "Derin çalışma",
+      unit: "minutes",
+      reason: "Odaklı blok süresi akşam yorgunluğunu açıklayabilir.",
+    },
+    {
+      hypothesis: "Akşam odağı beklenenden düşük — bildirim kesintilerini birkaç hafta puanla.",
+      metricLabel: "Bildirim kesintisi",
+      unit: "score",
+      reason: "Sık kesintiler gün sonu odak skorunu düşürebilir.",
+    },
+    {
+      hypothesis: "Planlı molalar akşam odağını etkiliyor olabilir — kısa süre kaydet.",
+      metricLabel: "Planlı molalar",
+      unit: "score",
+      reason: "Molaların düzeni gün sonu performansını şekillendirebilir.",
+    },
+  ],
+  unexplained_mood_swing: [
+    {
+      hypothesis: "Akşam ruh hali dalgalı — gün içi stres tetikleyicilerini izlemek faydalı olabilir.",
+      metricLabel: "Stres tetikleyicisi",
+      unit: "score",
+      reason: "Belirgin stres anları akşam ruh halini açıklayabilir.",
+    },
+    {
+      hypothesis: "Ruh hali dalgalanması yüksek — sosyal etkileşim düzeyini bir süre ölç.",
+      metricLabel: "Sosyal etkileşim",
+      unit: "score",
+      reason: "Sosyal yük veya yalnızlık akşam modunu etkileyebilir.",
+    },
+    {
+      hypothesis: "Akşam rutinin ruh halini şekillendiriyor olabilir — kısa süre puanla.",
+      metricLabel: "Akşam rutini",
+      unit: "score",
+      reason: "Kapanış ritüelleri gün sonu duygusal tonu belirleyebilir.",
+    },
+  ],
+};
+
+function pickLocalExperiment(trigger: ExperimentTrigger): ExperimentSuggestion {
+  const pool = LOCAL_EXPERIMENT_TEMPLATES[trigger.id];
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  return { ...pick, source: "rule" };
+}
+
+function parseExperimentJson(raw: string): ExperimentSuggestion | null {
+  const trimmed = raw.trim();
+  const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
+  try {
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      hypothesis?: string;
+      metricLabel?: string;
+      unit?: string;
+      reason?: string;
+    };
+    const hypothesis = parsed.hypothesis?.trim();
+    const metricLabel = parsed.metricLabel?.trim();
+    const unit = parsed.unit === "minutes" ? "minutes" : "score";
+    if (!hypothesis || !metricLabel) return null;
+    return { hypothesis, metricLabel, unit, reason: parsed.reason?.trim(), source: "ai" };
+  } catch {
+    return null;
+  }
+}
+
+export async function suggestExperiment(
+  settings: Settings,
+  entries: JournalEntry[],
+  trigger: ExperimentTrigger
+): Promise<ExperimentSuggestion | null> {
+  const target = TRIGGER_TARGET[trigger.id];
+  const compact = compactJournal(entries);
+
+  if (!hasGrok(settings)) {
+    await new Promise((r) => setTimeout(r, 200));
+    return pickLocalExperiment(trigger);
+  }
+
+  const prompt =
+    `Bağlam: ${trigger.context}\n` +
+    `Hedef metrik: ${target}\n` +
+    `Son 14 gün verisi:\n${compact}\n\n` +
+    `Görev: Kullanıcıya tek yeni ölçüm alanı öner. Ton sade olsun; "ampirik/nedensel" gibi akademik kelimeler kullanma. ` +
+    `"Şunu birkaç hafta ölçmeyi dene" tarzında yaz.\n\n` +
+    `Yalnızca JSON döndür:\n` +
+    `{"hypothesis":"...", "metricLabel":"...", "unit":"score|minutes", "reason":"..."}`;
+
+  try {
+    const text = await askGrok(
+      settings,
+      [{ role: "user", content: prompt }],
+      {
+        maxTokens: 400,
+        temperature: 0.4,
+        system:
+          "Sen Cyllog deney asistanısın. Kısa, sade Türkçe. Tek bir yeni günlük metrik öner. Sadece geçerli JSON döndür.",
+      }
+    );
+    const parsed = parseExperimentJson(text);
+    if (parsed) return parsed;
+    return pickLocalExperiment(trigger);
+  } catch {
+    return pickLocalExperiment(trigger);
+  }
 }

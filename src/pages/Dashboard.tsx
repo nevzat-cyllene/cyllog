@@ -23,6 +23,12 @@ import {
 } from "../lib/journalCheckIns";
 import { cn } from "../utils/cn";
 import { ParticleField } from "../components/ParticleField";
+import { ExperimentSuggestionCard } from "../components/ExperimentCards";
+import {
+  acceptSuggestedExperiment,
+  dismissSuggestedExperiment,
+  suggestedExperiment,
+} from "../lib/experiments";
 
 export function Dashboard({
   onOpenProject,
@@ -35,7 +41,7 @@ export function Dashboard({
   onOpenEntry: (date: string) => void;
   onNavigate: (v: View) => void;
 }) {
-  const { journal, activeProjects, settings } = useData();
+  const { journal, activeProjects, settings, updateSettings } = useData();
   const today = dateKey();
   const note = scienceNoteOfDay();
 
@@ -59,6 +65,8 @@ export function Dashboard({
       : nextSlot
         ? `${slotLabel(nextSlot)} kotası`
         : "Bugünü güncelle";
+
+  const pendingExperiment = useMemo(() => suggestedExperiment(settings), [settings]);
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-5">
@@ -133,6 +141,14 @@ export function Dashboard({
           </div>
         </div>
       </section>
+
+      {pendingExperiment && (
+        <ExperimentSuggestionCard
+          experiment={pendingExperiment}
+          onAccept={() => updateSettings(acceptSuggestedExperiment(settings, pendingExperiment.id))}
+          onDismiss={() => updateSettings(dismissSuggestedExperiment(settings, pendingExperiment.id))}
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <Stat interactive={false} label="Seri" value={`${streak}`} sub="üst üste kayıt" icon={<Flame size={16} />} accent="#60a5fa" />

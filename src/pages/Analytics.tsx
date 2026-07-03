@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -29,6 +29,18 @@ import { displayNormalizedScore } from "../lib/routineUnits";
 import { addDaysKey, dateKey } from "../lib/date";
 import type { Insight } from "../lib/insights";
 import { cn } from "../utils/cn";
+import { runExperimentLifecycle } from "../lib/experimentLifecycle";
+import {
+  activeExperiment,
+  completedExperiments,
+  dropCompletedExperiment,
+  experimentProgress,
+  keepCompletedExperiment,
+} from "../lib/experiments";
+import {
+  ExperimentProgressRow,
+  ExperimentResultCard,
+} from "../components/ExperimentCards";
 
 type Range = 7 | 14 | 30;
 type SeriesMode = "evening" | "morning" | "both";
@@ -57,7 +69,7 @@ const CORE_METRICS = [
 ];
 
 export function Analytics() {
-  const { journal, settings } = useData();
+  const { journal, settings, updateSettings } = useData();
   const [range, setRange] = useState<Range>(14);
   const [seriesMode, setSeriesMode] = useState<SeriesMode>("both");
   const [extraA, setExtraA] = useState<string>("");
@@ -69,6 +81,29 @@ export function Analytics() {
   const stats = useMemo(() => periodStats(inRange, settings), [inRange, settings]);
   const series = useMemo(() => dailySeries(journal, range), [journal, range]);
   const insights = useMemo(() => buildInsights(inRange, settings, `Son ${range} gün`), [inRange, settings, range]);
+
+  const runningExperiment = useMemo(() => activeExperiment(settings), [settings]);
+  const experimentProgressInfo = useMemo(
+    () => (runningExperiment ? experimentProgress(runningExperiment, journal) : null),
+    [runningExperiment, journal]
+  );
+  const finishedExperiments = useMemo(() => completedExperiments(settings), [settings]);
+
+  const experimentKey = useMemo(
+    () => (settings.experiments ?? []).map((e) => `${e.id}:${e.status}`).join("|"),
+    [settings.experiments]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const patch = await runExperimentLifecycle(settings, journal);
+      if (!cancelled && patch) updateSettings(patch);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [journal, experimentKey, settings, updateSettings]);
 
   const routineNames = useMemo(() => {
     const set = new Set<string>();
@@ -157,7 +192,23 @@ export function Analytics() {
         <Stat label="Çıktı" value={stats.tangibleRate != null ? `%${stats.tangibleRate}` : "—"} sub="iz bırakan gün" icon={<CheckCircle2 size={16} />} accent="#60a5fa" />
       </div>
 
+      {runningExperiment && experimentProgressInfo && (
+        <ExperimentProgressRow
+          experiment={runningExperiment}
+          day={experimentProgressInfo.day}
+          dataPoints={experimentProgressInfo.dataPoints}
+        />
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {finishedExperiments.map((exp) => (
+          <ExperimentResultCard
+            key={exp.id}
+            experiment={exp}
+            onKeep={() => updateSettings(keepCompletedExperiment(settings, exp.id))}
+            onDrop={() => updateSettings(dropCompletedExperiment(settings, exp.id))}
+          />
+        ))}
         {insights.map((ins) => {
           const t = TONE[ins.tone];
           const Icon = t.icon;

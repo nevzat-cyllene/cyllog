@@ -196,4 +196,5 @@ export const DEFAULT_SETTINGS: Settings = {
   grokModel: "grok-4.1-fast",
   goals: { sleep: 7.5, journalDaysPerWeek: 7, moveDaysPerWeek: 4 },
   trackingGoals: [],
+  experiments: [],
 };
