@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { Auth } from "./components/Auth";
+import { nextPersonalRoutineGoal } from "./lib/content";
 import { DataProvider, newEntry, useData } from "./lib/storage";
 import type { JournalEntry, Project, ProjectCreateMeta, View } from "./lib/types";
 import { Sidebar, MobileNav, type NavState } from "./components/Sidebar";
@@ -199,6 +200,10 @@ function Shell() {
         onClose={() => setEditor((e) => ({ ...e, open: false }))}
         onSave={(entry) => upsertEntry(entry)}
         onDelete={(id) => deleteEntry(id)}
+        onPersistRoutine={(label) => {
+          const goal = nextPersonalRoutineGoal(settings, label);
+          if (goal) updateSettings({ trackingGoals: [...settings.trackingGoals, goal] });
+        }}
       />
 
       <ShareModal open={share.open} project={share.project} onClose={() => setShare((s) => ({ ...s, open: false }))} />

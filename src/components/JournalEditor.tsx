@@ -92,6 +92,7 @@ export function JournalEditor({
   onClose,
   onSave,
   onDelete,
+  onPersistRoutine,
 }: {
   open: boolean;
   entry: JournalEntry | null;
@@ -99,6 +100,7 @@ export function JournalEditor({
   onClose: () => void;
   onSave: (e: JournalEntry) => void;
   onDelete: (id: string) => void;
+  onPersistRoutine?: (label: string) => void;
 }) {
   const [draft, setDraft] = useState<JournalEntry | null>(entry);
   const [presetToAdd, setPresetToAdd] = useState("");
@@ -141,10 +143,11 @@ export function JournalEditor({
   const removeRoutine = (id: string) => {
     set("routines", draft.routines.filter((r) => r.id !== id));
   };
-  const addRoutine = (label: string) => {
+  const addRoutine = (label: string, persist = false) => {
     const clean = label.trim();
     if (!clean || routineNames.has(clean.toLowerCase())) return;
     set("routines", [...draft.routines, makeMetric(clean)]);
+    if (persist) onPersistRoutine?.(clean);
   };
 
   const save = () => {
@@ -210,20 +213,21 @@ export function JournalEditor({
           </div>
 
           <div className="mt-4 rounded-2xl border border-dashed border-line2 bg-canvas2/35 p-3.5">
+            <p className="mb-2 text-[11px] text-faint">Önerilen listeden bugüne ekle veya kendi rutinini yaz — yazdığın rutin hesabına kaydedilir.</p>
             <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
               <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-                <Select value={presetToAdd} onChange={(e) => setPresetToAdd(e.target.value)}>
-                  {presetOptions.length ? presetOptions.map((p) => <option key={p} value={p}>{p}</option>) : <option>Tüm presetler eklendi</option>}
+                <Select value={presetToAdd} onChange={(e) => setPresetToAdd(e.target.value)} aria-label="Önerilen rutinler">
+                  {presetOptions.length ? presetOptions.map((p) => <option key={p} value={p}>{p}</option>) : <option>Tüm rutinler eklendi</option>}
                 </Select>
                 <Button variant="outline" size="md" onClick={() => addRoutine(presetToAdd)} disabled={!presetOptions.length}>
-                  <Plus size={15} /> Preset ekle
+                  <Plus size={15} /> Bugüne ekle
                 </Button>
               </div>
             </div>
             <div className="mt-2 flex gap-2">
-              <Input value={customRoutine} onChange={(e) => setCustomRoutine(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRoutine(customRoutine); setCustomRoutine(""); } }} placeholder="Kendi rutinini yaz… (örn. piyano, proje okuması)" />
-              <Button variant="soft" size="md" onClick={() => { addRoutine(customRoutine); setCustomRoutine(""); }}>
-                <Plus size={15} /> Manuel
+              <Input value={customRoutine} onChange={(e) => setCustomRoutine(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRoutine(customRoutine, true); setCustomRoutine(""); } }} placeholder="Kendi rutinini yaz… (örn. klavye çalışması, diksiyon)" />
+              <Button variant="soft" size="md" onClick={() => { addRoutine(customRoutine, true); setCustomRoutine(""); }}>
+                <Plus size={15} /> Kaydet
               </Button>
             </div>
           </div>

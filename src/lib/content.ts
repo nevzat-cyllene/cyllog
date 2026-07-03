@@ -150,6 +150,21 @@ export const ROUTINE_PRESETS = [
 
 export const DEFAULT_ROUTINES = ["Spor / hareket", "Beslenme / diyet", "Kitap okuma"];
 
+/** Günlükte manuel yazılan rutin hesaba kaydedilir; zaten varsa tekrar eklenmez. */
+export function nextPersonalRoutineGoal(settings: Settings, label: string): TrackingGoal | null {
+  const clean = label.trim();
+  if (!clean) return null;
+  const lower = clean.toLowerCase();
+  if (settings.trackingGoals.some((g) => g.label.toLowerCase() === lower)) return null;
+  return {
+    id: crypto.randomUUID(),
+    label: clean,
+    target: "günlük takip",
+    cadence: "day",
+    mode: "maintain",
+  };
+}
+
 export const TRACKING_GOAL_PRESETS: TrackingGoal[] = [
   { id: "g1", label: "Uyku ritmini korumak", target: "7.5+ saat", cadence: "day", mode: "maintain" },
   { id: "g2", label: "Hareket sıklığını artırmak", target: "haftada 4 gün", cadence: "week", mode: "increase" },

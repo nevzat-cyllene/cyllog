@@ -797,7 +797,7 @@ export function ProjectDetail({
               />
             </div>
             {editMode && (
-              <div className="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mt-16 border-t border-line bg-canvas/95 py-4 backdrop-blur-md">
+              <div className="mt-16 border-t border-line pt-6">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-[13px] leading-relaxed text-muted">
                     Bu proje ve içindeki tüm veriler kalıcı olarak silinir.
