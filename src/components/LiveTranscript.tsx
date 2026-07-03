@@ -22,12 +22,14 @@ function VoiceWaveBars({ active = false }: { active?: boolean }) {
 function PremiumTranscriptShell({
   mode,
   fillHeight,
+  hero,
   className,
   bodyClassName,
   children,
 }: {
   mode: PremiumMode;
   fillHeight?: boolean;
+  hero?: boolean;
   className?: string;
   bodyClassName?: string;
   children: ReactNode;
@@ -40,6 +42,7 @@ function PremiumTranscriptShell({
       className={cn(
         "overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-b from-canvas2/80 via-panel/60 to-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]",
         fillHeight && "flex min-h-[220px] flex-1 flex-col",
+        hero && fillHeight && "min-h-[min(44dvh,400px)]",
         className
       )}
     >
@@ -85,6 +88,7 @@ export function LiveTranscript({
   className,
   rows = 8,
   fillHeight = false,
+  hero = false,
   premium = false,
 }: {
   value: string;
@@ -97,6 +101,7 @@ export function LiveTranscript({
   className?: string;
   rows?: number;
   fillHeight?: boolean;
+  hero?: boolean;
   premium?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -105,8 +110,14 @@ export function LiveTranscript({
   const displayValue = [value, showLive ? interim : ""].filter(Boolean).join(" ").trim();
   const hasContent = Boolean(value.trim());
   const bodyHeight = fillHeight
-    ? "min-h-0 flex-1 px-4 py-4 sm:px-5 sm:py-5"
-    : "max-h-[min(32dvh,260px)] px-4 py-4 sm:max-h-[min(36dvh,300px)] sm:px-5 sm:py-5";
+    ? cn(
+        "min-h-0 flex-1 px-4 py-4 sm:px-5 sm:py-5",
+        hero && "min-h-[min(44dvh,400px)]"
+      )
+    : cn(
+        "px-4 py-4 sm:px-5 sm:py-5",
+        hero ? "min-h-[min(40dvh,360px)]" : "max-h-[min(32dvh,260px)] sm:max-h-[min(36dvh,300px)]"
+      );
 
   useEffect(() => {
     if (!showLive) return;
@@ -120,7 +131,7 @@ export function LiveTranscript({
 
   if (premium && showLive) {
     return (
-      <PremiumTranscriptShell mode="live" fillHeight={fillHeight} className={className} bodyClassName={bodyHeight}>
+      <PremiumTranscriptShell mode="live" fillHeight={fillHeight} hero={hero} className={className} bodyClassName={bodyHeight}>
         <div ref={scrollRef} className="h-full">
           {displayValue ? (
             <p className="voice-live-text whitespace-pre-wrap text-[16px] font-medium leading-[1.75] tracking-[0.01em] sm:text-[17px] sm:leading-[1.8]">
@@ -145,8 +156,8 @@ export function LiveTranscript({
 
   if (premium && !hasContent) {
     return (
-      <PremiumTranscriptShell mode="idle" fillHeight={fillHeight} className={className} bodyClassName={bodyHeight}>
-        <div className="flex min-h-[160px] flex-col items-center justify-center py-5 sm:py-6">
+      <PremiumTranscriptShell mode="idle" fillHeight={fillHeight} hero={hero} className={className} bodyClassName={bodyHeight}>
+        <div className={cn("flex flex-col items-center justify-center py-4 sm:py-5", hero ? "min-h-[min(38dvh,340px)]" : "min-h-[160px]")}>
           <VoiceIdeaCarousel paused={showLive} />
         </div>
       </PremiumTranscriptShell>
@@ -155,7 +166,7 @@ export function LiveTranscript({
 
   if (premium && hasContent) {
     return (
-      <PremiumTranscriptShell mode="review" fillHeight={fillHeight} className={className} bodyClassName={cn(bodyHeight, "p-0")}>
+      <PremiumTranscriptShell mode="review" fillHeight={fillHeight} hero={hero} className={className} bodyClassName={cn(bodyHeight, "p-0")}>
         <textarea
           value={value}
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}

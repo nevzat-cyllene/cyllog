@@ -813,15 +813,28 @@ export function ProjectDetail({
                   })}
                 </div>
               )}
+              {editMode && (
+                <div className="mt-6 border-t border-line pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setProjectDeleteOpen(true)}
+                    className="w-full rounded-xl border border-red-500/20 bg-red-500/[0.04] px-3 py-2.5 text-left text-[12px] font-medium text-red-500 transition-colors hover:border-red-500/35 hover:bg-red-500/10"
+                  >
+                    Projeyi sil…
+                  </button>
+                  <p className="mt-2 px-1 text-[10px] leading-relaxed text-faint">
+                    Kalıcı silme — bölüm içeriğinde değil, burada.
+                  </p>
+                </div>
+              )}
             </div>
           </aside>
 
           <div
             ref={contentRef}
-            className="relative mx-auto w-full max-w-3xl flex scroll-mt-[52px] flex-col min-h-[70vh] lg:translate-x-10 lg:scroll-mt-[76px]"
+            className="relative mx-auto w-full max-w-3xl flex scroll-mt-[52px] flex-col lg:translate-x-10 lg:scroll-mt-[76px]"
           >
-            <div className="flex-1">
-              <VoiceHighlightProvider
+            <VoiceHighlightProvider
                 changes={activeVoiceChanges}
                 expandedId={expandedVoiceChangeId}
                 setExpandedId={setExpandedVoiceChangeId}
@@ -849,24 +862,6 @@ export function ProjectDetail({
                   )}
                 />
               </VoiceHighlightProvider>
-            </div>
-            {editMode && (
-              <div className="mt-16 border-t border-line pt-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-[13px] leading-relaxed text-muted">
-                    Bu proje ve içindeki tüm veriler kalıcı olarak silinir.
-                  </p>
-                  <Button
-                    variant="danger"
-                    size="md"
-                    onClick={() => setProjectDeleteOpen(true)}
-                    className="shrink-0 border-red-500/30 bg-transparent text-red-500 hover:bg-red-500/10"
-                  >
-                    Projeyi sil
-                  </Button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 

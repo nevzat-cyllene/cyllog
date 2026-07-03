@@ -203,6 +203,10 @@ const DEEP_ANALYSIS_RULES = `KABUL edilen projeler için DERİN ANALİZ (zorunlu
 - sectionData["market-references"]: Benzer projeler, raporlar, örnek case'ler; mümkünse kaynak adı/URL.
 - sectionData["materials"]: Ek kaynaklar, okuma listesi, sektör raporları.
 - pitch ve description: neden değerli — somut, ölçülebilir; boş övgü yok.
+- budgetItems: Her kalem SPESİFİK ve ayrı ad taşımalı (ör. "Sunucu/hosting (12 ay)", "UI tasarım", "İlk ay dijital reklam").
+  YASAK: "5 kalem", "toplam bütçe", "diğer giderler" gibi belirsiz etiketler.
+  Kullanıcı yalnızca toplam tutar söylediyse (ör. 58.000 ₺), projeye uygun 5–7 kaleme böl; tutarlar toplamı kabaca o rakama yakın olsun.
+  Her amount gerçekçi tahmin; finance-notes içinde "Tahmini dağılım:" ile özetle.
 - Tüm sayısal tahminlerde "Varsayım:" veya "Tahmini:" kullan; uydurma kesin veri verme.`;
 
 const IMPORT_SYSTEM = `Sen Cyllog için kıdemli girişim stratejisti ve proje yapılandırma motorusun.
@@ -232,7 +236,8 @@ KABUL durumunda ek kurallar:
 - problem, solution, audience, positioning: her biri en az 2-3 cümle, spesifik.
 - sectionData içindeki TÜM anahtarlar dolu olsun (accept ise).
 - milestones: en az 5 somut adım; ilk 2'si bu hafta yapılabilir olsun.
-- budgetItems: en az 4 kalem; TRY (₺) veya konuya uygun para birimi.
+- budgetItems: en az 5 kalem; her kalemin label'ı ne için harcandığını açıkça söylesin (hosting, tasarım, pazarlama vb.).
+  Toplam söylenmiş ama kalemler yoksa tutarı mantıklı kalemlere böl; belirsiz isim kullanma.
 - tags: 4-6 ilgili etiket.
 - assumptions: numaralı liste; her satırda "Varsayım:" ile başla.
 - successMetric ve sectionData["primary-metric"]: ölçülebilir KPI'lar.

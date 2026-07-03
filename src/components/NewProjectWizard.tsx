@@ -322,8 +322,8 @@ export function NewProjectWizard({
 
         <div
           className={cn(
-            "min-h-0 flex-1 overscroll-contain px-6 py-4 sm:px-7 sm:py-5",
-            isVoiceForm ? "flex flex-col overflow-hidden" : "overflow-y-auto"
+            "min-h-0 flex-1 overscroll-contain px-6 sm:px-7",
+            isVoiceForm ? "flex flex-col overflow-hidden py-2 sm:py-3" : "overflow-y-auto py-4 sm:py-5"
           )}
         >
         {step === "pick" ? (
@@ -354,6 +354,7 @@ export function NewProjectWizard({
         ) : method === "voice" ? (
           <VoiceCapturePanel
             fillHeight
+            hero
             voiceText={voiceText}
             onVoiceTextChange={setVoiceText}
             speech={speech}
@@ -463,25 +464,8 @@ export function NewProjectWizard({
             <Spinner /> {phaseLabel}
           </p>
         )}
-        {rejectMessage && (
-          <div className="mt-5 shrink-0 rounded-3xl border border-line/80 bg-gradient-to-b from-panel2/90 to-canvas2/50 px-5 py-6 shadow-soft sm:px-6 sm:py-7">
-            <div className="flex items-start gap-3.5 sm:gap-4">
-              <span className="text-[26px] leading-none sm:text-[28px]" aria-hidden>
-                🙂
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold tracking-tight text-ink sm:text-base">
-                  Bu fikir henüz proje dosyasına girmedi
-                </p>
-                <p className="mt-3 text-[15px] leading-[1.65] text-muted sm:text-[16px] sm:leading-[1.7]">
-                  {rejectMessage}
-                </p>
-                <p className="mt-4 text-[13px] leading-relaxed text-faint">
-                  Somut bir problem ve net bir hedefle yeniden deneyebilirsin.
-                </p>
-              </div>
-            </div>
-          </div>
+        {rejectMessage && !isVoiceForm && (
+          <ProjectRejectCard message={rejectMessage} className="mt-4" />
         )}
         {displayError && !rejectMessage && (
           <p className="mt-3 text-[13px] leading-relaxed text-accent2">{displayError}</p>
@@ -489,6 +473,12 @@ export function NewProjectWizard({
         </div>
 
         {step === "form" && (
+          <>
+            {rejectMessage && isVoiceForm && (
+              <div className="shrink-0 border-t border-line/80 bg-panel px-6 py-4 sm:px-7">
+                <ProjectRejectCard message={rejectMessage} />
+              </div>
+            )}
           <div className="shrink-0 border-t border-line/80 bg-panel px-6 py-3.5 shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4">
             <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" size="md" onClick={close} disabled={busy}>
@@ -506,6 +496,7 @@ export function NewProjectWizard({
             )}
             </div>
           </div>
+          </>
         )}
 
         {step === "pick" && (
@@ -519,6 +510,31 @@ export function NewProjectWizard({
         )}
       </div>
     </Modal>
+  );
+}
+
+function ProjectRejectCard({ message, className }: { message: string; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl border border-line2 bg-panel px-5 py-5 shadow-[0_22px_56px_-28px_rgba(2,8,23,.65)] ring-1 ring-white/[0.05]",
+        className
+      )}
+    >
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500/70 via-rose-400/60 to-amber-400/50" />
+      <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-violet-500/[0.06] blur-2xl" />
+      <div className="relative flex items-start gap-4">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-canvas2 text-[15px] font-semibold text-violet-300">
+          ✦
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Cyllog değerlendirmesi</p>
+          <p className="mt-1 text-[15px] font-semibold tracking-tight text-ink">Bu fikir henüz proje dosyasına girmedi</p>
+          <p className="mt-2.5 text-[14px] leading-[1.68] text-muted sm:text-[15px] sm:leading-[1.72]">{message}</p>
+          <p className="mt-3 text-[12px] leading-relaxed text-faint">Somut bir problem ve net bir hedefle yeniden deneyebilirsin.</p>
+        </div>
+      </div>
+    </div>
   );
 }
 
