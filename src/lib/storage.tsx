@@ -12,9 +12,10 @@ import type {
   JournalEntry,
   Project,
   RoutineMetric,
+  RoutineUnit,
   Settings,
 } from "./types";
-import { DEFAULT_ROUTINES, DEFAULT_SETTINGS } from "./content";
+import { DEFAULT_ROUTINES, DEFAULT_SETTINGS, resolveRoutineUnit } from "./content";
 import { dateKey } from "./date";
 import { supabase } from "./supabase";
 import { parseUserProfile } from "./userProfile";
@@ -49,12 +50,12 @@ function uid(): string {
   return crypto.randomUUID();
 }
 
-export function makeRoutine(label: string, value: number | null = null): RoutineMetric {
-  return { id: uid(), label, value };
+export function makeRoutine(label: string, value: number | null = null, unit?: RoutineUnit): RoutineMetric {
+  return { id: uid(), label, value, unit: resolveRoutineUnit(label, unit) };
 }
 
 function defaultRoutines(): RoutineMetric[] {
-  return DEFAULT_ROUTINES.map((label) => makeRoutine(label, null));
+  return DEFAULT_ROUTINES.map((preset) => makeRoutine(preset.label, null, preset.unit));
 }
 
 function normalizeProject(raw: Partial<Project>): Project {
@@ -98,11 +99,16 @@ function normalizeEntry(raw: Partial<JournalEntry>): JournalEntry {
   const now = new Date().toISOString();
   const derivedRoutines =
     raw.routines && raw.routines.length
-      ? raw.routines.map((r) => ({ id: r.id ?? uid(), label: r.label, value: r.value ?? null }))
+      ? raw.routines.map((r) => ({
+          id: r.id ?? uid(),
+          label: r.label,
+          value: r.value ?? null,
+          unit: resolveRoutineUnit(r.label, r.unit),
+        }))
       : [
-          makeRoutine("Spor / hareket", raw.sports ?? null),
-          makeRoutine("Beslenme / diyet", raw.nutrition ?? null),
-          makeRoutine("Kitap okuma", null),
+          makeRoutine("Spor / hareket", raw.sports ?? null, "score"),
+          makeRoutine("Beslenme / diyet", raw.nutrition ?? null, "score"),
+          makeRoutine("Kitap okuma", null, "minutes"),
         ];
 
   return syncLegacyMentalFields({
@@ -136,13 +142,24 @@ export function newProject(partial?: Partial<Project>): Project {
 }
 
 export function newEntry(date: string, settings?: Settings): JournalEntry {
-  const customRoutines = settings?.trackingGoals.map((g) => g.label) || [];
-  const routines = [...new Set([...customRoutines, ...DEFAULT_ROUTINES])];
+  const seen = new Set<string>();
+  const routines: RoutineMetric[] = [];
 
-  return normalizeEntry({
-    date,
-    routines: routines.map((label) => makeRoutine(label, null)),
-  });
+  for (const goal of settings?.trackingGoals ?? []) {
+    const key = goal.label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    routines.push(makeRoutine(goal.label, null, goal.unit));
+  }
+
+  for (const preset of DEFAULT_ROUTINES) {
+    const key = preset.label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    routines.push(makeRoutine(preset.label, null, preset.unit));
+  }
+
+  return normalizeEntry({ date, routines });
 }
 
 interface DataContextValue {

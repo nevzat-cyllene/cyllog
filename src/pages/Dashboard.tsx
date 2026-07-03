@@ -50,7 +50,7 @@ export function Dashboard({
   const topProjects = useMemo(() => [...activeProjects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3), [activeProjects]);
   const rawFirstName = settings.name.trim().split(" ")[0];
   const firstName = rawFirstName ? rawFirstName.charAt(0).toLocaleUpperCase("tr-TR") + rawFirstName.slice(1) : "";
-  const nextSlot = suggestedNextSlot(todayEntry, settings.middayCheckIn ?? false);
+  const nextSlot = suggestedNextSlot(todayEntry);
   const journalCta =
     !todayEntry
       ? nextSlot === "evening"
@@ -105,9 +105,6 @@ export function Dashboard({
 
             <div className="mt-3 flex flex-wrap gap-1.5">
               <CheckInBadge label="Sabah" done={todayEntry ? isSlotComplete(todayEntry, "morning") : false} />
-              {settings.middayCheckIn && (
-                <CheckInBadge label="Öğlen" done={todayEntry ? isSlotComplete(todayEntry, "midday") : false} />
-              )}
               <CheckInBadge label="Gün sonu" done={todayEntry ? isSlotComplete(todayEntry, "evening") : false} />
             </div>
 
@@ -229,7 +226,7 @@ export function Dashboard({
                       </div>
                       <div className="flex shrink-0 items-center gap-2 text-[12px]">
                         {e.sleepHours != null && <span className="text-faint">{e.sleepHours}s uyku</span>}
-                        {rs != null && <span className="text-faint">R{Math.round(rs)}</span>}
+                        {rs != null && <span className="text-faint">R{Math.round(rs * 10)}</span>}
                       </div>
                     </button>
                   );

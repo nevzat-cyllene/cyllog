@@ -4,7 +4,7 @@ import {
   Database,
   Download,
   FileText,
-  Plus,
+  LogOut,
   SlidersHorizontal,
   Upload,
   User,
@@ -12,10 +12,11 @@ import {
 } from "lucide-react";
 import { useData } from "../lib/storage";
 import { Button, Card, Field, Input, Segmented, Select, Spinner } from "../components/ui";
-import { APP_NAME, APP_TAGLINE } from "../lib/content";
+import { APP_NAME, APP_TAGLINE, resolveRoutineUnit } from "../lib/content";
+import { formatRoutineValue } from "../lib/routineUnits";
 import { supabase } from "../lib/supabase";
 import { parseUserProfile, syncOAuthProfileToSettings } from "../lib/userProfile";
-import type { GoalCadence, GoalMode, TrackingGoal } from "../lib/types";
+import type { TrackingGoal } from "../lib/types";
 import { MONTHS_TR } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 
@@ -27,12 +28,6 @@ export function Settings() {
   const [exportYear, setExportYear] = useState(now.getFullYear());
   const [exportMonth, setExportMonth] = useState(now.getMonth() + 1);
   const [exportBusy, setExportBusy] = useState<"pdf" | "word" | null>(null);
-  const [goalDraft, setGoalDraft] = useState<{ label: string; target: string; cadence: GoalCadence; mode: GoalMode }>({
-    label: "",
-    target: "",
-    cadence: "week",
-    mode: "maintain",
-  });
   const [profile, setProfile] = useState({
     email: "",
     firstName: "",
@@ -115,13 +110,6 @@ export function Settings() {
     e.target.value = "";
   };
 
-  const addManualGoal = () => {
-    if (!goalDraft.label.trim()) return;
-    const goal: TrackingGoal = { id: cryptoId(), ...goalDraft, label: goalDraft.label.trim(), target: goalDraft.target.trim() || "takip" };
-    updateSettings({ trackingGoals: [...settings.trackingGoals, goal] });
-    setGoalDraft({ label: "", target: "", cadence: "week", mode: "maintain" });
-  };
-
   const removeGoal = (id: string) => updateSettings({ trackingGoals: settings.trackingGoals.filter((g) => g.id !== id) });
 
   const yearOptions = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
@@ -198,14 +186,6 @@ export function Settings() {
           <Field label="E-posta" hint="giriş hesabı">
             <Input value={profile.loading ? "Yükleniyor..." : profile.email} readOnly className="text-muted" />
           </Field>
-          <Field label="Profil fotoğrafı" hint="Google / Apple hesabından">
-            <Input
-              value={profile.avatarUrl}
-              readOnly
-              className="truncate text-muted"
-              placeholder="OAuth ile girişte otomatik gelir"
-            />
-          </Field>
           <Field label="Ad">
             <Input
               value={profile.firstName}
@@ -228,63 +208,23 @@ export function Settings() {
           <Button variant="soft" size="md" onClick={saveProfile} disabled={profile.loading || profile.saving}>
             {profile.saving ? <Spinner /> : <User size={15} />} Profili kaydet
           </Button>
-          <Button variant="danger" size="md" onClick={async () => { await supabase.auth.signOut(); }} disabled={profile.loading}>
-            Çıkış yap
-          </Button>
           {profile.msg && <span className="text-[12px] text-muted">{profile.msg}</span>}
         </div>
       </Card>
 
-      <Card className="p-5">
-        <SectionTitle icon={<SlidersHorizontal size={16} />} title="Günlük kotası" />
-        <p className="mb-3 text-[12.5px] leading-relaxed text-muted">
-          Varsayılan: sabah + gün sonu. Öğlen kotası öğleden sonra çöküşü olanlar için tek metrik (enerji) ekler.
-        </p>
-        <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-canvas2/45 px-4 py-3">
-          <input
-            type="checkbox"
-            checked={settings.middayCheckIn ?? false}
-            onChange={(e) => updateSettings({ middayCheckIn: e.target.checked })}
-            className="h-4 w-4 rounded border-line accent-accent"
-          />
-          <span className="text-[13px] text-ink">Öğlen kısa check-in (enerji)</span>
-        </label>
-      </Card>
-
-      <Card className="p-5">
-        <SectionTitle icon={<SlidersHorizontal size={16} />} title="Takip hedefleri" />
-        <div className="rounded-2xl border border-line bg-canvas2/45 p-4">
-          <div className="mb-3 text-[12px] font-semibold uppercase tracking-wide text-faint">Yeni hedef</div>
-          <div className="grid gap-2 md:grid-cols-2">
-            <Input value={goalDraft.label} onChange={(e) => setGoalDraft({ ...goalDraft, label: e.target.value })} placeholder="Örn. Derin çalışma" />
-            <Input value={goalDraft.target} onChange={(e) => setGoalDraft({ ...goalDraft, target: e.target.value })} placeholder="Örn. günde 90 dk" />
-            <Select value={goalDraft.mode} onChange={(e) => setGoalDraft({ ...goalDraft, mode: e.target.value as GoalMode })}>
-              <option value="increase">Artır</option>
-              <option value="reduce">Azalt</option>
-              <option value="maintain">Koru</option>
-            </Select>
-            <Select value={goalDraft.cadence} onChange={(e) => setGoalDraft({ ...goalDraft, cadence: e.target.value as GoalCadence })}>
-              <option value="day">Günlük</option>
-              <option value="week">Haftalık</option>
-              <option value="month">Aylık</option>
-            </Select>
+      {settings.trackingGoals.length > 0 && (
+        <Card className="p-5">
+          <SectionTitle icon={<SlidersHorizontal size={16} />} title="Kayıtlı rutinler" />
+          <p className="mb-4 text-[12.5px] leading-relaxed text-muted">
+            Bunlar günlük kaydından hesabına eklediğin rutinler. Yeni rutin eklemek için günlüğü aç — önerilen listeden veya kendi yazdığın rutin otomatik kaydedilir.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {settings.trackingGoals.map((goal) => (
+              <GoalChip key={goal.id} goal={goal} onRemove={() => removeGoal(goal.id)} />
+            ))}
           </div>
-          <div className="mt-3 flex justify-end">
-            <Button variant="soft" size="md" onClick={addManualGoal}><Plus size={15} /> Hedef ekle</Button>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {settings.trackingGoals.map((goal) => (
-            <div key={goal.id} className="inline-flex items-center gap-2 rounded-full border border-line bg-panel2 px-3 py-1.5 text-[12px]">
-              <span className="font-medium text-ink">{goal.label}</span>
-              <span className="text-faint">· {goal.target}</span>
-              <span className="text-faint">· {cadenceLabel(goal.cadence)}</span>
-              <button onClick={() => removeGoal(goal.id)} className="text-faint hover:text-accent2"><X size={12} /></button>
-            </div>
-          ))}
-        </div>
-      </Card>
+        </Card>
+      )}
 
       <Card className="p-5">
         <SectionTitle icon={<BookOpen size={16} />} title="Günlük dışa aktarma" />
@@ -334,7 +274,31 @@ export function Settings() {
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
       </Card>
 
+      <div className="border-t border-line/60 pt-4">
+        <Button
+          variant="ghost"
+          size="md"
+          className="w-full justify-center text-muted hover:text-accent2 sm:w-auto"
+          onClick={async () => { await supabase.auth.signOut(); }}
+          disabled={profile.loading}
+        >
+          <LogOut size={16} /> Çıkış yap
+        </Button>
+      </div>
+
       <p className="px-1 pb-2 text-center text-[11px] text-faint">{APP_NAME} · {APP_TAGLINE} · local-first / portable data</p>
+    </div>
+  );
+}
+
+function GoalChip({ goal, onRemove }: { goal: TrackingGoal; onRemove: () => void }) {
+  const unitLabel = goal.unit === "minutes" ? "dk" : "puan";
+  return (
+    <div className="inline-flex items-center gap-2 rounded-full border border-line bg-panel2 px-3 py-1.5 text-[12px]">
+      <span className="font-medium text-ink">{goal.label}</span>
+      <span className="text-faint">· {unitLabel}</span>
+      {goal.target && goal.target !== "günlük takip" && <span className="text-faint">· {goal.target}</span>}
+      <button onClick={onRemove} className="text-faint hover:text-accent2" aria-label="Rutini kaldır"><X size={12} /></button>
     </div>
   );
 }
@@ -346,14 +310,6 @@ function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string })
       {title}
     </h3>
   );
-}
-
-function cadenceLabel(cadence: GoalCadence): string {
-  return cadence === "day" ? "günlük" : cadence === "week" ? "haftalık" : "aylık";
-}
-
-function cryptoId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
 function buildPortableMarkdown(data: ReturnType<typeof useData>["data"]): string {
@@ -380,7 +336,11 @@ function buildPortableMarkdown(data: ReturnType<typeof useData>["data"]): string
     lines.push(`- Uyku: ${e.sleepHours ?? "?"} saat | Kalite: ${e.sleepQuality ?? "?"}/10`);
     lines.push(`- Sabah: mood ${e.checkIns?.morning?.mood ?? "?"}/5 | enerji ${e.checkIns?.morning?.energy ?? "?"}/5`);
     lines.push(`- Akşam: mood ${e.checkIns?.evening?.mood ?? e.mood ?? "?"}/5 | enerji ${e.checkIns?.evening?.energy ?? e.energy ?? "?"}/5 | odak ${e.checkIns?.evening?.focus ?? e.focus ?? "?"}/5`);
-    if (e.routines.length) lines.push(`- Rutinler: ${e.routines.map((r) => `${r.label}=${r.value ?? "?"}/10`).join(", ")}`);
+    if (e.routines.length) {
+      lines.push(
+        `- Rutinler: ${e.routines.map((r) => `${r.label}=${r.value != null ? formatRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit)) : "?"}`).join(", ")}`
+      );
+    }
     if (e.wins) lines.push(`- Somut çıktı: ${e.wins}`);
     if (e.comment) lines.push(`- Değerlendirme: ${e.comment}`);
     if (e.nextDay) lines.push(`- Yarın planı: ${e.nextDay}`);

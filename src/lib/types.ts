@@ -107,10 +107,13 @@ export interface Project {
   archived: boolean;
 }
 
+export type RoutineUnit = "score" | "minutes";
+
 export interface RoutineMetric {
   id: string;
   label: string;
   value: number | null;
+  unit?: RoutineUnit;
 }
 
 export interface CheckInMetrics {
@@ -163,6 +166,7 @@ export interface TrackingGoal {
   target: string;
   cadence: GoalCadence;
   mode: GoalMode;
+  unit?: RoutineUnit;
 }
 
 export interface Settings {
@@ -177,7 +181,6 @@ export interface Settings {
     moveDaysPerWeek: number;
   };
   trackingGoals: TrackingGoal[];
-  middayCheckIn?: boolean;
 }
 
 export interface AppData {

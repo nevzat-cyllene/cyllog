@@ -1,4 +1,6 @@
 import type { JournalEntry, Project } from "./types";
+import { resolveRoutineUnit } from "./content";
+import { formatRoutineValue } from "./routineUnits";
 import { getEveningMetrics, getMorningMetrics } from "./journalCheckIns";
 import { formatLong, weekdayLong, MONTHS_TR } from "./date";
 import { buildProjectDocument } from "./projectExport";
@@ -34,7 +36,7 @@ export function buildJournalEntrySections(entries: JournalEntry[]): ExportSectio
   return entries.map((e) => {
     const routineLines = e.routines
       .filter((r) => r.label.trim())
-      .map((r) => `  • ${r.label}: ${r.value == null ? "—" : `${r.value}/10`}`);
+      .map((r) => `  • ${r.label}: ${r.value == null ? "—" : formatRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit))}`);
 
     const morning = getMorningMetrics(e);
     const evening = getEveningMetrics(e);

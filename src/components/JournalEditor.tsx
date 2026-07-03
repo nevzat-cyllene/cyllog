@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clock, Moon, Plus, Trash2, X } from "lucide-react";
-import type { JournalEntry, RoutineMetric, Settings } from "../lib/types";
+import type { JournalEntry, RoutineMetric, RoutineUnit, Settings } from "../lib/types";
 import { Button, Field, Input, Modal, Select, Slider, Textarea } from "./ui";
-import { DEFAULT_ROUTINES, ENERGY_SCALE, MOOD_SCALE, ROUTINE_PRESETS, routineAccent } from "../lib/content";
+import { ENERGY_SCALE, MOOD_SCALE, ROUTINE_PRESETS, presetUnitForLabel, resolveRoutineUnit, routineAccent } from "../lib/content";
 import { estimateSleep, formatLong, relativeDay } from "../lib/date";
 import { namedRoutineValue } from "../lib/insights";
+import { formatRoutineValue } from "../lib/routineUnits";
 import {
   getEveningMetrics,
-  getMiddayMetrics,
   getMorningMetrics,
   patchCheckIn,
   syncLegacyMentalFields,
@@ -55,26 +55,32 @@ function RoutineSlider({
   label,
   value,
   index,
+  unit = "score",
   onChange,
   onRemove,
 }: {
   label: string;
   value: number;
   index: number;
+  unit?: RoutineUnit;
   onChange: (v: number) => void;
   onRemove?: () => void;
 }) {
   const accent = routineAccent(index);
+  const isMinutes = unit === "minutes";
+  const min = 0;
+  const max = isMinutes ? 180 : 10;
+  const step = isMinutes ? 15 : 1;
   return (
     <div className="rounded-2xl border border-line bg-canvas2/55 p-3.5 shadow-soft">
       <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
         <div className="min-w-0">
           <div className="truncate font-medium text-ink">{label}</div>
-          <div className="text-[11px] text-faint">0–10 öz-değerlendirme</div>
+          <div className="text-[11px] text-faint">{isMinutes ? "0–180 dk · 15 dk adım" : "0–10 öz-değerlendirme"}</div>
         </div>
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-line bg-panel2 px-2 py-0.5 text-[12px] font-semibold" style={{ color: accent }}>
-            {value}/10
+            {formatRoutineValue(value, unit)}
           </span>
           {onRemove && (
             <button onClick={onRemove} className="rounded-lg p-1 text-faint transition-colors hover:bg-panel2 hover:text-accent2" aria-label="Rutini kaldır">
@@ -83,13 +89,20 @@ function RoutineSlider({
           )}
         </div>
       </div>
-      <Slider value={value} min={0} max={10} onChange={onChange} accent={accent} />
+      <Slider value={value} min={min} max={max} step={step} onChange={onChange} accent={accent} />
     </div>
   );
 }
 
-function makeMetric(label: string, value: number | null = 4): RoutineMetric {
-  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), label, value };
+function makeMetric(label: string, unit?: RoutineUnit, value: number | null = null): RoutineMetric {
+  const resolved = resolveRoutineUnit(label, unit);
+  const defaultValue = resolved === "minutes" ? 30 : 4;
+  return {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    label,
+    value: value ?? defaultValue,
+    unit: resolved,
+  };
 }
 
 export function JournalEditor({
@@ -107,7 +120,7 @@ export function JournalEditor({
   onClose: () => void;
   onSave: (e: JournalEntry) => void;
   onDelete: (id: string) => void;
-  onPersistRoutine?: (label: string) => void;
+  onPersistRoutine?: (label: string, unit?: RoutineUnit) => void;
 }) {
   const [draft, setDraft] = useState<JournalEntry | null>(entry);
   const [presetToAdd, setPresetToAdd] = useState("");
@@ -122,7 +135,7 @@ export function JournalEditor({
 
   const presetOptions = useMemo(() => {
     const goals = settings.trackingGoals.map((g) => g.label);
-    const combined = [...new Set([...goals, ...ROUTINE_PRESETS])];
+    const combined = [...new Set([...goals, ...ROUTINE_PRESETS.map((p) => p.label)])];
     return combined.filter((r) => !routineNames.has(r.toLowerCase()));
   }, [settings.trackingGoals, routineNames]);
 
@@ -150,18 +163,19 @@ export function JournalEditor({
   const removeRoutine = (id: string) => {
     set("routines", draft.routines.filter((r) => r.id !== id));
   };
-  const addRoutine = (label: string, persist = false) => {
+  const addRoutine = (label: string, persist = false, unit?: RoutineUnit) => {
     const clean = label.trim();
     if (!clean || routineNames.has(clean.toLowerCase())) return;
-    set("routines", [...draft.routines, makeMetric(clean)]);
-    if (persist) onPersistRoutine?.(clean);
+    const saved = settings.trackingGoals.find((g) => g.label.toLowerCase() === clean.toLowerCase());
+    const resolved = resolveRoutineUnit(clean, unit ?? saved?.unit);
+    set("routines", [...draft.routines, makeMetric(clean, resolved)]);
+    if (persist) onPersistRoutine?.(clean, resolved);
   };
 
   const morning = getMorningMetrics(draft);
   const evening = getEveningMetrics(draft);
-  const midday = getMiddayMetrics(draft);
 
-  const patchSlot = (slot: "morning" | "evening" | "midday", patch: { mood?: number; energy?: number; focus?: number }) => {
+  const patchSlot = (slot: "morning" | "evening", patch: { mood?: number; energy?: number; focus?: number }) => {
     setDraft((d) => (d ? patchCheckIn(d, slot, patch) : d));
   };
 
@@ -234,16 +248,6 @@ export function JournalEditor({
           </div>
         </Section>
 
-        {settings.middayCheckIn && (
-          <Section title="Öğlen kotası" hint="isteğe bağlı · kısa">
-            <p className="mb-3 text-[12px] leading-relaxed text-faint">Öğleden sonra çöküşü olanlar için tek metrik. Gürültüyü sınırlamak adına yalnızca enerji.</p>
-            <div>
-              <p className="mb-2 text-[13px] text-muted">Enerji</p>
-              <ScalePicker scale={ENERGY_SCALE} value={midday.energy} onChange={(v) => patchSlot("midday", { energy: v })} />
-            </div>
-          </Section>
-        )}
-
         <Section title="Gün sonu kotası" hint="bugünü kapatırken">
           <p className="mb-3 text-[12px] leading-relaxed text-faint">
             Gün içi yürütme ve toparlanmayı ölçer. Rutinler ve notlar bu kotaya bağlıdır.
@@ -264,13 +268,14 @@ export function JournalEditor({
           </div>
         </Section>
 
-        <Section title="Rutinler" hint="gün sonu · 0–10">
+        <Section title="Rutinler" hint="gün sonu · puan veya süre">
           <div className="space-y-3.5">
             {draft.routines.map((routine, index) => (
               <RoutineSlider
                 key={routine.id}
                 label={routine.label}
-                value={routine.value ?? 4}
+                value={routine.value ?? (routine.unit === "minutes" ? 30 : 4)}
+                unit={resolveRoutineUnit(routine.label, routine.unit)}
                 index={index}
                 onChange={(v) => setRoutineValue(routine.id, v)}
                 onRemove={draft.routines.length > 1 ? () => removeRoutine(routine.id) : undefined}
@@ -285,7 +290,7 @@ export function JournalEditor({
                 <Select value={presetToAdd} onChange={(e) => setPresetToAdd(e.target.value)} aria-label="Önerilen rutinler">
                   {presetOptions.length ? presetOptions.map((p) => <option key={p} value={p}>{p}</option>) : <option>Tüm rutinler eklendi</option>}
                 </Select>
-                <Button variant="outline" size="md" onClick={() => addRoutine(presetToAdd)} disabled={!presetOptions.length}>
+                <Button variant="outline" size="md" onClick={() => addRoutine(presetToAdd, false, presetUnitForLabel(presetToAdd))} disabled={!presetOptions.length}>
                   <Plus size={15} /> Bugüne ekle
                 </Button>
               </div>

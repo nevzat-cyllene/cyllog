@@ -3,11 +3,28 @@ import {
   buildInsights,
   computeStreak,
   dailySeries,
-  namedRoutineValue,
   periodStats,
 } from "./insights";
 import { dateKey } from "./date";
 import { dayDrift, energyDrift, getEveningMetrics, getMorningMetrics } from "./journalCheckIns";
+import { resolveRoutineUnit } from "./content";
+import { formatRoutineValue, displayNormalizedScore } from "./routineUnits";
+
+function routineMetricText(entry: JournalEntry, names: string[]): string {
+  const match = (entry.routines ?? []).find((r) => {
+    const l = r.label.toLowerCase();
+    return names.some((n) => l.includes(n));
+  });
+  if (match && match.value != null) {
+    return formatRoutineValue(match.value, resolveRoutineUnit(match.label, match.unit));
+  }
+  const legacy =
+    names.some((n) => n.includes("spor") || n.includes("hareket")) ? entry.sports
+    : names.some((n) => n.includes("beslen") || n.includes("diyet")) ? entry.nutrition
+    : names.some((n) => n.includes("diksiyon") || n.includes("pratik")) ? entry.diction
+    : null;
+  return legacy != null ? formatRoutineValue(legacy, "score") : "?";
+}
 
 export interface AIResult {
   ok: boolean;
@@ -27,9 +44,9 @@ function compactJournal(entries: JournalEntry[]): string {
     .slice(-14);
   return last14
     .map((e) => {
-      const movement = namedRoutineValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"]);
-      const nutrition = namedRoutineValue(e, ["beslen", "diyet", "su"]);
-      const reading = namedRoutineValue(e, ["kitap", "okuma", "reading"]);
+      const movement = routineMetricText(e, ["spor", "hareket", "yürüyüş", "egzersiz"]);
+      const nutrition = routineMetricText(e, ["beslen", "diyet", "su"]);
+      const reading = routineMetricText(e, ["kitap", "okuma", "reading"]);
       const morning = getMorningMetrics(e);
       const evening = getEveningMetrics(e);
       const drift = dayDrift(e);
@@ -44,9 +61,9 @@ function compactJournal(entries: JournalEntry[]): string {
         `aksam_odak=${evening.focus ?? "?"}/5`,
         `drift_ruh=${drift ?? "?"}`,
         `drift_enerji=${energyDrift(e) ?? "?"}`,
-        `hareket=${movement ?? "?"}/10`,
-        `beslenme=${nutrition ?? "?"}/10`,
-        `okuma=${reading ?? "?"}/10`,
+        `hareket=${movement}`,
+        `beslenme=${nutrition}`,
+        `okuma=${reading}`,
         `cikti=${e.tangibleOutput == null ? "?" : e.tangibleOutput ? "evet" : "hayir"}`,
       ];
       return parts.join(" | ") + (e.comment ? ` | degerlendirme="${e.comment.slice(0, 90)}"` : "");
@@ -57,7 +74,7 @@ function compactJournal(entries: JournalEntry[]): string {
 function systemPrompt(name: string): string {
   return `Sen ${name || "kullanıcı"} için çalışan analitik, rasyonel ve pozitivist bir sistem yorumcususun.
 Kimliğin ve Felsefen:
-- Kant, Hegel, Foucault ve modern oyun teorisi/davranış bilimleri ekseninde düşünürsün.
+- Kant, Hegel, Nietzsche,Sartre,Camus,Foucault ve modern oyun teorisi/davranış bilimleri ekseninde düşünürsün.
 - Klişe motivasyon, kişisel gelişim koçu dili veya duygusal teselli KESİNLİKLE YASAKTIR.
 - Acımasızca dürüst, yapısalcı ve pragmatik olmalısın.
 - "Harika gidiyorsun", "İnanırsan başarırsın" gibi ifadeler yerine; "Verilerde sapma var", "Mevcut kaynak tahsisi irrasyonel", "Sürtünme katsayısı yüksek" gibi terimler kullan.
@@ -112,7 +129,7 @@ export async function analyzeWeek(
   );
   const prompt =
     `Son 14 günlük ampirik veri seti:\n${compact}\n\n` +
-    `Özet Metrikler: Uyku ${stats.sleep ?? "?"}s, Sabah E ${stats.morningEnergy ?? "?"}/5, Akşam Mood ${stats.eveningMood ?? "?"}/5, Drift ${stats.avgDayDrift ?? "?"}, Rutin ${stats.routine ?? "?"}/10, Somut Çıktı %${stats.tangibleRate ?? "?"}.\n\n` +
+    `Özet Metrikler: Uyku ${stats.sleep ?? "?"}s, Sabah E ${stats.morningEnergy ?? "?"}/5, Akşam Mood ${stats.eveningMood ?? "?"}/5, Drift ${stats.avgDayDrift ?? "?"}, Rutin ${displayNormalizedScore(stats.routine)}, Somut Çıktı %${stats.tangibleRate ?? "?"}.\n\n` +
     `Görev:\n` +
     `1. Sabah kotası (uyku etkisi) ile akşam kotası (gün içi yürütme) arasındaki nedensel örüntüyü ayır.\n` +
     `2. Sistemin işleyişindeki en kritik sürtünmeyi (friction) acımasızca yüzleştir.\n` +
@@ -126,15 +143,15 @@ export async function reflectEntry(
 ): Promise<AIResult> {
   const morning = getMorningMetrics(entry);
   const evening = getEveningMetrics(entry);
-  const movement = namedRoutineValue(entry, ["spor", "hareket", "yürüyüş", "egzersiz"]);
-  const nutrition = namedRoutineValue(entry, ["beslen", "diyet", "su"]);
+  const movement = routineMetricText(entry, ["spor", "hareket", "yürüyüş", "egzersiz"]);
+  const nutrition = routineMetricText(entry, ["beslen", "diyet", "su"]);
   const prompt =
     `Bugünün girdi verileri (${entry.date}):\n` +
     `Uyku (dün gece): ${entry.sleepHours ?? "?"}s (Kalite: ${entry.sleepQuality ?? "?"}/10)\n` +
     `Sabah kotası: Mood ${morning.mood ?? "?"}/5, Enerji ${morning.energy ?? "?"}/5\n` +
     `Akşam kotası: Mood ${evening.mood ?? "?"}/5, Enerji ${evening.energy ?? "?"}/5, Odak ${evening.focus ?? "?"}/5\n` +
     `Gün drift (sabah→akşam ruh): ${dayDrift(entry) ?? "?"}\n` +
-    `Fiziksel/Biyolojik: Hareket ${movement ?? "?"}/10, Beslenme ${nutrition ?? "?"}/10\n` +
+    `Fiziksel/Biyolojik: Hareket ${movement}, Beslenme ${nutrition}\n` +
     `Somut Çıktı Üretimi: ${entry.tangibleOutput == null ? "?" : entry.tangibleOutput ? "Gerçekleşti" : "Sıfır Çıktı"}\n` +
     `Kullanıcı Değerlendirmesi: "${entry.comment || "-"}"\n` +
     `Yarınki Strateji: "${entry.nextDay || "-"}"\n\n` +

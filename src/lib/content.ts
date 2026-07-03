@@ -1,4 +1,5 @@
-import type { ProjectStatus, ProjectType, Settings, TrackingGoal } from "./types";
+import type { ProjectStatus, ProjectType, RoutineUnit, Settings, TrackingGoal } from "./types";
+import { inferRoutineUnit } from "./routineUnits";
 
 export const APP_NAME = "Cyllog";
 export const APP_TAGLINE = "Rational LifeOS";
@@ -130,28 +131,45 @@ export const GROK_MODELS = [
 
 export const CURRENCIES = ["₺", "$", "€", "£"];
 
-export const ROUTINE_PRESETS = [
-  "Spor / hareket",
-  "Beslenme / diyet",
-  "Kitap okuma",
-  "Derin çalışma",
-  "Yürüyüş",
-  "Meditasyon",
-  "Dil pratiği",
-  "Yazma",
-  "Su tüketimi",
-  "Uyku hijyeni",
-  "Dijital detoks",
-  "Aile zamanı",
-  "Ders çalışma",
-  "Planlama",
-  "Ev düzeni",
+export interface RoutinePreset {
+  label: string;
+  unit: RoutineUnit;
+}
+
+export const ROUTINE_PRESETS: RoutinePreset[] = [
+  { label: "Spor / hareket", unit: "score" },
+  { label: "Beslenme / diyet", unit: "score" },
+  { label: "Kitap okuma", unit: "minutes" },
+  { label: "Derin çalışma", unit: "minutes" },
+  { label: "Yürüyüş", unit: "minutes" },
+  { label: "Meditasyon", unit: "minutes" },
+  { label: "Dil pratiği", unit: "minutes" },
+  { label: "Yazma", unit: "score" },
+  { label: "Su tüketimi", unit: "score" },
+  { label: "Uyku hijyeni", unit: "score" },
+  { label: "Dijital detoks", unit: "score" },
+  { label: "Aile zamanı", unit: "score" },
+  { label: "Ders çalışma", unit: "minutes" },
+  { label: "Planlama", unit: "score" },
+  { label: "Ev düzeni", unit: "score" },
 ];
 
-export const DEFAULT_ROUTINES = ["Spor / hareket", "Beslenme / diyet", "Kitap okuma"];
+export const DEFAULT_ROUTINES: RoutinePreset[] = [
+  { label: "Spor / hareket", unit: "score" },
+  { label: "Beslenme / diyet", unit: "score" },
+  { label: "Kitap okuma", unit: "minutes" },
+];
+
+export function presetUnitForLabel(label: string): RoutineUnit | undefined {
+  return ROUTINE_PRESETS.find((p) => p.label.toLowerCase() === label.trim().toLowerCase())?.unit;
+}
+
+export function resolveRoutineUnit(label: string, explicit?: RoutineUnit): RoutineUnit {
+  return explicit ?? presetUnitForLabel(label) ?? inferRoutineUnit(label);
+}
 
 /** Günlükte manuel yazılan rutin hesaba kaydedilir; zaten varsa tekrar eklenmez. */
-export function nextPersonalRoutineGoal(settings: Settings, label: string): TrackingGoal | null {
+export function nextPersonalRoutineGoal(settings: Settings, label: string, unit?: RoutineUnit): TrackingGoal | null {
   const clean = label.trim();
   if (!clean) return null;
   const lower = clean.toLowerCase();
@@ -162,16 +180,9 @@ export function nextPersonalRoutineGoal(settings: Settings, label: string): Trac
     target: "günlük takip",
     cadence: "day",
     mode: "maintain",
+    unit: resolveRoutineUnit(clean, unit),
   };
 }
-
-export const TRACKING_GOAL_PRESETS: TrackingGoal[] = [
-  { id: "g1", label: "Uyku ritmini korumak", target: "7.5+ saat", cadence: "day", mode: "maintain" },
-  { id: "g2", label: "Hareket sıklığını artırmak", target: "haftada 4 gün", cadence: "week", mode: "increase" },
-  { id: "g3", label: "Nikotin kullanımını azaltmak", target: "kademeli düşüş", cadence: "week", mode: "reduce" },
-  { id: "g4", label: "Alkol sıklığını azaltmak", target: "kontrollü sınır", cadence: "month", mode: "reduce" },
-  { id: "g5", label: "Derin çalışma saatini artırmak", target: "günde 90 dk", cadence: "day", mode: "increase" },
-];
 
 export function routineAccent(index: number): string {
   return ["#60a5fa", "#93c5fd", "#818cf8", "#a5b4fc", "#38bdf8", "#e2e8f0"][index % 6];
@@ -185,5 +196,4 @@ export const DEFAULT_SETTINGS: Settings = {
   grokModel: "grok-4.1-fast",
   goals: { sleep: 7.5, journalDaysPerWeek: 7, moveDaysPerWeek: 4 },
   trackingGoals: [],
-  middayCheckIn: false,
 };

@@ -200,8 +200,8 @@ function Shell() {
         onClose={() => setEditor((e) => ({ ...e, open: false }))}
         onSave={(entry) => upsertEntry(entry)}
         onDelete={(id) => deleteEntry(id)}
-        onPersistRoutine={(label) => {
-          const goal = nextPersonalRoutineGoal(settings, label);
+        onPersistRoutine={(label, unit) => {
+          const goal = nextPersonalRoutineGoal(settings, label, unit);
           if (goal) updateSettings({ trackingGoals: [...settings.trackingGoals, goal] });
         }}
       />

@@ -149,13 +149,9 @@ export function isMorningHours(): boolean {
   return h >= 5 && h < 14;
 }
 
-export function suggestedNextSlot(
-  entry: JournalEntry | undefined,
-  middayEnabled: boolean
-): CheckInSlot | null {
+export function suggestedNextSlot(entry: JournalEntry | undefined): CheckInSlot | null {
   if (!entry) return isEveningHours() ? "evening" : "morning";
   if (!isSlotComplete(entry, "morning")) return "morning";
-  if (middayEnabled && !isSlotComplete(entry, "midday")) return "midday";
   if (!isSlotComplete(entry, "evening")) return "evening";
   return null;
 }

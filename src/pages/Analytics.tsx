@@ -24,7 +24,8 @@ import { useData } from "../lib/storage";
 import { Card, Segmented, Select, Stat } from "../components/ui";
 import { AIPanel } from "../components/AIPanel";
 import { analyzeWeek } from "../lib/ai";
-import { buildInsights, dailySeries, namedRoutineValue, periodStats } from "../lib/insights";
+import { buildInsights, dailySeries, namedRoutineNormalizedValue, periodStats } from "../lib/insights";
+import { displayNormalizedScore } from "../lib/routineUnits";
 import { addDaysKey, dateKey } from "../lib/date";
 import type { Insight } from "../lib/insights";
 import { cn } from "../utils/cn";
@@ -96,7 +97,8 @@ export function Analytics() {
         energyDrift: s.energyDrift,
       };
       for (const name of routineNames) {
-        row[`routine:${name}`] = normalize(entry ? namedRoutineValue(entry, [name]) : null, 10);
+        const norm = entry ? namedRoutineNormalizedValue(entry, [name]) : null;
+        row[`routine:${name}`] = norm == null ? null : Math.round(norm * 100);
       }
       return row;
     });
@@ -121,7 +123,7 @@ export function Analytics() {
       { dim: "Sabah E", value: v(stats.morningEnergy, 5) },
       { dim: "Akşam Ruh", value: v(stats.eveningMood, 5) },
       { dim: "Akşam E", value: v(stats.eveningEnergy, 5) },
-      { dim: "Rutin", value: v(stats.routine, 10) },
+      { dim: "Rutin", value: v(stats.routine, 1) },
     ];
   }, [stats]);
 
@@ -273,10 +275,10 @@ export function Analytics() {
           </h3>
           <p className="mb-3 text-[12px] text-faint">Seçtiğin rutinlerin ortalama yürütme skoru.</p>
           <div className="space-y-3">
-            <MetricRow label="Toplam rutin" value={stats.routine} max={10} />
-            <MetricRow label="Hareket" value={stats.movement} max={10} />
-            <MetricRow label="Beslenme" value={stats.nutrition} max={10} />
-            <MetricRow label="Okuma" value={stats.reading} max={10} />
+            <MetricRow label="Toplam rutin" value={stats.routine} max={1} normalized />
+            <MetricRow label="Hareket" value={stats.movement} max={1} normalized />
+            <MetricRow label="Beslenme" value={stats.nutrition} max={1} normalized />
+            <MetricRow label="Okuma" value={stats.reading} max={1} normalized />
           </div>
         </Card>
       </div>
@@ -299,7 +301,7 @@ function AnalysisSummary({
   const primary = insights[0];
   const secondary = insights[1];
   const tangible = stats.tangibleRate != null ? `%${stats.tangibleRate}` : "belirsiz";
-  const routine = stats.routine != null ? `${stats.routine}/10` : "belirsiz";
+  const routine = displayNormalizedScore(stats.routine);
 
   return (
     <Card className="p-5">
@@ -332,13 +334,25 @@ function AnalysisSummary({
   );
 }
 
-function MetricRow({ label, value, max }: { label: string; value: number | null; max: number }) {
+function MetricRow({
+  label,
+  value,
+  max,
+  normalized = false,
+}: {
+  label: string;
+  value: number | null;
+  max: number;
+  normalized?: boolean;
+}) {
   const pct = value == null ? 0 : (value / max) * 100;
+  const display =
+    value == null ? "—" : normalized ? `${Math.round(value * 100)}%` : String(value);
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-[12px]">
         <span className="text-muted">{label}</span>
-        <span className="font-medium text-ink">{value == null ? "—" : value}</span>
+        <span className="font-medium text-ink">{display}</span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-line">
         <div className="h-full rounded-full bg-gradient-to-r from-accent to-violet transition-all duration-500" style={{ width: `${pct}%` }} />

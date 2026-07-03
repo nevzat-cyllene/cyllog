@@ -6,6 +6,8 @@ import {
   getEveningMetrics,
   getMorningMetrics,
 } from "./journalCheckIns";
+import { resolveRoutineUnit } from "./content";
+import { normalizeRoutineValue } from "./routineUnits";
 
 export interface Insight {
   id: string;
@@ -13,6 +15,8 @@ export interface Insight {
   title: string;
   text: string;
 }
+
+const MIN_CORR_PAIRS = 7;
 
 function avg(nums: (number | null)[]): number | null {
   const vals = nums.filter((n): n is number => n != null);
@@ -42,6 +46,26 @@ export function pearson(xs: number[], ys: number[]): number | null {
   const den = Math.sqrt(dx * dy);
   if (den === 0) return null;
   return num / den;
+}
+
+function rank(values: number[]): number[] {
+  const indexed = values.map((v, i) => ({ v, i }));
+  indexed.sort((a, b) => a.v - b.v);
+  const ranks = new Array<number>(values.length);
+  let i = 0;
+  while (i < indexed.length) {
+    let j = i;
+    while (j < indexed.length && indexed[j].v === indexed[i].v) j++;
+    const avgRank = (i + j - 1) / 2 + 1;
+    for (let k = i; k < j; k++) ranks[indexed[k].i] = avgRank;
+    i = j;
+  }
+  return ranks;
+}
+
+export function spearman(xs: number[], ys: number[]): number | null {
+  if (xs.length !== ys.length || xs.length < 3) return null;
+  return pearson(rank(xs), rank(ys));
 }
 
 export interface EntryStat {
@@ -89,8 +113,21 @@ export function routineValues(entry: JournalEntry): (number | null)[] {
   return [entry.sports, entry.diction, entry.nutrition];
 }
 
+export function routineNormalizedValues(entry: JournalEntry): (number | null)[] {
+  if (entry.routines?.length) {
+    return entry.routines.map((r) =>
+      r.value != null ? normalizeRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit)) : null
+    );
+  }
+  return [
+    entry.sports != null ? normalizeRoutineValue(entry.sports, "score") : null,
+    entry.diction != null ? normalizeRoutineValue(entry.diction, "score") : null,
+    entry.nutrition != null ? normalizeRoutineValue(entry.nutrition, "score") : null,
+  ];
+}
+
 export function routineScore(entry: JournalEntry): number | null {
-  return avg(routineValues(entry));
+  return avg(routineNormalizedValues(entry));
 }
 
 function hasLabel(label: string, query: string[]): boolean {
@@ -105,6 +142,14 @@ export function namedRoutineValue(entry: JournalEntry, names: string[]): number 
   if (names.some((n) => n.includes("beslen") || n.includes("diyet"))) return entry.nutrition ?? null;
   if (names.some((n) => n.includes("diksiyon") || n.includes("pratik"))) return entry.diction ?? null;
   return null;
+}
+
+export function namedRoutineNormalizedValue(entry: JournalEntry, names: string[]): number | null {
+  const raw = namedRoutineValue(entry, names);
+  if (raw == null) return null;
+  const match = (entry.routines ?? []).find((r) => hasLabel(r.label, names));
+  const unit = match ? resolveRoutineUnit(match.label, match.unit) : "score";
+  return normalizeRoutineValue(raw, unit);
 }
 
 export interface PeriodStats {
@@ -156,9 +201,9 @@ export function periodStats(entries: JournalEntry[], settings: Settings): Period
     avgDayDrift: round1(avg(entries.map((e) => dayDrift(e)))),
     avgEnergyDrift: round1(avg(entries.map((e) => energyDrift(e)))),
     routine: round1(avg(entries.map(routineScore))),
-    movement: round1(avg(entries.map((e) => namedRoutineValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"])))),
-    nutrition: round1(avg(entries.map((e) => namedRoutineValue(e, ["beslen", "diyet", "su"])))),
-    reading: round1(avg(entries.map((e) => namedRoutineValue(e, ["kitap", "okuma", "reading"])))),
+    movement: round1(avg(entries.map((e) => namedRoutineNormalizedValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"])))),
+    nutrition: round1(avg(entries.map((e) => namedRoutineNormalizedValue(e, ["beslen", "diyet", "su"])))),
+    reading: round1(avg(entries.map((e) => namedRoutineNormalizedValue(e, ["kitap", "okuma", "reading"])))),
     tangibleRate: count > 0 ? Math.round((tangibleCount / count) * 100) : null,
   };
 }
@@ -188,9 +233,9 @@ export function dailySeries(entries: JournalEntry[], days: number): EntryStat[] 
       eveningFocus: evening?.focus ?? null,
       dayDrift: e ? dayDrift(e) : null,
       energyDrift: e ? energyDrift(e) : null,
-      movement: e ? namedRoutineValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"]) : null,
-      nutrition: e ? namedRoutineValue(e, ["beslen", "diyet", "su"]) : null,
-      reading: e ? namedRoutineValue(e, ["kitap", "okuma", "reading"]) : null,
+      movement: e ? namedRoutineNormalizedValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"]) : null,
+      nutrition: e ? namedRoutineNormalizedValue(e, ["beslen", "diyet", "su"]) : null,
+      reading: e ? namedRoutineNormalizedValue(e, ["kitap", "okuma", "reading"]) : null,
       routine: e ? routineScore(e) : null,
       tangible: e?.tangibleOutput === true ? 1 : e?.tangibleOutput === false ? 0 : null,
     });
@@ -248,47 +293,67 @@ export function buildInsights(
     }
   }
 
-  const sleepMorningEnergy = pearsonPairs(entries, (e) => e.sleepHours, (e) => getMorningMetrics(e).energy);
-  const cSleepMorning = fmtCorr(sleepMorningEnergy);
-  if (cSleepMorning) {
+  const sleepMorningEnergy = correlationPairs(
+    entries,
+    (e) => e.sleepHours,
+    (e) => getMorningMetrics(e).energy,
+    "pearson"
+  );
+  const cSleepMorning = fmtCorr(sleepMorningEnergy.r);
+  if (cSleepMorning && sleepMorningEnergy.r != null) {
     out.push({
       id: "corr-sleep-morning-energy",
       tone: cSleepMorning.tone,
       title: "Uyku → sabah enerjisi",
-      text: `Dün gece uyku süresi ile sabah enerjisi arasında ${cSleepMorning.label} ilişki var (r=${round1(sleepMorningEnergy!)}). Bu, biyolojik toparlanmanın sabah kotasında göründüğünü gösterir.`,
+      text: `Dün gece uyku süresi ile sabah enerjisi arasında ${cSleepMorning.label} ilişki var (r=${round1(sleepMorningEnergy.r)}, n=${sleepMorningEnergy.n}). Bu, biyolojik toparlanmanın sabah kotasında göründüğünü gösterir.`,
     });
   }
 
-  const sleepMorningMood = pearsonPairs(entries, (e) => e.sleepQuality, (e) => getMorningMetrics(e).mood);
-  const cSleepMood = fmtCorr(sleepMorningMood);
-  if (cSleepMood) {
+  const sleepMorningMood = correlationPairs(
+    entries,
+    (e) => e.sleepQuality,
+    (e) => getMorningMetrics(e).mood,
+    "spearman"
+  );
+  const cSleepMood = fmtCorr(sleepMorningMood.r);
+  if (cSleepMood && sleepMorningMood.r != null) {
     out.push({
       id: "corr-sleep-quality-morning-mood",
       tone: cSleepMood.tone,
       title: "Uyku kalitesi → sabah ruh hali",
-      text: `Uyku kalitesi ile sabah ruh hali arasında ${cSleepMood.label} korelasyon (r=${round1(sleepMorningMood!)}). Kalite süresinden bağımsız bir sinyal olabilir.`,
+      text: `Uyku kalitesi ile sabah ruh hali arasında ${cSleepMood.label} korelasyon (r=${round1(sleepMorningMood.r)}, n=${sleepMorningMood.n}). Kalite süresinden bağımsız bir sinyal olabilir.`,
     });
   }
 
-  const routineEveningEnergy = pearsonPairs(entries, routineScore, (e) => getEveningMetrics(e).energy);
-  const c2 = fmtCorr(routineEveningEnergy);
-  if (c2) {
+  const routineEveningEnergy = correlationPairs(
+    entries,
+    routineScore,
+    (e) => getEveningMetrics(e).energy,
+    "spearman"
+  );
+  const c2 = fmtCorr(routineEveningEnergy.r);
+  if (c2 && routineEveningEnergy.r != null) {
     out.push({
       id: "corr-routine-evening-energy",
       tone: c2.tone,
       title: "Rutin yoğunluğu → akşam enerjisi",
-      text: `Gün sonu rutin skoru ile akşam enerjisi arasında ${c2.label} ilişki var (r=${round1(routineEveningEnergy!)}). Yürütme kalitesi, gün içi enerjiyi açıklıyor olabilir.`,
+      text: `Gün sonu rutin skoru ile akşam enerjisi arasında ${c2.label} ilişki var (r=${round1(routineEveningEnergy.r)}, n=${routineEveningEnergy.n}). Yürütme kalitesi, gün içi enerjiyi açıklıyor olabilir.`,
     });
   }
 
-  const routineEveningFocus = pearsonPairs(entries, routineScore, (e) => getEveningMetrics(e).focus ?? null);
-  const cRoutineFocus = fmtCorr(routineEveningFocus);
-  if (cRoutineFocus) {
+  const routineEveningFocus = correlationPairs(
+    entries,
+    routineScore,
+    (e) => getEveningMetrics(e).focus ?? null,
+    "spearman"
+  );
+  const cRoutineFocus = fmtCorr(routineEveningFocus.r);
+  if (cRoutineFocus && routineEveningFocus.r != null) {
     out.push({
       id: "corr-routine-evening-focus",
       tone: cRoutineFocus.tone,
       title: "Rutin → akşam odağı",
-      text: `Rutin skoru ile gün sonu odağı arasında ${cRoutineFocus.label} bağlantı (r=${round1(routineEveningFocus!)}).`,
+      text: `Rutin skoru ile gün sonu odağı arasında ${cRoutineFocus.label} bağlantı (r=${round1(routineEveningFocus.r)}, n=${routineEveningFocus.n}).`,
     });
   }
 
@@ -340,7 +405,7 @@ export function buildInsights(
     });
   }
 
-  if (stats.reading != null && stats.reading < 3) {
+  if (stats.reading != null && stats.reading < 0.3) {
     out.push({
       id: "reading-low",
       tone: "neutral",
@@ -352,21 +417,24 @@ export function buildInsights(
   return out;
 }
 
-function pearsonPairs(
+function correlationPairs(
   entries: JournalEntry[],
   fa: (e: JournalEntry) => number | null,
-  fb: (e: JournalEntry) => number | null
-): number | null {
+  fb: (e: JournalEntry) => number | null,
+  method: "pearson" | "spearman" = "pearson"
+): { r: number | null; n: number } {
   const pairs: [number, number][] = [];
   for (const e of entries) {
     const a = fa(e);
     const b = fb(e);
     if (a != null && b != null) pairs.push([a, b]);
   }
-  return pearson(
-    pairs.map((p) => p[0]),
-    pairs.map((p) => p[1])
-  );
+  const n = pairs.length;
+  if (n < MIN_CORR_PAIRS) return { r: null, n };
+  const xs = pairs.map((p) => p[0]);
+  const ys = pairs.map((p) => p[1]);
+  const r = method === "spearman" ? spearman(xs, ys) : pearson(xs, ys);
+  return { r, n };
 }
 
 function bestWeekday(entries: JournalEntry[]): { day: string; score: number } | null {

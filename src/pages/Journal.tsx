@@ -9,6 +9,7 @@ import {
   keyToDate,
 } from "../lib/date";
 import { routineScore } from "../lib/insights";
+import { displayNormalizedScore } from "../lib/routineUnits";
 import { getEveningMetrics, getMorningMetrics } from "../lib/journalCheckIns";
 import { cn } from "../utils/cn";
 
@@ -201,9 +202,9 @@ export function Journal({
                 <AnalysisTile
                   icon={<Zap size={17} />}
                   label="Rutin skoru"
-                  value={summary.routine != null ? `${summary.routine}/10` : "—"}
-                  sub={trendLabel(last10Series.map((row) => row.routine), "")}
-                  values={last10Series.map((row) => row.routine)}
+                  value={displayNormalizedScore(summary.routine)}
+                  sub={trendLabel(last10Series.map((row) => (row.routine != null ? row.routine * 10 : null)), "")}
+                  values={last10Series.map((row) => (row.routine != null ? row.routine * 10 : null))}
                   max={10}
                   accent="#0ea5e9"
                 />
