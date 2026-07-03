@@ -1,5 +1,11 @@
 import type { JournalEntry, Settings } from "./types";
 import { addDaysKey, dateKey, diffDays, weekday } from "./date";
+import {
+  dayDrift,
+  energyDrift,
+  getEveningMetrics,
+  getMorningMetrics,
+} from "./journalCheckIns";
 
 export interface Insight {
   id: string;
@@ -46,6 +52,13 @@ export interface EntryStat {
   mood: number | null;
   energy: number | null;
   focus: number | null;
+  morningMood: number | null;
+  morningEnergy: number | null;
+  eveningMood: number | null;
+  eveningEnergy: number | null;
+  eveningFocus: number | null;
+  dayDrift: number | null;
+  energyDrift: number | null;
   movement: number | null;
   nutrition: number | null;
   reading: number | null;
@@ -102,6 +115,13 @@ export interface PeriodStats {
   mood: number | null;
   energy: number | null;
   focus: number | null;
+  morningMood: number | null;
+  morningEnergy: number | null;
+  eveningMood: number | null;
+  eveningEnergy: number | null;
+  eveningFocus: number | null;
+  avgDayDrift: number | null;
+  avgEnergyDrift: number | null;
   routine: number | null;
   movement: number | null;
   nutrition: number | null;
@@ -119,15 +139,22 @@ export function periodStats(entries: JournalEntry[], settings: Settings): Period
           daysWithSleep.length) *
         100
       : null;
-  const tangibleCount = entries.filter((e) => e.tangibleOutput === true).length;
+  const tangibleCount = entries.filter((e) => e.tangibleOutput === true || e.wins.trim().length > 0).length;
   return {
     count,
     sleep: round1(avg(sleepVals)),
     sleepGoalMet: sleepGoalMet == null ? null : Math.round(sleepGoalMet),
     quality: round1(avg(entries.map((e) => e.sleepQuality))),
-    mood: round1(avg(entries.map((e) => e.mood))),
-    energy: round1(avg(entries.map((e) => e.energy))),
-    focus: round1(avg(entries.map((e) => e.focus))),
+    mood: round1(avg(entries.map((e) => getEveningMetrics(e).mood ?? e.mood))),
+    energy: round1(avg(entries.map((e) => getEveningMetrics(e).energy ?? e.energy))),
+    focus: round1(avg(entries.map((e) => getEveningMetrics(e).focus ?? e.focus))),
+    morningMood: round1(avg(entries.map((e) => getMorningMetrics(e).mood))),
+    morningEnergy: round1(avg(entries.map((e) => getMorningMetrics(e).energy))),
+    eveningMood: round1(avg(entries.map((e) => getEveningMetrics(e).mood))),
+    eveningEnergy: round1(avg(entries.map((e) => getEveningMetrics(e).energy))),
+    eveningFocus: round1(avg(entries.map((e) => getEveningMetrics(e).focus))),
+    avgDayDrift: round1(avg(entries.map((e) => dayDrift(e)))),
+    avgEnergyDrift: round1(avg(entries.map((e) => energyDrift(e)))),
     routine: round1(avg(entries.map(routineScore))),
     movement: round1(avg(entries.map((e) => namedRoutineValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"])))),
     nutrition: round1(avg(entries.map((e) => namedRoutineValue(e, ["beslen", "diyet", "su"])))),
@@ -144,14 +171,23 @@ export function dailySeries(entries: JournalEntry[], days: number): EntryStat[] 
   for (let i = 0; i < days; i++) {
     const key = addDaysKey(start, i);
     const e = byDate.get(key);
+    const morning = e ? getMorningMetrics(e) : null;
+    const evening = e ? getEveningMetrics(e) : null;
     out.push({
       date: key,
       label: weekday(key),
       sleep: e?.sleepHours ?? null,
       quality: e?.sleepQuality ?? null,
-      mood: e?.mood ?? null,
-      energy: e?.energy ?? null,
-      focus: e?.focus ?? null,
+      mood: evening?.mood ?? e?.mood ?? null,
+      energy: evening?.energy ?? e?.energy ?? null,
+      focus: evening?.focus ?? e?.focus ?? null,
+      morningMood: morning?.mood ?? null,
+      morningEnergy: morning?.energy ?? null,
+      eveningMood: evening?.mood ?? null,
+      eveningEnergy: evening?.energy ?? null,
+      eveningFocus: evening?.focus ?? null,
+      dayDrift: e ? dayDrift(e) : null,
+      energyDrift: e ? energyDrift(e) : null,
       movement: e ? namedRoutineValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"]) : null,
       nutrition: e ? namedRoutineValue(e, ["beslen", "diyet", "su"]) : null,
       reading: e ? namedRoutineValue(e, ["kitap", "okuma", "reading"]) : null,
@@ -212,26 +248,68 @@ export function buildInsights(
     }
   }
 
-  const sleepMood = pearsonPairs(entries, (e) => e.sleepHours, (e) => e.mood);
-  const c1 = fmtCorr(sleepMood);
-  if (c1) {
+  const sleepMorningEnergy = pearsonPairs(entries, (e) => e.sleepHours, (e) => getMorningMetrics(e).energy);
+  const cSleepMorning = fmtCorr(sleepMorningEnergy);
+  if (cSleepMorning) {
     out.push({
-      id: "corr-sleep-mood",
-      tone: c1.tone,
-      title: "Uyku ↔ ruh hali ilişkisi",
-      text: `Uyku süresi ile ruh hali arasında ${c1.label} korelasyon var (r=${round1(sleepMood!)}). Bu, günlük hislerden çok ritmin belirleyici olduğuna işaret ediyor.`,
+      id: "corr-sleep-morning-energy",
+      tone: cSleepMorning.tone,
+      title: "Uyku → sabah enerjisi",
+      text: `Dün gece uyku süresi ile sabah enerjisi arasında ${cSleepMorning.label} ilişki var (r=${round1(sleepMorningEnergy!)}). Bu, biyolojik toparlanmanın sabah kotasında göründüğünü gösterir.`,
     });
   }
 
-  const routineEnergy = pearsonPairs(entries, routineScore, (e) => e.energy);
-  const c2 = fmtCorr(routineEnergy);
+  const sleepMorningMood = pearsonPairs(entries, (e) => e.sleepQuality, (e) => getMorningMetrics(e).mood);
+  const cSleepMood = fmtCorr(sleepMorningMood);
+  if (cSleepMood) {
+    out.push({
+      id: "corr-sleep-quality-morning-mood",
+      tone: cSleepMood.tone,
+      title: "Uyku kalitesi → sabah ruh hali",
+      text: `Uyku kalitesi ile sabah ruh hali arasında ${cSleepMood.label} korelasyon (r=${round1(sleepMorningMood!)}). Kalite süresinden bağımsız bir sinyal olabilir.`,
+    });
+  }
+
+  const routineEveningEnergy = pearsonPairs(entries, routineScore, (e) => getEveningMetrics(e).energy);
+  const c2 = fmtCorr(routineEveningEnergy);
   if (c2) {
     out.push({
-      id: "corr-routine-energy",
+      id: "corr-routine-evening-energy",
       tone: c2.tone,
-      title: "Rutin yoğunluğu ↔ enerji",
-      text: `Toplam rutin skoru ile enerji arasında ${c2.label} ilişki var (r=${round1(routineEnergy!)}). Yani gün içi enerji, yalnızca uyku değil yürütme kalitesiyle de bağlantılı.`,
+      title: "Rutin yoğunluğu → akşam enerjisi",
+      text: `Gün sonu rutin skoru ile akşam enerjisi arasında ${c2.label} ilişki var (r=${round1(routineEveningEnergy!)}). Yürütme kalitesi, gün içi enerjiyi açıklıyor olabilir.`,
     });
+  }
+
+  const routineEveningFocus = pearsonPairs(entries, routineScore, (e) => getEveningMetrics(e).focus ?? null);
+  const cRoutineFocus = fmtCorr(routineEveningFocus);
+  if (cRoutineFocus) {
+    out.push({
+      id: "corr-routine-evening-focus",
+      tone: cRoutineFocus.tone,
+      title: "Rutin → akşam odağı",
+      text: `Rutin skoru ile gün sonu odağı arasında ${cRoutineFocus.label} bağlantı (r=${round1(routineEveningFocus!)}).`,
+    });
+  }
+
+  const driftVals = entries.map((e) => dayDrift(e)).filter((d): d is number => d != null);
+  if (driftVals.length >= 4) {
+    const avgDrift = round1(avg(driftVals))!;
+    if (avgDrift <= -0.6) {
+      out.push({
+        id: "day-drift-down",
+        tone: "warn",
+        title: "Gün içi duygusal düşüş",
+        text: `Sabahdan akşama ortalama ruh hali drift'i ${avgDrift > 0 ? "+" : ""}${avgDrift}. Gün içi yük, toplantı yoğunluğu veya enerji yönetimi baskın olabilir.`,
+      });
+    } else if (avgDrift >= 0.6) {
+      out.push({
+        id: "day-drift-up",
+        tone: "good",
+        title: "Gün içi toparlanma",
+        text: `Sabahdan akşama ortalama drift +${avgDrift}. Gün ilerledikçe sistem toparlanıyor; akşam saatleri üretken pencere olabilir.`,
+      });
+    }
   }
 
   if (stats.tangibleRate != null) {
@@ -295,7 +373,8 @@ function bestWeekday(entries: JournalEntry[]): { day: string; score: number } | 
   const buckets: Record<number, number[]> = {};
   for (const e of entries) {
     const d = new Date(e.date + "T00:00:00").getDay();
-    const score = avg([e.mood, e.energy]);
+    const evening = getEveningMetrics(e);
+    const score = avg([evening.mood, evening.energy]);
     if (score == null) continue;
     (buckets[d] ??= []).push(score);
   }

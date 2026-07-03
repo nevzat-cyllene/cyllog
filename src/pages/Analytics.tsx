@@ -22,12 +22,15 @@ import {
 } from "lucide-react";
 import { useData } from "../lib/storage";
 import { Card, Segmented, Select, Stat } from "../components/ui";
+import { AIPanel } from "../components/AIPanel";
+import { analyzeWeek } from "../lib/ai";
 import { buildInsights, dailySeries, namedRoutineValue, periodStats } from "../lib/insights";
 import { addDaysKey, dateKey } from "../lib/date";
 import type { Insight } from "../lib/insights";
 import { cn } from "../utils/cn";
 
 type Range = 7 | 14 | 30;
+type SeriesMode = "evening" | "morning" | "both";
 
 const TONE: Record<Insight["tone"], { icon: typeof Info; cls: string; ring: string }> = {
   good: { icon: CheckCircle2, cls: "text-accent", ring: "border-accent/20 bg-accent/5" },
@@ -36,16 +39,26 @@ const TONE: Record<Insight["tone"], { icon: typeof Info; cls: string; ring: stri
   neutral: { icon: Activity, cls: "text-muted", ring: "border-line" },
 };
 
+const EVENING_METRICS = [
+  { key: "eveningMoodNorm", label: "Akşam ruh", color: "#60a5fa", rawKey: "eveningMood" as const },
+  { key: "eveningEnergyNorm", label: "Akşam enerji", color: "#818cf8", rawKey: "eveningEnergy" as const },
+  { key: "eveningFocusNorm", label: "Akşam odak", color: "#e2e8f0", rawKey: "eveningFocus" as const },
+];
+
+const MORNING_METRICS = [
+  { key: "morningMoodNorm", label: "Sabah ruh", color: "#38bdf8", rawKey: "morningMood" as const },
+  { key: "morningEnergyNorm", label: "Sabah enerji", color: "#22d3ee", rawKey: "morningEnergy" as const },
+];
+
 const CORE_METRICS = [
   { key: "sleepNorm", label: "Uyku", color: "#93c5fd", rawKey: "sleep" as const },
-  { key: "moodNorm", label: "Ruh hali", color: "#60a5fa", rawKey: "mood" as const },
-  { key: "energyNorm", label: "Enerji", color: "#818cf8", rawKey: "energy" as const },
-  { key: "focusNorm", label: "Odak", color: "#e2e8f0", rawKey: "focus" as const },
+  ...EVENING_METRICS,
 ];
 
 export function Analytics() {
   const { journal, settings } = useData();
   const [range, setRange] = useState<Range>(14);
+  const [seriesMode, setSeriesMode] = useState<SeriesMode>("both");
   const [extraA, setExtraA] = useState<string>("");
   const [extraB, setExtraB] = useState<string>("");
   const today = dateKey();
@@ -74,6 +87,13 @@ export function Analytics() {
         moodNorm: normalize(s.mood, 5),
         energyNorm: normalize(s.energy, 5),
         focusNorm: normalize(s.focus, 5),
+        morningMoodNorm: normalize(s.morningMood, 5),
+        morningEnergyNorm: normalize(s.morningEnergy, 5),
+        eveningMoodNorm: normalize(s.eveningMood, 5),
+        eveningEnergyNorm: normalize(s.eveningEnergy, 5),
+        eveningFocusNorm: normalize(s.eveningFocus, 5),
+        dayDrift: s.dayDrift,
+        energyDrift: s.energyDrift,
       };
       for (const name of routineNames) {
         row[`routine:${name}`] = normalize(entry ? namedRoutineValue(entry, [name]) : null, 10);
@@ -82,15 +102,26 @@ export function Analytics() {
     });
   }, [journal, routineNames, series]);
 
+  const activeMetrics = useMemo(() => {
+    if (seriesMode === "morning") return [{ key: "sleepNorm", label: "Uyku", color: "#93c5fd", rawKey: "sleep" as const }, ...MORNING_METRICS];
+    if (seriesMode === "evening") return CORE_METRICS;
+    return [{ key: "sleepNorm", label: "Uyku", color: "#93c5fd", rawKey: "sleep" as const }, ...MORNING_METRICS, ...EVENING_METRICS];
+  }, [seriesMode]);
+
+  const driftData = useMemo(
+    () => series.filter((s) => s.dayDrift != null).map((s) => ({ label: s.label, dayDrift: s.dayDrift, energyDrift: s.energyDrift })),
+    [series]
+  );
+
   const radar = useMemo(() => {
     const v = (n: number | null, max: number) => (n == null ? 0 : Math.round((n / max) * 100));
     return [
       { dim: "Uyku", value: v(stats.sleep, 9) },
       { dim: "Kalite", value: v(stats.quality, 10) },
+      { dim: "Sabah E", value: v(stats.morningEnergy, 5) },
+      { dim: "Akşam Ruh", value: v(stats.eveningMood, 5) },
+      { dim: "Akşam E", value: v(stats.eveningEnergy, 5) },
       { dim: "Rutin", value: v(stats.routine, 10) },
-      { dim: "Ruh", value: v(stats.mood, 5) },
-      { dim: "Enerji", value: v(stats.energy, 5) },
-      { dim: "Odak", value: v(stats.focus, 5) },
     ];
   }, [stats]);
 
@@ -117,10 +148,10 @@ export function Analytics() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Uyku" value={stats.sleep != null ? `${stats.sleep}s` : "—"} sub={`eşik ${settings.goals.sleep}`} icon={<Moon size={16} />} accent="#93c5fd" />
-        <Stat label="Ruh" value={fmt(stats.mood)} sub="/5" icon={<TrendingUp size={16} />} accent="#60a5fa" />
-        <Stat label="Enerji" value={fmt(stats.energy)} sub="/5" icon={<Activity size={16} />} accent="#818cf8" />
-        <Stat label="Odak" value={fmt(stats.focus)} sub="/5" icon={<Activity size={16} />} accent="#f8fafc" />
-        <Stat label="Rutin" value={stats.routine != null ? `${stats.routine}` : "—"} sub="/10" icon={<Activity size={16} />} accent="#38bdf8" />
+        <Stat label="Sabah E" value={fmt(stats.morningEnergy)} sub="/5" icon={<TrendingUp size={16} />} accent="#38bdf8" />
+        <Stat label="Akşam Ruh" value={fmt(stats.eveningMood)} sub="/5" icon={<TrendingUp size={16} />} accent="#60a5fa" />
+        <Stat label="Akşam E" value={fmt(stats.eveningEnergy)} sub="/5" icon={<Activity size={16} />} accent="#818cf8" />
+        <Stat label="Drift" value={stats.avgDayDrift != null ? `${stats.avgDayDrift > 0 ? "+" : ""}${stats.avgDayDrift}` : "—"} sub="sabah→akşam" icon={<Activity size={16} />} accent="#c084fc" />
         <Stat label="Çıktı" value={stats.tangibleRate != null ? `%${stats.tangibleRate}` : "—"} sub="iz bırakan gün" icon={<CheckCircle2 size={16} />} accent="#60a5fa" />
       </div>
 
@@ -148,9 +179,19 @@ export function Analytics() {
             <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
               <Moon size={16} className="text-accent" /> Normalize edilmiş çoklu çizelge
             </h3>
-            <p className="text-[12px] text-faint">Varsayılan 4 temel seri açık. Ekstra iki rutin daha ekleyebilirsin. Tüm çizgiler 0–100 bandına normalize edilir.</p>
+            <p className="text-[12px] text-faint">Sabah ve akşam kotaları ayrı seriler. Uyku → sabah; rutin → akşam ilişkisi için bu ayrım gerekli.</p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Segmented<SeriesMode>
+              value={seriesMode}
+              onChange={setSeriesMode}
+              options={[
+                { value: "both", label: "İkisi" },
+                { value: "morning", label: "Sabah" },
+                { value: "evening", label: "Akşam" },
+              ]}
+            />
+            <div className="grid gap-2 sm:grid-cols-2">
             <Select value={extraA} onChange={(e) => setExtraA(e.target.value)}>
               <option value="">Ek rutin 1</option>
               {routineNames.map((name) => <option key={name} value={name}>{name}</option>)}
@@ -159,6 +200,7 @@ export function Analytics() {
               <option value="">Ek rutin 2</option>
               {routineNames.map((name) => <option key={name} value={name}>{name}</option>)}
             </Select>
+            </div>
           </div>
         </div>
         <div className="mt-4 h-[320px] w-full">
@@ -168,7 +210,7 @@ export function Analytics() {
               <XAxis dataKey="label" tick={{ fill: "var(--color-faint)", fontSize: 11 }} axisLine={false} tickLine={false} interval="preserveStartEnd" />
               <YAxis domain={[0, 100]} tick={{ fill: "var(--color-faint)", fontSize: 11 }} axisLine={false} tickLine={false} width={34} />
               <Tooltip content={<ChartTooltip />} />
-              {CORE_METRICS.map((metric) => (
+              {activeMetrics.map((metric) => (
                 <Line key={metric.key} type="monotone" dataKey={metric.key} name={metric.label} stroke={metric.color} strokeWidth={2.1} connectNulls dot={false} />
               ))}
               {extras.map((name, index) => (
@@ -178,6 +220,34 @@ export function Analytics() {
           </ResponsiveContainer>
         </div>
       </Card>
+
+      {driftData.length >= 3 && (
+        <Card className="p-5">
+          <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+            <TrendingUp size={16} className="text-violet" /> Gün içi drift (sabah → akşam)
+          </h3>
+          <p className="mb-3 text-[12px] text-faint">Pozitif: gün içi toparlanma. Negatif: gün içi düşüş.</p>
+          <div className="h-[200px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={driftData} margin={{ top: 5, right: 12, left: -8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: "var(--color-faint)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis domain={[-4, 4]} tick={{ fill: "var(--color-faint)", fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
+                <Tooltip content={<ChartTooltip />} />
+                <Line type="monotone" dataKey="dayDrift" name="Ruh drift" stroke="#c084fc" strokeWidth={2.2} connectNulls dot={false} />
+                <Line type="monotone" dataKey="energyDrift" name="Enerji drift" stroke="#818cf8" strokeWidth={1.8} strokeDasharray="5 4" connectNulls dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      )}
+
+      <AIPanel
+        title="Haftalık ampirik inceleme"
+        description="Sabah/akşam kotası ayrımıyla nedensel örüntü analizi."
+        actionLabel="Analizi çalıştır"
+        run={() => analyzeWeek(settings, inRange)}
+      />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="p-5">

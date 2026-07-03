@@ -113,6 +113,19 @@ export interface RoutineMetric {
   value: number | null;
 }
 
+export interface CheckInMetrics {
+  mood: number | null;
+  energy: number | null;
+  focus?: number | null;
+  completedAt?: string | null;
+}
+
+export interface JournalCheckIns {
+  morning?: CheckInMetrics;
+  evening?: CheckInMetrics;
+  midday?: CheckInMetrics;
+}
+
 export interface JournalEntry {
   id: string;
   date: string;
@@ -125,9 +138,13 @@ export interface JournalEntry {
   sports: number | null;
   diction: number | null;
   nutrition: number | null;
+  /** @deprecated evening slot mirror — use checkIns.evening */
   mood: number | null;
+  /** @deprecated evening slot mirror — use checkIns.evening */
   energy: number | null;
+  /** @deprecated evening slot mirror — use checkIns.evening */
   focus: number | null;
+  checkIns?: JournalCheckIns;
   tangibleOutput: boolean | null;
   wins: string;
   comment: string;
@@ -150,6 +167,7 @@ export interface TrackingGoal {
 
 export interface Settings {
   name: string;
+  avatarUrl?: string;
   theme: "dark" | "light";
   grokApiKey: string;
   grokModel: string;
@@ -159,6 +177,7 @@ export interface Settings {
     moveDaysPerWeek: number;
   };
   trackingGoals: TrackingGoal[];
+  middayCheckIn?: boolean;
 }
 
 export interface AppData {

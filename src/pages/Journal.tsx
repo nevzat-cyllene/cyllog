@@ -9,6 +9,7 @@ import {
   keyToDate,
 } from "../lib/date";
 import { routineScore } from "../lib/insights";
+import { getEveningMetrics, getMorningMetrics } from "../lib/journalCheckIns";
 import { cn } from "../utils/cn";
 
 const WD = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
@@ -41,9 +42,10 @@ export function Journal({
         entry,
         sleep: entry?.sleepHours ?? null,
         routine: entry ? routineScore(entry) : null,
-        mood: entry?.mood ?? null,
-        energy: entry?.energy ?? null,
-        focus: entry?.focus ?? null,
+        mood: entry ? getEveningMetrics(entry).mood : null,
+        energy: entry ? getEveningMetrics(entry).energy : null,
+        focus: entry ? getEveningMetrics(entry).focus ?? null : null,
+        morningEnergy: entry ? getMorningMetrics(entry).energy : null,
         output: entry?.tangibleOutput || entry?.wins.trim() ? 1 : entry ? 0 : null,
       };
     });
@@ -65,10 +67,11 @@ export function Journal({
       count: last10.length,
       sleep: avg(last10.map((entry) => entry.sleepHours)),
       routine: avg(last10.map(routineScore)),
-      mood: avg(last10.map((entry) => entry.mood)),
-      energy: avg(last10.map((entry) => entry.energy)),
+      mood: avg(last10.map((entry) => getEveningMetrics(entry).mood)),
+      energy: avg(last10.map((entry) => getEveningMetrics(entry).energy)),
       outputRate: last10.length ? Math.round((outputDays / last10.length) * 100) : null,
-      focus: avg(last10.map((entry) => entry.focus)),
+      focus: avg(last10.map((entry) => getEveningMetrics(entry).focus ?? null)),
+      morningEnergy: avg(last10.map((entry) => getMorningMetrics(entry).energy)),
     };
   }, [last10]);
 
@@ -127,14 +130,14 @@ export function Journal({
                     entry ? "bg-panel2 font-medium" : "text-faint hover:bg-panel2/50",
                     isFuture && "opacity-35"
                   )}
-                  style={entry ? { color: moodColor(entry.mood) } : undefined}
+                  style={entry ? { color: moodColor(getEveningMetrics(entry).mood) } : undefined}
                   title={entry ? formatLong(key) : "Boş — tıkla ve ekle"}
                 >
                   {day}
                   {entry && (
                     <span
                       className="absolute bottom-1 h-1 w-1 rounded-full"
-                      style={{ background: moodColor(entry.mood) }}
+                      style={{ background: moodColor(getEveningMetrics(entry).mood) }}
                     />
                   )}
                 </button>

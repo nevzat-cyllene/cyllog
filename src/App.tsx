@@ -304,7 +304,7 @@ export default function App() {
   }
 
   return (
-    <DataProvider>
+    <DataProvider key={session.user.id}>
       <Shell />
     </DataProvider>
   );

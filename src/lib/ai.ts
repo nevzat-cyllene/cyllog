@@ -7,6 +7,7 @@ import {
   periodStats,
 } from "./insights";
 import { dateKey } from "./date";
+import { dayDrift, energyDrift, getEveningMetrics, getMorningMetrics } from "./journalCheckIns";
 
 export interface AIResult {
   ok: boolean;
@@ -29,13 +30,20 @@ function compactJournal(entries: JournalEntry[]): string {
       const movement = namedRoutineValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"]);
       const nutrition = namedRoutineValue(e, ["beslen", "diyet", "su"]);
       const reading = namedRoutineValue(e, ["kitap", "okuma", "reading"]);
+      const morning = getMorningMetrics(e);
+      const evening = getEveningMetrics(e);
+      const drift = dayDrift(e);
       const parts = [
         e.date,
         `uyku=${e.sleepHours ?? "?"}s`,
         `kalite=${e.sleepQuality ?? "?"}/10`,
-        `mood=${e.mood ?? "?"}/5`,
-        `enerji=${e.energy ?? "?"}/5`,
-        `odak=${e.focus ?? "?"}/5`,
+        `sabah_mood=${morning.mood ?? "?"}/5`,
+        `sabah_enerji=${morning.energy ?? "?"}/5`,
+        `aksam_mood=${evening.mood ?? "?"}/5`,
+        `aksam_enerji=${evening.energy ?? "?"}/5`,
+        `aksam_odak=${evening.focus ?? "?"}/5`,
+        `drift_ruh=${drift ?? "?"}`,
+        `drift_enerji=${energyDrift(e) ?? "?"}`,
         `hareket=${movement ?? "?"}/10`,
         `beslenme=${nutrition ?? "?"}/10`,
         `okuma=${reading ?? "?"}/10`,
@@ -104,11 +112,11 @@ export async function analyzeWeek(
   );
   const prompt =
     `Son 14 günlük ampirik veri seti:\n${compact}\n\n` +
-    `Özet Metrikler: Uyku ${stats.sleep ?? "?"}s, Mood ${stats.mood ?? "?"}/5, Enerji ${stats.energy ?? "?"}/5, Rutin Uyumu ${stats.routine ?? "?"}/10, Somut Çıktı Oranı %${stats.tangibleRate ?? "?"}.\n\n` +
+    `Özet Metrikler: Uyku ${stats.sleep ?? "?"}s, Sabah E ${stats.morningEnergy ?? "?"}/5, Akşam Mood ${stats.eveningMood ?? "?"}/5, Drift ${stats.avgDayDrift ?? "?"}, Rutin ${stats.routine ?? "?"}/10, Somut Çıktı %${stats.tangibleRate ?? "?"}.\n\n` +
     `Görev:\n` +
-    `1. Bu verilerdeki en baskın davranışsal veya yapısal örüntüyü teşhis et (Oyun teorisi veya yapısalcı bir perspektifle).\n` +
+    `1. Sabah kotası (uyku etkisi) ile akşam kotası (gün içi yürütme) arasındaki nedensel örüntüyü ayır.\n` +
     `2. Sistemin işleyişindeki en kritik sürtünmeyi (friction) acımasızca yüzleştir.\n` +
-    `3. Önümüzdeki hafta için rasyonel ve ölçülebilir iki kesin müdahale (düzeltme) dikte et.`;
+    `3. Önümüzdeki hafta için rasyonel ve ölçülebilir iki kesin müdahale dikte et.`;
   return run(settings, prompt, () => localAnalysis(entries, settings));
 }
 
@@ -116,12 +124,16 @@ export async function reflectEntry(
   settings: Settings,
   entry: JournalEntry
 ): Promise<AIResult> {
+  const morning = getMorningMetrics(entry);
+  const evening = getEveningMetrics(entry);
   const movement = namedRoutineValue(entry, ["spor", "hareket", "yürüyüş", "egzersiz"]);
   const nutrition = namedRoutineValue(entry, ["beslen", "diyet", "su"]);
   const prompt =
     `Bugünün girdi verileri (${entry.date}):\n` +
-    `Uyku: ${entry.sleepHours ?? "?"}s (Kalite: ${entry.sleepQuality ?? "?"}/10)\n` +
-    `Mental Durum: Mood ${entry.mood ?? "?"}/5, Enerji ${entry.energy ?? "?"}/5, Odak ${entry.focus ?? "?"}/5\n` +
+    `Uyku (dün gece): ${entry.sleepHours ?? "?"}s (Kalite: ${entry.sleepQuality ?? "?"}/10)\n` +
+    `Sabah kotası: Mood ${morning.mood ?? "?"}/5, Enerji ${morning.energy ?? "?"}/5\n` +
+    `Akşam kotası: Mood ${evening.mood ?? "?"}/5, Enerji ${evening.energy ?? "?"}/5, Odak ${evening.focus ?? "?"}/5\n` +
+    `Gün drift (sabah→akşam ruh): ${dayDrift(entry) ?? "?"}\n` +
     `Fiziksel/Biyolojik: Hareket ${movement ?? "?"}/10, Beslenme ${nutrition ?? "?"}/10\n` +
     `Somut Çıktı Üretimi: ${entry.tangibleOutput == null ? "?" : entry.tangibleOutput ? "Gerçekleşti" : "Sıfır Çıktı"}\n` +
     `Kullanıcı Değerlendirmesi: "${entry.comment || "-"}"\n` +
@@ -203,7 +215,7 @@ function localAnalysis(entries: JournalEntry[], settings: Settings): AIResult {
     text: [
       "Sistematik Yerel İnceleme",
       "",
-      `Veri Kesiti: Uyku ${stats.sleep ?? "?"}s · Mood ${stats.mood ?? "?"}/5 · Rutin ${stats.routine ?? "?"}/10 · Somut Çıktı %${stats.tangibleRate ?? "?"}. Süreklilik: ${streak} gün.`,
+      `Veri Kesiti: Uyku ${stats.sleep ?? "?"}s · Sabah E ${stats.morningEnergy ?? "?"}/5 · Akşam Mood ${stats.eveningMood ?? "?"}/5 · Drift ${stats.avgDayDrift ?? "?"} · Rutin ${stats.routine ?? "?"}/10 · Somut Çıktı %${stats.tangibleRate ?? "?"}. Süreklilik: ${streak} gün.`,
       "",
       ...lines,
       "",
@@ -216,8 +228,8 @@ function buildConservativeConclusion(stats: ReturnType<typeof periodStats>): str
   if ((stats.tangibleRate ?? 0) >= 70 && (stats.routine ?? 0) >= 6) {
     return "Analiz: Yürütme disiplini ve somut çıktı korelasyonu yüksek. Sisteme müdahale etmeyin, mevcut rutini koruyun.";
   }
-  if ((stats.sleep ?? 0) < 6 && (stats.energy ?? 5) <= 2.5) {
-    return "Analiz: Uyku açığı ve enerji düşüklüğü arasında nedensel bir bağ görünüyor. Daha karmaşık stratejilerden önce biyolojik temel ritmi onarın.";
+  if ((stats.sleep ?? 0) < 6 && (stats.morningEnergy ?? 5) <= 2.5) {
+    return "Analiz: Uyku açığı sabah enerjisini baskılıyor. Daha karmaşık stratejilerden önce biyolojik temel ritmi onarın.";
   }
   if ((stats.routine ?? 0) < 4 && (stats.tangibleRate ?? 100) < 40) {
     return "Analiz: Disiplinsizlik ve verimsizlik sarmalı mevcut. Mikro hedeflere dönerek sistem sürtünmesini acilen sıfırlamanız gerekiyor.";
@@ -226,22 +238,31 @@ function buildConservativeConclusion(stats: ReturnType<typeof periodStats>): str
 }
 
 function localEntryReflection(entry: JournalEntry): string {
+  const evening = getEveningMetrics(entry);
+  const morning = getMorningMetrics(entry);
+  const drift = dayDrift(entry);
   const tone =
-    (entry.mood ?? 0) >= 4
-      ? "Bilişsel kapasite ve sistem uyumu optimal seviyede."
-      : (entry.mood ?? 0) <= 2
-        ? "Sistemde yüksek sürtünme tespit edildi. Bilişsel veya fiziksel bir darboğaz söz konusu."
-        : "Sistem nötr bantta rölantide çalışıyor.";
+    (evening.mood ?? 0) >= 4
+      ? "Gün sonu bilişsel uyumu optimal bandta."
+      : (evening.mood ?? 0) <= 2
+        ? "Gün sonunda yüksek sürtünme. Bilişsel veya fiziksel darboğaz olası."
+        : "Sistem nötr bantta kapanmış.";
+  const driftNote =
+    drift != null && drift <= -1
+      ? "Sabahdan akşama belirgin duygusal düşüş: gün içi yük baskın."
+      : drift != null && drift >= 1
+        ? "Gün içi toparlanma var; akşam saatleri üretken pencere olabilir."
+        : "";
   const tip =
     (entry.sleepHours ?? 99) < 6
-      ? "Uyku açığı rasyonel karar alma yetinizi kısıtlıyor."
-      : entry.tangibleOutput === false
-        ? "Faaliyet var ancak somut bir çıktıya dönüşmemiş. Efor israfı riski yüksek."
-        : "Faaliyet ile somut çıktı üretimi arasında tutarlılık var.";
+      ? `Uyku açığı sabah enerjisini (${morning.energy ?? "?"}/5) sınırlıyor olabilir.`
+      : entry.tangibleOutput === false && !entry.wins.trim()
+        ? "Faaliyet var ancak somut çıktı izi yok. Efor israfı riski."
+        : "Faaliyet ile somut çıktı arasında tutarlılık izleniyor.";
   const plan = entry.nextDay
     ? `Yarınki eylem planını tekil ve ölçülebilir bir mikro adıma indirge: "${entry.nextDay.slice(0, 90)}".`
     : "Yarın için mutlak bir 'ilk hareket' tanımlanmamış. Bu durum karar yorgunluğuna ve sürtünmeye yol açacaktır.";
-  return `${tone} ${tip}\n\n${plan}`;
+  return `${tone}${driftNote ? ` ${driftNote}` : ""} ${tip}\n\n${plan}`;
 }
 
 function localProjectCoach(project: Project): string {

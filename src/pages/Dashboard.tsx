@@ -16,6 +16,11 @@ import { Badge, Button, Card, EmptyState, ProgressBar, Stat } from "../component
 import { addDaysKey, dateKey, formatMedium, greeting, relativeDay } from "../lib/date";
 import { STATUS_META, scienceNoteOfDay } from "../lib/content";
 import { computeStreak, periodStats, routineScore } from "../lib/insights";
+import {
+  isSlotComplete,
+  slotLabel,
+  suggestedNextSlot,
+} from "../lib/journalCheckIns";
 import { cn } from "../utils/cn";
 import { ParticleField } from "../components/ParticleField";
 
@@ -45,6 +50,15 @@ export function Dashboard({
   const topProjects = useMemo(() => [...activeProjects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3), [activeProjects]);
   const rawFirstName = settings.name.trim().split(" ")[0];
   const firstName = rawFirstName ? rawFirstName.charAt(0).toLocaleUpperCase("tr-TR") + rawFirstName.slice(1) : "";
+  const nextSlot = suggestedNextSlot(todayEntry, settings.middayCheckIn ?? false);
+  const journalCta =
+    !todayEntry
+      ? nextSlot === "evening"
+        ? "Gün sonu kotası"
+        : "Sabah kotası"
+      : nextSlot
+        ? `${slotLabel(nextSlot)} kotası`
+        : "Bugünü güncelle";
 
   return (
     <div className="min-w-0 space-y-4 sm:space-y-5">
@@ -72,7 +86,7 @@ export function Dashboard({
 
             <div className="mt-5 flex flex-col gap-2.5 sm:mt-7 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <Button variant="primary" size="md" className="w-full sm:w-auto" onClick={() => onOpenEntry(today)}>
-                <PenLine size={16} /> {todayEntry ? "Bugünü güncelle" : "Bugünün günlüğü"}
+                <PenLine size={16} /> {journalCta}
               </Button>
               <span className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-line/70 bg-canvas/25 px-3 text-[12px] font-medium text-muted backdrop-blur-sm sm:w-auto sm:justify-start">
                 <Flame size={14} className="text-accent" /> {streak} gün seri
@@ -87,6 +101,14 @@ export function Dashboard({
                 <div className="mt-1 truncate text-sm font-semibold text-ink">{formatMedium(today)}</div>
               </div>
               <Badge dot={todayEntry ? STATUS_META.building.dot : "#94a3b8"} className="shrink-0">{todayEntry ? "kayıtlı" : "açık"}</Badge>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <CheckInBadge label="Sabah" done={todayEntry ? isSlotComplete(todayEntry, "morning") : false} />
+              {settings.middayCheckIn && (
+                <CheckInBadge label="Öğlen" done={todayEntry ? isSlotComplete(todayEntry, "midday") : false} />
+              )}
+              <CheckInBadge label="Gün sonu" done={todayEntry ? isSlotComplete(todayEntry, "evening") : false} />
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-1.5 sm:mt-5 sm:gap-2">
@@ -138,7 +160,7 @@ export function Dashboard({
             )}
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Button size="sm" variant="soft" className="w-full sm:w-auto" onClick={() => onOpenEntry(today)}>
-                <PenLine size={14} /> {todayEntry ? "Güncelle" : "Bugünü planla"}
+                <PenLine size={14} /> {todayEntry && nextSlot ? slotLabel(nextSlot) : todayEntry ? "Güncelle" : "Bugünü planla"}
               </Button>
               {yesterday && <Button size="sm" variant="ghost" className="w-full sm:w-auto" onClick={() => onOpenEntry(yesterday.date)}>Dünü aç</Button>}
             </div>
@@ -227,6 +249,20 @@ export function Dashboard({
   );
 }
 
+function CheckInBadge({ label, done }: { label: string; done: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium sm:text-[11px]",
+        done ? "border-good/30 bg-good/10 text-good" : "border-line/60 bg-canvas2/40 text-faint"
+      )}
+    >
+      <span className={cn("h-1.5 w-1.5 rounded-full", done ? "bg-good" : "bg-faint")} />
+      {label}
+    </span>
+  );
+}
+
 function HeroSignal({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
     <div className="min-w-0 rounded-xl border border-line/30 bg-panel/28 px-2 py-2.5 sm:rounded-2xl sm:px-3 sm:py-3">
@@ -242,9 +278,10 @@ function HeroSignal({ label, value, sub }: { label: string; value: string; sub: 
 function WeekPulse({ stats, onNavigate }: { stats: ReturnType<typeof periodStats>; onNavigate: () => void }) {
   const rows: { label: string; value: number | null; max: number; suffix: string; color: string }[] = [
     { label: "Uyku", value: stats.sleep, max: 9, suffix: "s", color: "#93c5fd" },
-    { label: "Ruh", value: stats.mood, max: 5, suffix: "", color: "#60a5fa" },
-    { label: "Enerji", value: stats.energy, max: 5, suffix: "", color: "#818cf8" },
-    { label: "Odak", value: stats.focus, max: 5, suffix: "", color: "#e2e8f0" },
+    { label: "Sabah E", value: stats.morningEnergy, max: 5, suffix: "", color: "#38bdf8" },
+    { label: "Akşam Ruh", value: stats.eveningMood, max: 5, suffix: "", color: "#60a5fa" },
+    { label: "Akşam E", value: stats.eveningEnergy, max: 5, suffix: "", color: "#818cf8" },
+    { label: "Drift", value: stats.avgDayDrift, max: 4, suffix: "", color: "#c084fc" },
     { label: "Rutin", value: stats.routine, max: 10, suffix: "", color: "#38bdf8" },
   ];
   return (
@@ -258,12 +295,14 @@ function WeekPulse({ stats, onNavigate }: { stats: ReturnType<typeof periodStats
       <div className="space-y-3">
         {rows.map((r) => {
           const v = r.value;
-          const pct = v == null ? 0 : (v / r.max) * 100;
+          const isDrift = r.label === "Drift";
+          const pct = v == null ? 0 : isDrift ? ((v + 4) / 8) * 100 : (v / r.max) * 100;
+          const display = v == null ? "—" : isDrift ? `${v > 0 ? "+" : ""}${v}` : `${v}${r.suffix}`;
           return (
             <div key={r.label}>
               <div className="mb-1 flex items-center justify-between text-[12px]">
                 <span className="text-muted">{r.label}</span>
-                <span className="font-medium text-ink">{v == null ? "—" : `${v}${r.suffix}`}</span>
+                <span className="font-medium text-ink">{display}</span>
               </div>
               <ProgressBar value={pct} accent={`linear-gradient(90deg, ${r.color}, #f8fafc)`} />
             </div>

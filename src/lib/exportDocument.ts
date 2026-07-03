@@ -1,4 +1,5 @@
 import type { JournalEntry, Project } from "./types";
+import { getEveningMetrics, getMorningMetrics } from "./journalCheckIns";
 import { formatLong, weekdayLong, MONTHS_TR } from "./date";
 import { buildProjectDocument } from "./projectExport";
 import type { ExportSection } from "./exportTypes";
@@ -35,11 +36,14 @@ export function buildJournalEntrySections(entries: JournalEntry[]): ExportSectio
       .filter((r) => r.label.trim())
       .map((r) => `  • ${r.label}: ${r.value == null ? "—" : `${r.value}/10`}`);
 
+    const morning = getMorningMetrics(e);
+    const evening = getEveningMetrics(e);
     const lines = [
       `Uyku: ${val(e.sleepHours, " saat")} · Kalite: ${val(e.sleepQuality, "/10")}`,
       `Yatış: ${val(e.bedtime)} · Kalkış: ${val(e.wakeTime)}`,
       e.sleepNote ? `Uyku notu: ${e.sleepNote}` : "",
-      `Ruh hali: ${val(e.mood, "/5")} · Enerji: ${val(e.energy, "/5")} · Odak: ${val(e.focus, "/5")}`,
+      `Sabah: ruh ${val(morning.mood, "/5")} · enerji ${val(morning.energy, "/5")}`,
+      `Akşam: ruh ${val(evening.mood, "/5")} · enerji ${val(evening.energy, "/5")} · odak ${val(evening.focus ?? null, "/5")}`,
       `Spor: ${val(e.sports, "/10")} · Beslenme: ${val(e.nutrition, "/10")} · Diksiyon: ${val(e.diction, "/10")}`,
       routineLines.length ? "Rutinler:" : "",
       ...routineLines,

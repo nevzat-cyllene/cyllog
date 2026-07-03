@@ -17,9 +17,25 @@ import type {
 import { DEFAULT_ROUTINES, DEFAULT_SETTINGS } from "./content";
 import { dateKey } from "./date";
 import { supabase } from "./supabase";
+import { parseUserProfile } from "./userProfile";
+import { normalizeCheckIns, syncLegacyMentalFields } from "./journalCheckIns";
+import {
+  deleteDailyLog,
+  deleteProject as deleteProjectRow,
+  insertProject,
+  listDailyLogs,
+  listProjects,
+  requireUser,
+  updateProject as updateProjectRow,
+  upsertDailyLog,
+} from "./dataScope";
 
-const STORAGE_KEY = "cyllog.v2";
+const STORAGE_KEY_PREFIX = "cyllog.v2";
 const DATA_VERSION = 2;
+
+function settingsStorageKey(userId: string | null): string {
+  return userId ? `${STORAGE_KEY_PREFIX}.${userId}` : `${STORAGE_KEY_PREFIX}.guest`;
+}
 
 const EMPTY_DATA: AppData = {
   projects: [],
@@ -89,7 +105,7 @@ function normalizeEntry(raw: Partial<JournalEntry>): JournalEntry {
           makeRoutine("Kitap okuma", null),
         ];
 
-  return {
+  return syncLegacyMentalFields({
     id: raw.id ?? uid(),
     date: raw.date ?? dateKey(),
     bedtime: raw.bedtime ?? "",
@@ -101,6 +117,7 @@ function normalizeEntry(raw: Partial<JournalEntry>): JournalEntry {
     sports: raw.sports ?? null,
     diction: raw.diction ?? null,
     nutrition: raw.nutrition ?? null,
+    checkIns: normalizeCheckIns(raw),
     mood: raw.mood ?? null,
     energy: raw.energy ?? null,
     focus: raw.focus ?? null,
@@ -111,7 +128,7 @@ function normalizeEntry(raw: Partial<JournalEntry>): JournalEntry {
     gratitude: raw.gratitude ?? "",
     createdAt: raw.createdAt ?? now,
     updatedAt: raw.updatedAt ?? now,
-  };
+  });
 }
 
 export function newProject(partial?: Partial<Project>): Project {
@@ -154,62 +171,94 @@ const DataContext = createContext<DataContextValue | null>(null);
 export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(EMPTY_DATA);
   const [loaded, setLoaded] = useState(false);
+  const [activeUserId, setActiveUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    async function loadFromSupabase() {
-      const { data: { user } } = await supabase.auth.getUser();
+    let cancelled = false;
+
+    async function loadForUser(userId: string | null) {
+      if (cancelled) return;
+
+      if (!userId) {
+        setActiveUserId(null);
+        setData({ projects: [], journal: [], settings: DEFAULT_SETTINGS, version: DATA_VERSION });
+        setLoaded(true);
+        return;
+      }
+
+      setLoaded(false);
+      setActiveUserId(userId);
 
       let projects: Project[] = [];
       let journal: JournalEntry[] = [];
 
-      if (user) {
-        const [projRes, logRes] = await Promise.all([
-          supabase.from('projects').select('*').order('created_at', { ascending: false }),
-          supabase.from('daily_logs').select('*').order('date', { ascending: false })
-        ]);
+      const [projRes, logRes] = await Promise.all([
+        listProjects(userId).order("created_at", { ascending: false }),
+        listDailyLogs(userId).order("date", { ascending: false }),
+      ]);
 
-        projects = (projRes.data || []).map(row => normalizeProject(row.metadata || {}));
-        journal = (logRes.data || []).map(row => normalizeEntry(row.metadata || {}));
+      if (projRes.error) {
+        console.error("projects load failed:", projRes.error.message);
       } else {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw) as Partial<AppData>;
-          if (parsed.projects) projects = parsed.projects.map(p => normalizeProject(p));
-          if (parsed.journal) journal = parsed.journal.map(e => normalizeEntry(e));
-        }
-      } catch (e) {}
+        projects = (projRes.data || []).map((row) => normalizeProject(row.metadata || {}));
+      }
+
+      if (logRes.error) {
+        console.error("daily_logs load failed:", logRes.error.message);
+      } else {
+        journal = (logRes.data || []).map((row) => normalizeEntry(row.metadata || {}));
       }
 
       let settings = DEFAULT_SETTINGS;
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(settingsStorageKey(userId));
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<AppData>;
           if (parsed.settings) settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
         }
-      } catch (e) {}
-
-      if (user && !settings.name.trim()) {
-        const firstName = String(user.user_metadata?.first_name ?? "");
-        const lastName = String(user.user_metadata?.last_name ?? "");
-        const fullName = [firstName, lastName].filter(Boolean).join(" ");
-        if (fullName) settings = { ...settings, name: fullName };
+      } catch {
+        /* ignore */
       }
 
-      setData({ projects, journal, settings, version: DATA_VERSION });
-      setLoaded(true);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user?.id === userId && !settings.name.trim()) {
+        const parsed = parseUserProfile(user);
+        if (parsed.fullName) settings = { ...settings, name: parsed.fullName };
+        if (parsed.avatarUrl) settings = { ...settings, avatarUrl: parsed.avatarUrl };
+      }
+
+      if (!cancelled) {
+        setData({ projects, journal, settings, version: DATA_VERSION });
+        setLoaded(true);
+      }
     }
-    loadFromSupabase();
+
+    void supabase.auth.getUser().then(({ data: { user } }) => loadForUser(user?.id ?? null));
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      void loadForUser(session?.user?.id ?? null);
+    });
+
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
-    if (loaded) {
+    if (loaded && activeUserId) {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ settings: data.settings }));
-      } catch {}
+        localStorage.setItem(
+          settingsStorageKey(activeUserId),
+          JSON.stringify({ settings: data.settings })
+        );
+      } catch {
+        /* ignore */
+      }
     }
-  }, [data.settings, loaded]);
+  }, [data.settings, loaded, activeUserId]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("light", data.settings.theme === "light");
@@ -219,20 +268,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const addProject = useCallback((partial?: Partial<Project>) => {
     const p = newProject(partial);
     setData((d) => ({ ...d, projects: [p, ...d.projects] }));
-    
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return;
-      supabase.from('projects').insert({
-        id: p.id,
-        user_id: user.id,
-        title: p.title,
-        purpose: p.pitch,
-        budget: p.budget || 0,
-        tech_architecture: p.sectionData?.tech || '',
-        metadata: p
-      }).then();
-    });
-    
+
+    void (async () => {
+      try {
+        const user = await requireUser();
+        await insertProject(user.id, {
+          id: p.id,
+          title: p.title,
+          purpose: p.pitch,
+          budget: p.budget || 0,
+          tech_architecture: p.sectionData?.tech || "",
+          metadata: p,
+        });
+      } catch (e) {
+        console.error("project insert failed:", e);
+      }
+    })();
+
     return p;
   }, []);
 
@@ -242,16 +294,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (p.id === id) {
           const newP = normalizeProject({ ...p, ...patch, updatedAt: new Date().toISOString() });
           
-          supabase.auth.getUser().then(({ data: { user } }) => {
-            if (!user) return;
-            supabase.from('projects').update({
-              title: newP.title,
-              purpose: newP.pitch,
-              budget: newP.budget || 0,
-              tech_architecture: newP.sectionData?.tech || '',
-              metadata: newP
-            }).eq('id', id).then();
-          });
+          void (async () => {
+            try {
+              const user = await requireUser();
+              await updateProjectRow(user.id, id, {
+                  title: newP.title,
+                  purpose: newP.pitch,
+                  budget: newP.budget || 0,
+                  tech_architecture: newP.sectionData?.tech || "",
+                  metadata: newP,
+                });
+            } catch (e) {
+              console.error("project update failed:", e);
+            }
+          })();
           
           return newP;
         }
@@ -263,7 +319,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const deleteProject = useCallback((id: string) => {
     setData((d) => ({ ...d, projects: d.projects.filter((p) => p.id !== id) }));
-    supabase.from('projects').delete().eq('id', id).then();
+    void (async () => {
+      try {
+        const user = await requireUser();
+        await deleteProjectRow(user.id, id);
+      } catch (e) {
+        console.error("project delete failed:", e);
+      }
+    })();
   }, []);
 
   const duplicateProject = useCallback((id: string) => {
@@ -283,18 +346,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
         updatedAt: new Date().toISOString(),
       });
       
-      supabase.auth.getUser().then(({ data: { user } }) => {
-        if (!user || !copy) return;
-        supabase.from('projects').insert({
-          id: copy.id,
-          user_id: user.id,
-          title: copy.title,
-          purpose: copy.pitch,
-          budget: copy.budget || 0,
-          tech_architecture: copy.sectionData?.tech || '',
-          metadata: copy
-        }).then();
-      });
+      void (async () => {
+        try {
+          const user = await requireUser();
+          if (!copy) return;
+          await insertProject(user.id, {
+            id: copy.id,
+            title: copy.title,
+            purpose: copy.pitch,
+            budget: copy.budget || 0,
+            tech_architecture: copy.sectionData?.tech || "",
+            metadata: copy,
+          });
+        } catch (e) {
+          console.error("project duplicate failed:", e);
+        }
+      })();
 
       return { ...d, projects: [copy, ...d.projects] };
     });
@@ -314,22 +381,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ? d.journal.map((e) => (e.id === entry.id ? stamped : e))
         : [stamped, ...d.journal];
         
-      supabase.auth.getUser().then(({ data: { user } }) => {
-        if (!user) return;
-        // Map mood text if needed, here we just save full metadata
-        supabase.from('daily_logs').upsert({
-          id: stamped.id,
-          user_id: user.id,
-          date: stamped.date,
-          sleep_hours: stamped.sleepHours || null,
-          sleep_score: stamped.sleepQuality || null,
-          sport_score: stamped.sports || null,
-          nutrition_score: stamped.nutrition || null,
-          concrete_output: stamped.tangibleOutput || false,
-          mental_notes: stamped.comment || '',
-          metadata: stamped
-        }).then();
-      });
+      void (async () => {
+        try {
+          const user = await requireUser();
+          await upsertDailyLog(user.id, {
+            id: stamped.id,
+            date: stamped.date,
+            sleep_hours: stamped.sleepHours || null,
+            sleep_score: stamped.sleepQuality || null,
+            sport_score: stamped.sports || null,
+            nutrition_score: stamped.nutrition || null,
+            concrete_output: stamped.tangibleOutput || false,
+            mental_notes: stamped.comment || "",
+            metadata: stamped,
+          });
+        } catch (e) {
+          console.error("daily_log upsert failed:", e);
+        }
+      })();
 
       return { ...d, journal };
     });
@@ -337,7 +406,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const deleteEntry = useCallback((id: string) => {
     setData((d) => ({ ...d, journal: d.journal.filter((e) => e.id !== id) }));
-    supabase.from('daily_logs').delete().eq('id', id).then();
+    void (async () => {
+      try {
+        const user = await requireUser();
+        await deleteDailyLog(user.id, id);
+      } catch (e) {
+        console.error("daily_log delete failed:", e);
+      }
+    })();
   }, []);
 
   const getEntryByDate = useCallback(

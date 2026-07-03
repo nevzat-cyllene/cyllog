@@ -14,6 +14,7 @@ import { useData } from "../lib/storage";
 import { Button, Card, Field, Input, Segmented, Select, Spinner } from "../components/ui";
 import { APP_NAME, APP_TAGLINE } from "../lib/content";
 import { supabase } from "../lib/supabase";
+import { parseUserProfile, syncOAuthProfileToSettings } from "../lib/userProfile";
 import type { GoalCadence, GoalMode, TrackingGoal } from "../lib/types";
 import { MONTHS_TR } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
@@ -36,38 +37,49 @@ export function Settings() {
     email: "",
     firstName: "",
     lastName: "",
+    avatarUrl: "",
     loading: true,
     saving: false,
     msg: "",
   });
 
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
   useEffect(() => {
     let cancelled = false;
 
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    const applyUser = (user: Parameters<typeof parseUserProfile>[0]) => {
       if (cancelled) return;
-      const firstName = String(user?.user_metadata?.first_name ?? "");
-      const lastName = String(user?.user_metadata?.last_name ?? "");
-      const fullName = [firstName, lastName].filter(Boolean).join(" ");
+      const parsed = parseUserProfile(user);
 
-      setProfile({
-        email: user?.email ?? "",
-        firstName,
-        lastName,
+      setProfile((prev) => ({
+        ...prev,
+        email: parsed.email,
+        firstName: parsed.firstName,
+        lastName: parsed.lastName,
+        avatarUrl: parsed.avatarUrl,
         loading: false,
-        saving: false,
-        msg: "",
-      });
+      }));
 
-      if (fullName && !settings.name.trim()) {
-        updateSettings({ name: fullName });
+      if (user) {
+        syncOAuthProfileToSettings(parsed, settingsRef.current, updateSettings);
       }
+    };
+
+    void supabase.auth.getUser().then(({ data: { user } }) => applyUser(user));
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      applyUser(session?.user ?? null);
     });
 
     return () => {
       cancelled = true;
+      subscription.unsubscribe();
     };
-  }, []);
+  }, [updateSettings]);
 
   const download = () => {
     const blob = new Blob([exportData()], { type: "application/json" });
@@ -141,7 +153,10 @@ export function Settings() {
       return;
     }
 
-    updateSettings({ name: [firstName, lastName].filter(Boolean).join(" ") });
+    updateSettings({
+      name: [firstName, lastName].filter(Boolean).join(" "),
+      avatarUrl: profile.avatarUrl || settings.avatarUrl,
+    });
     setProfile((p) => ({ ...p, saving: false, msg: "Profil güncellendi." }));
   };
 
@@ -157,9 +172,39 @@ export function Settings() {
 
       <Card className="p-5">
         <SectionTitle icon={<User size={16} />} title="Profil" />
+        <div className="mb-4 flex items-center gap-4">
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-line bg-canvas2">
+            {profile.avatarUrl ? (
+              <img
+                src={profile.avatarUrl}
+                alt=""
+                className="h-full w-full object-cover"
+                referrerPolicy="no-referrer"
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center text-faint">
+                <User size={28} strokeWidth={1.5} />
+              </div>
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-ink">
+              {[profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Ad soyad"}
+            </p>
+            <p className="truncate text-[12px] text-muted">{profile.loading ? "Yükleniyor..." : profile.email}</p>
+          </div>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="E-posta" hint="giriş hesabı">
             <Input value={profile.loading ? "Yükleniyor..." : profile.email} readOnly className="text-muted" />
+          </Field>
+          <Field label="Profil fotoğrafı" hint="Google / Apple hesabından">
+            <Input
+              value={profile.avatarUrl}
+              readOnly
+              className="truncate text-muted"
+              placeholder="OAuth ile girişte otomatik gelir"
+            />
           </Field>
           <Field label="Ad">
             <Input
@@ -188,6 +233,22 @@ export function Settings() {
           </Button>
           {profile.msg && <span className="text-[12px] text-muted">{profile.msg}</span>}
         </div>
+      </Card>
+
+      <Card className="p-5">
+        <SectionTitle icon={<SlidersHorizontal size={16} />} title="Günlük kotası" />
+        <p className="mb-3 text-[12.5px] leading-relaxed text-muted">
+          Varsayılan: sabah + gün sonu. Öğlen kotası öğleden sonra çöküşü olanlar için tek metrik (enerji) ekler.
+        </p>
+        <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line bg-canvas2/45 px-4 py-3">
+          <input
+            type="checkbox"
+            checked={settings.middayCheckIn ?? false}
+            onChange={(e) => updateSettings({ middayCheckIn: e.target.checked })}
+            className="h-4 w-4 rounded border-line accent-accent"
+          />
+          <span className="text-[13px] text-ink">Öğlen kısa check-in (enerji)</span>
+        </label>
       </Card>
 
       <Card className="p-5">
@@ -317,7 +378,8 @@ function buildPortableMarkdown(data: ReturnType<typeof useData>["data"]): string
   for (const e of data.journal.sort((a, b) => a.date.localeCompare(b.date))) {
     lines.push(`### ${e.date}`);
     lines.push(`- Uyku: ${e.sleepHours ?? "?"} saat | Kalite: ${e.sleepQuality ?? "?"}/10`);
-    lines.push(`- Mood: ${e.mood ?? "?"}/5 | Enerji: ${e.energy ?? "?"}/5 | Odak: ${e.focus ?? "?"}/5`);
+    lines.push(`- Sabah: mood ${e.checkIns?.morning?.mood ?? "?"}/5 | enerji ${e.checkIns?.morning?.energy ?? "?"}/5`);
+    lines.push(`- Akşam: mood ${e.checkIns?.evening?.mood ?? e.mood ?? "?"}/5 | enerji ${e.checkIns?.evening?.energy ?? e.energy ?? "?"}/5 | odak ${e.checkIns?.evening?.focus ?? e.focus ?? "?"}/5`);
     if (e.routines.length) lines.push(`- Rutinler: ${e.routines.map((r) => `${r.label}=${r.value ?? "?"}/10`).join(", ")}`);
     if (e.wins) lines.push(`- Somut çıktı: ${e.wins}`);
     if (e.comment) lines.push(`- Değerlendirme: ${e.comment}`);

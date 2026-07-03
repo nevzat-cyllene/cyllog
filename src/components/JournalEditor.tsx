@@ -5,6 +5,13 @@ import { Button, Field, Input, Modal, Select, Slider, Textarea } from "./ui";
 import { DEFAULT_ROUTINES, ENERGY_SCALE, MOOD_SCALE, ROUTINE_PRESETS, routineAccent } from "../lib/content";
 import { estimateSleep, formatLong, relativeDay } from "../lib/date";
 import { namedRoutineValue } from "../lib/insights";
+import {
+  getEveningMetrics,
+  getMiddayMetrics,
+  getMorningMetrics,
+  patchCheckIn,
+  syncLegacyMentalFields,
+} from "../lib/journalCheckIns";
 import { cn } from "../utils/cn";
 
 const FOCUS_SCALE = [
@@ -150,17 +157,30 @@ export function JournalEditor({
     if (persist) onPersistRoutine?.(clean);
   };
 
+  const morning = getMorningMetrics(draft);
+  const evening = getEveningMetrics(draft);
+  const midday = getMiddayMetrics(draft);
+
+  const patchSlot = (slot: "morning" | "evening" | "midday", patch: { mood?: number; energy?: number; focus?: number }) => {
+    setDraft((d) => (d ? patchCheckIn(d, slot, patch) : d));
+  };
+
   const save = () => {
     const sports = namedRoutineValue(draft, ["spor", "hareket", "yürüyüş", "egzersiz"]);
     const nutrition = namedRoutineValue(draft, ["beslen", "diyet", "su"]);
     const diction = namedRoutineValue(draft, ["diksiyon", "pratik"]);
-    onSave({
-      ...draft,
-      sleepHours: sleep ?? draft.sleepHours,
-      sports,
-      nutrition,
-      diction,
-    });
+    const tangible = draft.wins.trim().length > 0 ? true : draft.tangibleOutput;
+    onSave(
+      syncLegacyMentalFields({
+        ...draft,
+        sleepHours: sleep ?? draft.sleepHours,
+        sports,
+        nutrition,
+        diction,
+        tangibleOutput: tangible,
+        updatedAt: new Date().toISOString(),
+      })
+    );
     onClose();
   };
 
@@ -198,7 +218,53 @@ export function JournalEditor({
           </Field>
         </Section>
 
-        <Section title="Rutinler" hint="dinamik · 0–10">
+        <Section title="Sabah kotası" hint="uyandıktan sonra">
+          <p className="mb-3 text-[12px] leading-relaxed text-faint">
+            Dün gece uykusunun bugünkü bedelini ölçer. Sabah kaydedip çıkabilirsin; gün sonu kotasını akşam tamamlarsın.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Ruh hali</p>
+              <ScalePicker scale={MOOD_SCALE} value={morning.mood} onChange={(v) => patchSlot("morning", { mood: v })} />
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Enerji</p>
+              <ScalePicker scale={ENERGY_SCALE} value={morning.energy} onChange={(v) => patchSlot("morning", { energy: v })} />
+            </div>
+          </div>
+        </Section>
+
+        {settings.middayCheckIn && (
+          <Section title="Öğlen kotası" hint="isteğe bağlı · kısa">
+            <p className="mb-3 text-[12px] leading-relaxed text-faint">Öğleden sonra çöküşü olanlar için tek metrik. Gürültüyü sınırlamak adına yalnızca enerji.</p>
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Enerji</p>
+              <ScalePicker scale={ENERGY_SCALE} value={midday.energy} onChange={(v) => patchSlot("midday", { energy: v })} />
+            </div>
+          </Section>
+        )}
+
+        <Section title="Gün sonu kotası" hint="bugünü kapatırken">
+          <p className="mb-3 text-[12px] leading-relaxed text-faint">
+            Gün içi yürütme ve toparlanmayı ölçer. Rutinler ve notlar bu kotaya bağlıdır.
+          </p>
+          <div className="space-y-4">
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Ruh hali</p>
+              <ScalePicker scale={MOOD_SCALE} value={evening.mood} onChange={(v) => patchSlot("evening", { mood: v })} />
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Enerji</p>
+              <ScalePicker scale={ENERGY_SCALE} value={evening.energy} onChange={(v) => patchSlot("evening", { energy: v })} />
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] text-muted">Odak</p>
+              <ScalePicker scale={FOCUS_SCALE} value={evening.focus ?? null} onChange={(v) => patchSlot("evening", { focus: v })} />
+            </div>
+          </div>
+        </Section>
+
+        <Section title="Rutinler" hint="gün sonu · 0–10">
           <div className="space-y-3.5">
             {draft.routines.map((routine, index) => (
               <RoutineSlider
@@ -233,27 +299,7 @@ export function JournalEditor({
           </div>
         </Section>
 
-        <Section title="Bugünün hali">
-          <div className="space-y-4">
-            <div>
-              <p className="mb-2 text-[13px] text-muted">Ruh hali</p>
-              <ScalePicker scale={MOOD_SCALE} value={draft.mood} onChange={(v) => set("mood", v)} />
-            </div>
-            <div>
-              <p className="mb-2 text-[13px] text-muted">Enerji</p>
-              <ScalePicker scale={ENERGY_SCALE} value={draft.energy} onChange={(v) => set("energy", v)} />
-            </div>
-            <div>
-              <p className="mb-2 text-[13px] text-muted">Odak</p>
-              <ScalePicker scale={FOCUS_SCALE} value={draft.focus} onChange={(v) => set("focus", v)} />
-            </div>
-            <p className="rounded-2xl border border-line bg-canvas2/45 px-3 py-2 text-[12px] leading-relaxed text-faint">
-              “Somut çıktı” alanına bir şey yazarsan kayıt arka planda otomatik olarak çıktı üretildi diye işaretlenir.
-            </p>
-          </div>
-        </Section>
-
-        <Section title="Notlar">
+        <Section title="Notlar" hint="gün sonu">
           <div className="space-y-3">
             <Field label="Somut çıktı" hint="kısa">
               <Textarea placeholder="Bugün ele aldığım görünür 1–3 çıktı…" value={draft.wins} onChange={(e) => set("wins", e.target.value)} className="min-h-[56px]" />
