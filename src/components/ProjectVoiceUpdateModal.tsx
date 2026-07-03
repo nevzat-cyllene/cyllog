@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import type { Project, Settings } from "../lib/types";
 import { applyVoiceUpdateToProject } from "../lib/projectVoiceUpdate";
+import type { VoiceUpdateChange } from "../lib/voiceUpdateChanges";
+import { computeVoiceUpdateChanges } from "../lib/voiceUpdateChanges";
 import { buildVoiceAttachment, transcribeAudio } from "../lib/speech";
 import { useSpeechCapture } from "../hooks/useSpeechCapture";
 import { VoiceCapturePanel } from "./VoiceCapturePanel";
@@ -20,7 +22,11 @@ export function ProjectVoiceUpdateModal({
   onClose: () => void;
   project: Project;
   settings: Settings;
-  onApply: (patch: Partial<Project>, attachment?: Awaited<ReturnType<typeof buildVoiceAttachment>>) => void | Promise<void>;
+  onApply: (
+    patch: Partial<Project>,
+    attachment?: Awaited<ReturnType<typeof buildVoiceAttachment>>,
+    changes?: VoiceUpdateChange[]
+  ) => void | Promise<void>;
 }) {
   const speech = useSpeechCapture();
   const audioBlobRef = useRef<Blob | null>(null);
@@ -104,7 +110,8 @@ export function ProjectVoiceUpdateModal({
         attachment = await buildVoiceAttachment(project.id, audioBlobRef.current, result.transcript);
       }
 
-      await onApply(result.patch, attachment);
+      const changes = computeVoiceUpdateChanges(project, result.patch);
+      await onApply(result.patch, attachment, changes);
       setSummary(result.summary);
       reset();
       onClose();
