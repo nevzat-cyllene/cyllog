@@ -36,6 +36,7 @@ import { formatLong } from "../lib/date";
 import { projectCoach } from "../lib/ai";
 import { exportProject } from "../lib/exportDocument";
 import { AIPanel } from "../components/AIPanel";
+import { ProjectVoiceUpdateModal } from "../components/ProjectVoiceUpdateModal";
 import {
   Badge,
   Button,
@@ -242,6 +243,7 @@ export function ProjectDetail({
   const [expandedBudgetId, setExpandedBudgetId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [projectDeleteOpen, setProjectDeleteOpen] = useState(false);
+  const [voiceUpdateOpen, setVoiceUpdateOpen] = useState(false);
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [editingSectionName, setEditingSectionName] = useState("");
   const [newFieldName, setNewFieldName] = useState("");
@@ -578,6 +580,14 @@ export function ProjectDetail({
           )}
           <button
             type="button"
+            onClick={() => setVoiceUpdateOpen(true)}
+            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
+          >
+            <Mic size={17} strokeWidth={2} />
+            <span className="hidden sm:inline">Sesle</span>
+          </button>
+          <button
+            type="button"
             onClick={onShare}
             className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
           >
@@ -838,6 +848,20 @@ export function ProjectDetail({
           </div>
         </div>
       </Modal>
+
+      <ProjectVoiceUpdateModal
+        open={voiceUpdateOpen}
+        onClose={() => setVoiceUpdateOpen(false)}
+        project={p}
+        settings={settings}
+        onApply={async (patch, attachment) => {
+          const next: Partial<Project> = { ...patch };
+          if (attachment) {
+            next.attachments = [...p.attachments, attachment];
+          }
+          updateProject(p.id, next);
+        }}
+      />
     </div>
   );
 

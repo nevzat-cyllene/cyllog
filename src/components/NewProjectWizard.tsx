@@ -9,7 +9,6 @@ import {
   FolderPlus,
   Mic,
   Sparkles,
-  Square,
   Upload,
 } from "lucide-react";
 import type { Project, ProjectCreateMeta, ProjectType, Settings } from "../lib/types";
@@ -22,9 +21,9 @@ import {
 } from "../lib/projectImport";
 import { PROJECT_IMPORT_ACCEPT } from "../lib/extractDocumentText";
 import { hasGrok } from "../lib/ai";
-import { formatRecordingDuration, transcribeAudio } from "../lib/speech";
+import { transcribeAudio } from "../lib/speech";
 import { useSpeechCapture } from "../hooks/useSpeechCapture";
-import { LiveTranscript } from "./LiveTranscript";
+import { VoiceCapturePanel } from "./VoiceCapturePanel";
 import { PROJECT_TYPE_OPTIONS, TYPE_META } from "../lib/content";
 import { projectGuide } from "../lib/projectGuides";
 import { cn } from "../utils/cn";
@@ -353,66 +352,16 @@ export function NewProjectWizard({
               })}
             </div>
         ) : method === "voice" ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <p className="mb-3 shrink-0 text-[13px] leading-relaxed text-faint">
-              Anlatmaya başlamak için mikrofona dokun. Kayıt proje eklerine saklanır; AI türü ve bölümleri doldurur.
-            </p>
-            <div className="flex min-h-0 flex-1 flex-col gap-3">
-              <div className="flex shrink-0 flex-col items-center rounded-2xl border border-line bg-canvas2/40 px-4 py-8 sm:py-9">
-                <button
-                  type="button"
-                  onClick={() => void toggleVoice()}
-                  disabled={busy}
-                  aria-label={speech.listening ? "Kaydı durdur" : "Kaydı başlatmak için dokun"}
-                  className={cn(
-                    "grid h-20 w-20 place-items-center rounded-full border-2 transition-all duration-200 sm:h-[92px] sm:w-[92px]",
-                    speech.listening
-                      ? "border-red-500 bg-red-500 text-white shadow-[0_0_0_12px_rgba(239,68,68,.22)]"
-                      : "border-line bg-panel2 text-muted hover:border-red-400/60 hover:bg-red-500/10 hover:text-red-500"
-                  )}
-                >
-                  {speech.listening ? (
-                    <Square size={30} fill="currentColor" className="text-white" />
-                  ) : (
-                    <Mic size={34} strokeWidth={2} />
-                  )}
-                </button>
-                <p className="mt-4 text-center text-[15px] font-semibold text-ink">
-                  {speech.listening ? "Kaydı durdurmak için dokun" : "Kaydı başlatmak için dokun"}
-                </p>
-                {!speech.listening && !hasRecording && (
-                  <p className="mt-1.5 max-w-[260px] text-center text-[12px] leading-relaxed text-faint">
-                    Mikrofona dokun, fikrini anlat; bitirince tekrar dokun.
-                  </p>
-                )}
-                {speech.listening && (
-                  <p className="mt-2 flex items-center gap-2 text-[12px] font-medium text-red-500">
-                    <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-red-500" />
-                    Kayıt: {formatRecordingDuration(speech.durationMs)}
-                  </p>
-                )}
-                {hasRecording && !speech.listening && (
-                  <p className="mt-2 flex items-center gap-1.5 text-[12px] text-accent">
-                    <Check size={14} /> Ses kaydı alındı
-                  </p>
-                )}
-              </div>
-              <LiveTranscript
-                className="min-h-0 flex-1"
-                fillHeight
-                value={voiceText}
-                interim={speech.liveInterim}
-                listening={speech.listening}
-                isTranscribingChunk={speech.isTranscribingChunk}
-                onChange={(text) => {
-                  speech.markManualEdit();
-                  setVoiceText(text);
-                }}
-                placeholder="Kaydı başlattıktan sonra anlattıkların burada görünür…"
-                disabled={busy}
-              />
-            </div>
-          </div>
+          <VoiceCapturePanel
+            fillHeight
+            voiceText={voiceText}
+            onVoiceTextChange={setVoiceText}
+            speech={speech}
+            onToggleVoice={toggleVoice}
+            busy={busy}
+            hasRecording={hasRecording}
+            intro="Kayıt proje eklerine saklanır; AI türü ve bölümleri doldurur."
+          />
         ) : method === "classic" ? (
           <>
             <p className="mb-4 text-[13px] leading-relaxed text-faint">
