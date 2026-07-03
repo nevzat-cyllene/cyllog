@@ -4,7 +4,7 @@ export interface VoicePromptIdea {
   text: string;
 }
 
-/** Sesle proje eklerken dönen örnek fikirler — gerçekçi, Cyllog’un kapsamını gösterir. */
+/** Sesle proje eklerken dönen örnek fikirler — LifeOS tonu: rasyonel, yapılandırılmış, hype’sız. */
 export const VOICE_PROMPT_IDEAS: VoicePromptIdea[] = [
   {
     id: "workshop",
@@ -12,9 +12,9 @@ export const VOICE_PROMPT_IDEAS: VoicePromptIdea[] = [
     text: "Hafta sonu öğrencilerim için bir kodlama kampı yapıyorum — 2 günlük program, hangi modülleri işleyeceğiz, materyal listesi ve bütçe nasıl olsun?",
   },
   {
-    id: "saas",
-    tag: "Web yazılım",
-    text: "Küçük işletmeler stok ve siparişi Excel'de takip ediyor; basit bir web paneli istiyorum — dashboard, düşük stok uyarısı, mobil uyum ve aylık abonelik modeli.",
+    id: "research",
+    tag: "Araştırma",
+    text: "Uzaktan çalışan ekiplerde odak süresi ve toplantı yükünü inceleyen bir araştırma — hipotez, ölçüm planı, literatür taraması ve başarı kriterleri nasıl kurgulanır?",
   },
   {
     id: "writing",
@@ -22,19 +22,19 @@ export const VOICE_PROMPT_IDEAS: VoicePromptIdea[] = [
     text: "Bir makale yazacağım: yapay zekanın sınıfta öğretmenin rolünü nasıl değiştirdiği, Türkiye'deki pilot okullar ve gelecek senaryoları — giriş, üç ana bölüm ve güçlü bir sonuç.",
   },
   {
-    id: "freelance",
-    tag: "SaaS",
-    text: "Freelancer'lar için teklif ve sözleşme yönetimi düşünüyorum — müşteri pipeline'ı, otomatik PDF, e-imza ve ilk 90 günde nasıl 50 kullanıcıya ulaşırım?",
+    id: "lifeos",
+    tag: "Kişisel sistem",
+    text: "Kişisel verim sistemimi yeniden yapılandırıyorum — uyku, derin çalışma, hareket ve somut çıktı ölçümlerini tek çatıda takip etmek; hangi metrikler anlamlı olur?",
+  },
+  {
+    id: "saas",
+    tag: "Ürün",
+    text: "Küçük işletmeler stok ve siparişi Excel'de takip ediyor; basit bir panel düşünüyorum — problem tanımı, kullanıcı akışı, riskler ve ilk MVP kapsamı nasıl sınırlanır?",
   },
   {
     id: "event",
     tag: "Atölye",
     text: "15 kişilik UX tasarım workshop'u planlıyorum — sabah teori, öğleden sonra pratik, kaynak listesi, katılımcı anketi ve duyuru kanalları.",
-  },
-  {
-    id: "creator",
-    tag: "İçerik",
-    text: "YouTube'da haftalık üretkenlik serisi başlatmak istiyorum — 8–12 dakikalık format, thumbnail stili, sponsorluk planı ve ilk on video konusu.",
   },
   {
     id: "travel",
@@ -44,6 +44,6 @@ export const VOICE_PROMPT_IDEAS: VoicePromptIdea[] = [
   {
     id: "web",
     tag: "Web sitesi",
-    text: "Kişisel portfolyo sitesi yapacağım — proje vitrinleri, kısa hikâye, iletişim formu ve SEO için hangi sayfalar önce gelmeli?",
+    text: "Kişisel portfolyo sitesi yapacağım — proje vitrinleri, kısa hikâye, iletişim formu ve hangi sayfalar önce gelmeli?",
   },
 ];

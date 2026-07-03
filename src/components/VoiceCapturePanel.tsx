@@ -26,7 +26,6 @@ export function VoiceCapturePanel({
   busy: boolean;
   hasRecording: boolean;
   fillHeight?: boolean;
-  /** Canlı metin alanı ön planda; kayıt kartı kompakt */
   hero?: boolean;
   intro?: string;
   idleTitle?: string;
@@ -45,13 +44,25 @@ export function VoiceCapturePanel({
 
       <div
         className={cn(
-          "relative shrink-0 overflow-hidden rounded-3xl border bg-gradient-to-b from-panel via-panel/95 to-canvas2/70 shadow-[0_24px_70px_-36px_rgba(239,68,68,.35)]",
-          listening ? "border-red-500/35" : "border-red-500/15",
+          "relative shrink-0 overflow-hidden rounded-3xl border bg-gradient-to-b from-panel via-panel/95 to-canvas2/70 transition-colors duration-300",
+          listening
+            ? "border-red-500/30 shadow-[0_24px_70px_-36px_rgba(239,68,68,.28)]"
+            : "border-blue-500/18 shadow-[0_24px_70px_-36px_rgba(59,130,246,.32)]",
           compact ? "px-4 py-4 sm:px-5 sm:py-5" : "px-5 py-8 sm:px-6 sm:py-9"
         )}
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-red-500/[0.07] to-transparent" />
-        <div className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-rose-400/10 blur-2xl" />
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b to-transparent",
+            listening ? "from-red-500/[0.06]" : "from-blue-500/[0.07]"
+          )}
+        />
+        <div
+          className={cn(
+            "pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full blur-2xl",
+            listening ? "bg-rose-400/10" : "bg-cyan-400/10"
+          )}
+        />
 
         <div className="relative flex flex-col items-center">
           <button
@@ -63,8 +74,8 @@ export function VoiceCapturePanel({
               "relative grid place-items-center rounded-full border transition-all duration-300",
               compact ? "h-[62px] w-[62px] sm:h-[68px] sm:w-[68px]" : "h-[76px] w-[76px] sm:h-[84px] sm:w-[84px]",
               listening
-                ? "border-red-400/70 bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-[0_0_0_14px_rgba(239,68,68,.22),0_18px_40px_-12px_rgba(220,38,38,.55)]"
-                : "border-red-500/35 bg-panel2/90 text-red-500 hover:border-red-400/60 hover:bg-red-500/10 hover:shadow-[0_0_0_10px_rgba(239,68,68,.14)]"
+                ? "border-red-500/80 bg-gradient-to-br from-red-600 to-rose-700 text-white shadow-[0_0_0_16px_rgba(239,68,68,.28),0_20px_44px_-10px_rgba(185,28,28,.65)]"
+                : "border-red-500/40 bg-gradient-to-br from-red-500/15 via-panel2/95 to-rose-500/10 text-red-400 hover:border-red-400/65 hover:from-red-500/25 hover:to-rose-500/15 hover:shadow-[0_0_0_12px_rgba(239,68,68,.16)]"
             )}
           >
             {listening && (
@@ -96,7 +107,7 @@ export function VoiceCapturePanel({
             </p>
           )}
           {hasRecording && !listening && (
-            <p className="relative mt-1.5 flex items-center gap-1.5 text-[12px] text-red-400/90">
+            <p className="relative mt-1.5 flex items-center gap-1.5 text-[12px] text-red-400/85">
               <Check size={14} /> Kayıt hazır
             </p>
           )}

@@ -31,10 +31,10 @@ const BANNED_REJECT_PHRASES =
   /\b(saçma|saçmalık|saçma-sapan|aptal|gerçekçi değil|gerçekçi görünmemektedir|değerlendirilemiyor|değerlendirilememektedir|absürt)\b/i;
 
 const FALLBACK_REJECT_MESSAGES = [
-  "En son böyle bir fikri bar masasında duymuştum; üçüncü turdan sonra kimse ajandasına yazmamıştı. 🙂 Önce çözülecek gerçek bir problem seçelim.",
-  "Bu daha çok gece yarısı mesajlaşma enerjisi — proje dosyası değil. Net bir hedef koyunca yeniden konuşalım.",
-  "Fikir ilginç; ama henüz bir yol haritasına dönüşecek kadar somut değil. Bir adım geri çekilip problemi netleştirmek iyi olur.",
-  "Bunu bir festival salonunda duysam gülümserdim; yatırımcı masasında ise sessizlik olurdu. 🙂 Ciddi bir ihtiyaç ve ölçülebilir hedefle tekrar gel.",
+  "En son böyle bir fikri bir turnuva tribününde duymuştum; hakem kural kitabını açmadan önce maç bitmişti. Önce çözülecek gerçek bir problem seçelim.",
+  "Bu daha çok gece yarısı mesajlaşma enerjisi — proje dosyası değil. Net bir hedef ve ölçülebilir bir hipotezle yeniden konuşalım.",
+  "Fikir ilginç; henüz bir yol haritasına dönüşecek kadar somut değil. Bir adım geri çekilip problemi netleştirmek iyi olur.",
+  "Bunu bir festival salonunda duysam gülümserdim; yatırımcı masasında ise sessizlik olurdu. Ciddi bir ihtiyaç ve ölçülebilir hedefle tekrar gel.",
 ];
 
 export class ProjectRejectedError extends Error {
@@ -49,10 +49,7 @@ function polishRejectMessage(raw: string): string {
   if (!trimmed || BANNED_REJECT_PHRASES.test(trimmed) || trimmed.length > 340) {
     return FALLBACK_REJECT_MESSAGES[Math.floor(Math.random() * FALLBACK_REJECT_MESSAGES.length)];
   }
-  if (!/[\u{1F300}-\u{1FAFF}]/u.test(trimmed)) {
-    return `${trimmed.replace(/[.!…]+$/, "")}. 🙂`;
-  }
-  return trimmed;
+  return trimmed.replace(/\s*[🙂😅😂🤣✨🔥]+\s*$/u, "").trim();
 }
 
 function normalizeParsed(raw: Record<string, unknown>): Partial<Project> {
@@ -182,9 +179,10 @@ const GATEKEEPER_RULES = `ÖNCE CİDDİYET FİLTRESİ (zorunlu):
    - Kurumsal/itibar riski çok yüksek, saçma-sapan girişim maskesi
 2. RED durumunda:
    - importMeta.verdictSummary: Türkçe, 2-3 tam ve akıcı cümle (en fazla 300 karakter).
-   - Ton: premium danışman — kuru mizah, sinema/edebiyat tadında keskinlik (Coen, Anderson, yerli auteur diyalogları gibi); zarif, hafif tebessüm.
+   - Ton: ince, nüktedan mizah — Borges/Calvino tadında zekice, kuru; sinema diyaloğu keskinliği; asla keko veya emoji yağmuru.
+   - Mizah en fazla bir cümle; geri kalanı net ve soğukkanlı.
    - Kullanıcıya gösterilir; KABA, küfür veya aşağılayıcı dil YOK.
-   - YASAK kelimeler: saçma, saçmalık, aptal, absürt, gerçekçi değil, değerlendirilemiyor, görünmemektedir.
+   - YASAK: emoji, saçma, saçmalık, aptal, absürt, gerçekçi değil, değerlendirilemiyor, görünmemektedir.
    - Bürokratik/resmi dil YASAK. Gramer hatası YASAK.
    - Örnek ton: "Bunu en son bir turnuva tribününde duymuştum; hakem bile kural kitabını açmadı. Önce çözülecek gerçek bir problem seçelim."
    - Diğer alanları minimal bırak; title = "Değerlendirme: Red", notes = kısa gerekçe.
@@ -244,7 +242,7 @@ KABUL durumunda ek kurallar:
 - Proje türünü (type) içeriğe göre en uygun şekilde seç.
 
 TON (accept): Deneyimli danışman raporu — detaylı, yapılandırılmış, güven verici.
-TON (reject): Zarif, kuru mizah; bir cümlelik sinema/edebiyat keskinliği; proje dosyası üretme.
+TON (reject): Zarif, ince mizah — bir cümlelik nüktedan keskinlik; emoji veya hype yok; proje dosyası üretme.
 YASAK: Kullanıcıya "saçma/gerçekçi değil" gibi kaba ifadeler; ciddi iş planı yazmak; içi boş övgü.`;
 
 function buildImportPrompt(input: string, fromVoice: boolean): string {

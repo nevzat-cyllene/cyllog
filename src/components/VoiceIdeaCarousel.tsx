@@ -84,8 +84,8 @@ export function VoiceIdeaCarousel({ paused = false }: { paused?: boolean }) {
         </p>
       </div>
 
-      <p className="max-w-[260px] text-center text-[11px] leading-relaxed text-faint">
-        Sen de böyle konuş — Cyllog projeyi, bölümleri ve yapıyı senin için kurar.
+      <p className="max-w-[280px] text-center text-[11px] leading-relaxed text-faint">
+        Cyllog bunu proje dosyasına dönüştürür — amaç, ölçüm ve yapı birlikte kurulur.
       </p>
 
       <div className="flex gap-1" aria-hidden>

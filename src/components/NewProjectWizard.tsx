@@ -10,6 +10,7 @@ import {
   Mic,
   Sparkles,
   Upload,
+  X,
 } from "lucide-react";
 import type { Project, ProjectCreateMeta, ProjectType, Settings } from "../lib/types";
 import { Button, Card, Field, Input, Modal, Spinner, Textarea } from "./ui";
@@ -320,6 +321,12 @@ export function NewProjectWizard({
           </div>
         </div>
 
+        {step === "form" && rejectMessage && (
+          <div className="shrink-0 border-b border-line/50 bg-panel/98 px-6 py-3 sm:px-7 sm:py-3.5">
+            <ProjectRejectCard message={rejectMessage} onDismiss={() => setRejectMessage("")} />
+          </div>
+        )}
+
         <div
           className={cn(
             "min-h-0 flex-1 overscroll-contain px-6 sm:px-7",
@@ -464,21 +471,12 @@ export function NewProjectWizard({
             <Spinner /> {phaseLabel}
           </p>
         )}
-        {rejectMessage && !isVoiceForm && (
-          <ProjectRejectCard message={rejectMessage} className="mt-4" />
-        )}
         {displayError && !rejectMessage && (
           <p className="mt-3 text-[13px] leading-relaxed text-accent2">{displayError}</p>
         )}
         </div>
 
         {step === "form" && (
-          <>
-            {rejectMessage && isVoiceForm && (
-              <div className="shrink-0 border-t border-line/80 bg-panel px-6 py-4 sm:px-7">
-                <ProjectRejectCard message={rejectMessage} />
-              </div>
-            )}
           <div className="shrink-0 border-t border-line/80 bg-panel px-6 py-3.5 shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4">
             <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" size="md" onClick={close} disabled={busy}>
@@ -496,7 +494,6 @@ export function NewProjectWizard({
             )}
             </div>
           </div>
-          </>
         )}
 
         {step === "pick" && (
@@ -513,17 +510,35 @@ export function NewProjectWizard({
   );
 }
 
-function ProjectRejectCard({ message, className }: { message: string; className?: string }) {
+function ProjectRejectCard({
+  message,
+  className,
+  onDismiss,
+}: {
+  message: string;
+  className?: string;
+  onDismiss?: () => void;
+}) {
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-line2 bg-panel px-5 py-5 shadow-[0_22px_56px_-28px_rgba(2,8,23,.65)] ring-1 ring-white/[0.05]",
+        "relative overflow-hidden rounded-2xl border border-line2 bg-panel px-5 py-4 shadow-[0_22px_56px_-28px_rgba(2,8,23,.65)] ring-1 ring-white/[0.05] sm:py-5",
         className
       )}
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500/70 via-rose-400/60 to-amber-400/50" />
       <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-violet-500/[0.06] blur-2xl" />
-      <div className="relative flex items-start gap-4">
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-lg text-faint transition-colors hover:bg-canvas2 hover:text-ink"
+          aria-label="Uyarıyı kapat"
+        >
+          <X size={16} />
+        </button>
+      )}
+      <div className="relative flex items-start gap-4 pr-8">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-canvas2 text-[15px] font-semibold text-violet-300">
           ✦
         </span>
@@ -531,7 +546,18 @@ function ProjectRejectCard({ message, className }: { message: string; className?
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Cyllog değerlendirmesi</p>
           <p className="mt-1 text-[15px] font-semibold tracking-tight text-ink">Bu fikir henüz proje dosyasına girmedi</p>
           <p className="mt-2.5 text-[14px] leading-[1.68] text-muted sm:text-[15px] sm:leading-[1.72]">{message}</p>
-          <p className="mt-3 text-[12px] leading-relaxed text-faint">Somut bir problem ve net bir hedefle yeniden deneyebilirsin.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <p className="text-[12px] leading-relaxed text-faint">Somut bir problem ve net bir hedefle yeniden deneyebilirsin.</p>
+            {onDismiss && (
+              <button
+                type="button"
+                onClick={onDismiss}
+                className="text-[12px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+              >
+                Kapat
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
