@@ -2,11 +2,23 @@ import type { Project, ProjectType } from "./types";
 import { STATUS_META, TYPE_META } from "./content";
 import { formatLong } from "./date";
 import { projectGuide } from "./projectGuides";
+import { executionFieldDefs } from "./projectExecutionPlan";
 import type { ExportSection } from "./exportTypes";
 
 type SectionDef = { id: string; label: string };
 
+function insertExecutionSection(sections: SectionDef[]): SectionDef[] {
+  const execution: SectionDef = { id: "execution", label: "Tasarım & uygulama planı" };
+  const opsIdx = sections.findIndex((s) => s.id === "ops");
+  if (opsIdx === -1) return [...sections, execution];
+  return [...sections.slice(0, opsIdx), execution, ...sections.slice(opsIdx)];
+}
+
 function projectSectionDefs(type: ProjectType): SectionDef[] {
+  return insertExecutionSection(projectSectionDefsBase(type));
+}
+
+function projectSectionDefsBase(type: ProjectType): SectionDef[] {
   if (["saas", "app"].includes(type)) {
     return [
       { id: "vision", label: "Proje amacı" },
@@ -247,6 +259,20 @@ function buildKeyedSection(
   return exportSection(sectionLabel(project, { id: sectionId, label: defaultLabel }), subs);
 }
 
+function buildExecutionSection(project: Project): ExportSection | null {
+  const defs = executionFieldDefs(project.type);
+  const subs = [
+    ...defs
+      .map((d) => subsection(d.label, extra(project, d.key)))
+      .filter((s): s is { heading: string; lines: string[] } => !!s),
+    ...customFieldSubsections(project, "execution"),
+  ];
+  const label =
+    projectSectionDefs(project.type).find((s) => s.id === "execution")?.label ??
+    "Tasarım & uygulama planı";
+  return exportSection(sectionLabel(project, { id: "execution", label }), subs);
+}
+
 function buildOpsSection(project: Project): ExportSection | null {
   const subs = [...customFieldSubsections(project, "ops")];
 
@@ -361,6 +387,8 @@ function buildSectionExport(project: Project, section: SectionDef): ExportSectio
         { id: "message", label: "Mesaj / yaratıcı açı" },
         { id: "campaign", label: "Deneme kampanyası" },
       ]);
+    case "execution":
+      return buildExecutionSection(project);
     case "ops":
       return buildOpsSection(project);
     case "metrics":

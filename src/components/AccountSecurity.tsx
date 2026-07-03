@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Mail } from "lucide-react";
+import { CheckCircle2, Mail } from "lucide-react";
 import {
   authErrorMessage,
   authRedirectUrl,
@@ -66,7 +66,7 @@ export function AccountSecurity() {
       setPassword("");
       setConfirm("");
       setShowPasswordForm(false);
-      setMsg(account.hasEmailPassword ? "Şifren güncellendi." : "Yedek şifren kaydedildi.");
+      setMsg(account.hasEmailPassword ? "Şifren güncellendi." : "E-posta ile giriş etkinleştirildi.");
       const { data: { user } } = await supabase.auth.getUser();
       setAccount(getAuthAccountInfo(user));
     } catch (e) {
@@ -94,30 +94,30 @@ export function AccountSecurity() {
     }
   };
 
-  const loginSummary = account.oauthProviders.length
-    ? `${account.oauthProviders.map(providerLabel).join(" · ")}${account.hasEmailPassword ? " · Cyllog şifresi" : ""}`
-    : account.hasEmailPassword
-      ? "E-posta + şifre"
-      : "—";
-
   return (
     <>
       {loading ? (
         <p className="text-[13px] text-muted">Yükleniyor…</p>
       ) : (
         <>
-          <p className="mb-3 text-[12.5px] leading-relaxed text-muted">
-            Google veya Apple ile giriş yaptıysan o şifre burada saklanmaz. Cyllog için ayrı bir şifre isteğe bağlıdır — unutursan sıfırlama bağlantısı gönderebilirsin.
-          </p>
-
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-line bg-panel2 px-3 py-1 text-[12px] text-muted">
-              Giriş: <span className="font-medium text-ink">{loginSummary}</span>
-            </span>
+          <div className="space-y-2">
+            {account.oauthProviders.map((provider) => (
+              <SignInMethodRow
+                key={provider}
+                label={providerLabel(provider)}
+                status="Bağlı"
+                connected
+              />
+            ))}
+            <SignInMethodRow
+              label="E-posta + şifre"
+              status={account.hasEmailPassword ? "Aktif" : "Eklenmedi"}
+              connected={account.hasEmailPassword}
+            />
           </div>
 
           {!showPasswordForm ? (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
               <button
                 type="button"
                 onClick={() => {
@@ -127,7 +127,7 @@ export function AccountSecurity() {
                 }}
                 className="font-medium text-accent hover:underline"
               >
-                {account.hasEmailPassword ? "Şifreyi değiştir" : "Şifreni belirle"}
+                {account.hasEmailPassword ? "Şifreyi değiştir" : "E-posta şifresi ekle"}
               </button>
               {account.hasEmailPassword && (
                 <Button variant="outline" size="sm" onClick={() => void sendResetLink()} disabled={sendingReset}>
@@ -137,22 +137,29 @@ export function AccountSecurity() {
               )}
             </div>
           ) : (
-            <SetPasswordForm
-              password={password}
-              confirm={confirm}
-              onPasswordChange={setPassword}
-              onConfirmChange={setConfirm}
-              error={err}
-              saving={saving}
-              submitLabel={account.hasEmailPassword ? "Şifreyi kaydet" : "Şifreyi belirle"}
-              onSubmit={() => void setPasswordOnAccount()}
-              onCancel={() => {
-                setShowPasswordForm(false);
-                setPassword("");
-                setConfirm("");
-                setErr("");
-              }}
-            />
+            <div className="mt-4 border-t border-line/60 pt-4">
+              {!account.hasEmailPassword && (
+                <p className="mb-3 text-[12.5px] leading-relaxed text-muted">
+                  Google girişin aynen kalır. İstersen aynı e-posta ile şifreli giriş de ekleyebilirsin.
+                </p>
+              )}
+              <SetPasswordForm
+                password={password}
+                confirm={confirm}
+                onPasswordChange={setPassword}
+                onConfirmChange={setConfirm}
+                error={err}
+                saving={saving}
+                submitLabel={account.hasEmailPassword ? "Şifreyi kaydet" : "Şifre ekle"}
+                onSubmit={() => void setPasswordOnAccount()}
+                onCancel={() => {
+                  setShowPasswordForm(false);
+                  setPassword("");
+                  setConfirm("");
+                  setErr("");
+                }}
+              />
+            </div>
           )}
 
           {msg && !showPasswordForm && <p className="mt-3 text-[12px] text-good">{msg}</p>}
@@ -160,6 +167,30 @@ export function AccountSecurity() {
         </>
       )}
     </>
+  );
+}
+
+function SignInMethodRow({
+  label,
+  status,
+  connected,
+}: {
+  label: string;
+  status: string;
+  connected: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-line/70 bg-panel2/40 px-3 py-2.5">
+      <span className="text-[13px] font-medium text-ink">{label}</span>
+      <span
+        className={`inline-flex items-center gap-1 text-[12px] ${
+          connected ? "text-good" : "text-muted"
+        }`}
+      >
+        {connected && <CheckCircle2 size={13} />}
+        {status}
+      </span>
+    </div>
   );
 }
 

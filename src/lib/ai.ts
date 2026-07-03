@@ -1,4 +1,12 @@
 import type { JournalEntry, Project, RoutineUnit, Settings } from "./types";
+import {
+  buildExecutionPlanPrompt,
+  EXECUTION_PLAN_RULES,
+  executionPlanSchemaSnippet,
+  localExecutionPlanFallback,
+  mergeTechIntoExecBuild,
+  parseExecutionPlanJson,
+} from "./projectExecutionPlan";
 import type { ExperimentTrigger } from "./experiments";
 import { TRIGGER_TARGET } from "./experiments";
 import {
@@ -521,4 +529,56 @@ export async function suggestExperiment(
   } catch {
     return pickLocalExperiment(trigger);
   }
+}
+
+export async function generateExecutionPlan(
+  settings: Settings,
+  project: Project
+): Promise<Partial<Project>> {
+  const prompt =
+    `${buildExecutionPlanPrompt(project)}\n\n` +
+    `Görev: Bu proje için tasarım ve uygulama planı üret. Her fazda Amaç, Kim, Nasıl, Araçlar, Çıktı, Süre olsun.\n` +
+    `Sadece JSON döndür:\n` +
+    `{"sectionData":{${executionPlanSchemaSnippet()}}}`;
+
+  if (!hasGrok(settings)) {
+    await new Promise((r) => setTimeout(r, 300));
+    return {
+      sectionData: mergeTechIntoExecBuild({
+        ...(project.sectionData ?? {}),
+        ...localExecutionPlanFallback(project),
+      }),
+    };
+  }
+
+  try {
+    const text = await askGrok(
+      settings,
+      [{ role: "user", content: prompt }],
+      {
+        maxTokens: 3500,
+        temperature: 0.4,
+        system:
+          `Sen Cyllog proje uygulama planı uzmanısın. Türkçe, somut, uygulanabilir.\n${EXECUTION_PLAN_RULES}\nSadece geçerli JSON döndür.`,
+      }
+    );
+    const parsed = parseExecutionPlanJson(text);
+    if (parsed) {
+      return {
+        sectionData: mergeTechIntoExecBuild({
+          ...(project.sectionData ?? {}),
+          ...parsed,
+        }),
+      };
+    }
+  } catch {
+    /* fallback */
+  }
+
+  return {
+    sectionData: mergeTechIntoExecBuild({
+      ...(project.sectionData ?? {}),
+      ...localExecutionPlanFallback(project),
+    }),
+  };
 }

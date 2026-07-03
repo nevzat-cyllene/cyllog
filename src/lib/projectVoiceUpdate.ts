@@ -144,7 +144,7 @@ KURALLAR:
 - Mevcut değerli içeriği ASLA silme veya boşaltma.
 - Ses notunda geçmeyen alanları aynen koru (mevcut metni tekrar yaz).
 - Bir alan ses notuyla gelişiyorsa: okunaklı, birleşik, güncel metin yaz (gerekirse eski + yeni sentezle).
-- Yeni kilometre taşı, etiket, bütçe kalemi veya sectionData alanı eklenebilir.
+- Yeni kilometre taşı, etiket, bütçe kalemi, exec-* (tasarım planı) veya sectionData alanı eklenebilir.
 - Yapıyı bozma; alan adlarını değiştirme.
 - importMeta / verdict KULLANMA.
 - updateMeta.summary: Türkçe 1 cümle — hangi alanların güncellendiğini söyle.

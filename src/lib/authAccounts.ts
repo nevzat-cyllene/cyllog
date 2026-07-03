@@ -68,7 +68,7 @@ export function authErrorMessage(raw: string): string {
     return "E-postanı doğrulaman gerekiyor. Gelen kutunu veya spam klasörünü kontrol et.";
   }
   if (m.includes("invalid login credentials")) {
-    return "E-posta veya şifre hatalı. Google ile giriş yaptıysan Google ile devam et; Cyllog şifresi henüz belirlemediysen girişten sonra isteğe bağlı ekleyebilirsin.";
+    return "E-posta veya şifre hatalı. Google ile giriş yaptıysan Google ile devam et; e-posta şifresi için Ayarlar → Hesap ve giriş bölümünden şifre ekleyebilirsin.";
   }
   if (m.includes("user already registered")) {
     return "Bu e-posta zaten kayıtlı. Giriş yap, Google ile devam et veya şifreni sıfırla.";
@@ -79,21 +79,4 @@ export function authErrorMessage(raw: string): string {
   if (m.includes("rate limit")) return "Çok fazla deneme. Birkaç dakika sonra tekrar dene.";
   if (m.includes("signup is disabled")) return "Kayıt şu an kapalı. Yöneticiyle iletişime geç.";
   return raw;
-}
-
-export function securityPromptStorageKey(userId: string): string {
-  return `cyllog.security-setup.${userId}`;
-}
-
-export function dismissSecurityPrompt(userId: string): void {
-  localStorage.setItem(securityPromptStorageKey(userId), "1");
-}
-
-export function isSecurityPromptDismissed(userId: string): boolean {
-  return localStorage.getItem(securityPromptStorageKey(userId)) === "1";
-}
-
-export function needsBackupPassword(user: User | null | undefined): boolean {
-  const info = getAuthAccountInfo(user);
-  return info.oauthProviders.length > 0 && !info.hasEmailPassword;
 }

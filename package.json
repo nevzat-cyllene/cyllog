@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "seed:cyllene": "node scripts/seed-cyllene-flow.mjs",
     "seed:commercial-projects": "node scripts/seed-commercial-projects.mjs",
+    "backfill:execution-plans": "node scripts/backfill-execution-plans.mjs",
     "pwa:icons": "powershell -ExecutionPolicy Bypass -File scripts/make-logo-transparent.ps1; powershell -ExecutionPolicy Bypass -File scripts/generate-pwa-icons.ps1"
   },
   "dependencies": {

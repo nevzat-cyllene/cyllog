@@ -318,7 +318,7 @@ export function Settings() {
       />
 
       <Card id="account-security" className="p-5 scroll-mt-24">
-        <SectionTitle icon={<Shield size={16} />} title="Şifre ve güvenlik" />
+        <SectionTitle icon={<Shield size={16} />} title="Hesap ve giriş" />
         <AccountSecurity />
       </Card>
 

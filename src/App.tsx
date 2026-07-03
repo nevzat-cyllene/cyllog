@@ -20,7 +20,6 @@ import { Settings } from "./pages/Settings";
 import { cn } from "./utils/cn";
 import { CylleneTechLogo } from "./components/CylleneTechLogo";
 import { InstallAppHint } from "./components/InstallAppHint";
-import { SecuritySetupPrompt } from "./components/SecuritySetupPrompt";
 import { debugLog } from "./lib/debugLog";
 
 function Shell() {
@@ -218,15 +217,6 @@ function Shell() {
         onCreate={createProject}
       />
 
-      <SecuritySetupPrompt
-        onOpenSettings={() => {
-          const url = new URL(window.location.href);
-          url.searchParams.set("view", "settings");
-          url.searchParams.set("security", "1");
-          window.history.pushState({ nav: { view: "settings" } }, "", url.toString());
-          navigate("settings");
-        }}
-      />
     </div>
   );
 }

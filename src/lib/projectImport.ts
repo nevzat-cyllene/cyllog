@@ -1,6 +1,7 @@
 import type { Project, ProjectStatus, ProjectType, Settings } from "./types";
 import { hasGrok, askGrok } from "./ai";
 import { extractTextFromFile } from "./extractDocumentText";
+import { EXECUTION_PLAN_RULES, executionPlanSchemaSnippet, mergeTechIntoExecBuild } from "./projectExecutionPlan";
 
 const PROJECT_TYPES: ProjectType[] = [
   "saas", "app", "web", "product", "content", "creator", "writing", "research", "education",
@@ -108,7 +109,7 @@ function normalizeParsed(raw: Record<string, unknown>): Partial<Project> {
     tags: Array.isArray(raw.tags) ? raw.tags.map((t) => asString(t).toLowerCase()).filter(Boolean) : [],
     milestones: milestones as Project["milestones"],
     budgetItems: budgetItems as Project["budgetItems"],
-    sectionData,
+    sectionData: mergeTechIntoExecBuild(sectionData),
   };
 }
 
@@ -163,7 +164,8 @@ const PROJECT_JSON_SCHEMA = `{
     "finance-notes": "",
     "materials": "",
     "market-references": "",
-    "checklist": ""
+    "checklist": "",
+    ${executionPlanSchemaSnippet()}
   },
   "importMeta": {
     "verdict": "accept | reject",
@@ -205,7 +207,9 @@ const DEEP_ANALYSIS_RULES = `KABUL edilen projeler için DERİN ANALİZ (zorunlu
   YASAK: "5 kalem", "toplam bütçe", "diğer giderler" gibi belirsiz etiketler.
   Kullanıcı yalnızca toplam tutar söylediyse (ör. 58.000 ₺), projeye uygun 5–7 kaleme böl; tutarlar toplamı kabaca o rakama yakın olsun.
   Her amount gerçekçi tahmin; finance-notes içinde "Tahmini dağılım:" ile özetle.
-- Tüm sayısal tahminlerde "Varsayım:" veya "Tahmini:" kullan; uydurma kesin veri verme.`;
+- Tüm sayısal tahminlerde "Varsayım:" veya "Tahmini:" kullan; uydurma kesin veri verme.
+
+${EXECUTION_PLAN_RULES}`;
 
 const IMPORT_SYSTEM = `Sen Cyllog için kıdemli girişim stratejisti ve proje yapılandırma motorusun.
 ${GATEKEEPER_RULES}
@@ -240,6 +244,7 @@ KABUL durumunda ek kurallar:
 - assumptions: numaralı liste; her satırda "Varsayım:" ile başla.
 - successMetric ve sectionData["primary-metric"]: ölçülebilir KPI'lar.
 - Proje türünü (type) içeriğe göre en uygun şekilde seç.
+- exec-* alanları accept durumunda mutlaka dolsun; milestones ile uyumlu olsun.
 
 TON (accept): Deneyimli danışman raporu — detaylı, yapılandırılmış, güven verici.
 TON (reject): Zarif, ince mizah — bir cümlelik nüktedan keskinlik; emoji veya hype yok; proje dosyası üretme.
@@ -251,7 +256,7 @@ function buildImportPrompt(input: string, fromVoice: boolean): string {
 Bu metin SESLİ ANLATIM transkriptidir; dağınık, tekrarlı veya eksik olabilir.
 Ana fikri çıkar ve Cyllog proje şablonunun TÜM kritik alanlarını uzman seviyesinde doldur:
 amaç/vizyon, segment, pazar analizi (market-size, opportunity), rakip analizi (direct/indirect, differentiation, moat),
-bütçe kalemleri, pazarlama (channels, message, campaign), metrikler (primary/secondary, risk-signals), yol haritası.
+bütçe kalemleri, pazarlama (channels, message, campaign), metrikler (primary/secondary, risk-signals), yol haritası, tasarım planı (exec-*).
 Konuşmada geçmeyen ama bu proje türü için zorunlu alanları sektör bilgisiyle üret; assumptions'da belirt.
 sectionData alanlarının hiçbiri boş kalmasın.`
     : `

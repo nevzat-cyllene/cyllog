@@ -45,6 +45,13 @@ const SECTION_DATA_META: Record<string, { sectionId: string; label: string }> = 
   "market-references": { sectionId: "materials", label: "Kaynaklar" },
   materials: { sectionId: "materials", label: "Gerekli kaynaklar" },
   checklist: { sectionId: "materials", label: "Kontrol listesi" },
+  "exec-summary": { sectionId: "execution", label: "Yürütme özeti" },
+  "exec-discovery": { sectionId: "execution", label: "Keşif & araştırma" },
+  "exec-design": { sectionId: "execution", label: "Tasarım (UX/UI)" },
+  "exec-build": { sectionId: "execution", label: "Geliştirme / üretim" },
+  "exec-qa-launch": { sectionId: "execution", label: "Test & lansman" },
+  "exec-roles": { sectionId: "execution", label: "Roller & sorumluluklar" },
+  "exec-tools": { sectionId: "execution", label: "Araç envanteri" },
 };
 
 function clip(text: string, max = 320): string {

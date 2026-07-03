@@ -12,6 +12,7 @@ import {
   Eye,
   FileText,
   Image as ImageIcon,
+  Layers,
   Link2,
   Mic,
   NotebookText,
@@ -33,7 +34,7 @@ import {
 } from "../lib/content";
 import { uploadProjectFile } from "../lib/supabase";
 import { formatLong } from "../lib/date";
-import { projectCoach } from "../lib/ai";
+import { projectCoach, generateExecutionPlan } from "../lib/ai";
 import { exportProject } from "../lib/exportDocument";
 import { AIPanel } from "../components/AIPanel";
 import { ProjectVoiceUpdateModal } from "../components/ProjectVoiceUpdateModal";
@@ -60,6 +61,7 @@ import {
 } from "../components/ui";
 import { cn } from "../utils/cn";
 import { projectGuide } from "../lib/projectGuides";
+import { executionFieldDefs, isExecutionPlanEmpty } from "../lib/projectExecutionPlan";
 import { LogoMark } from "../components/Brand";
 
 interface ProjectSectionItem {
@@ -70,6 +72,17 @@ interface ProjectSectionItem {
 }
 
 type SectionId = string;
+
+function insertExecutionSection(sections: ProjectSectionItem[]): ProjectSectionItem[] {
+  const execution: ProjectSectionItem = {
+    id: "execution",
+    label: "Tasarım & uygulama planı",
+    icon: Layers,
+  };
+  const opsIdx = sections.findIndex((s) => s.id === "ops");
+  if (opsIdx === -1) return [...sections, execution];
+  return [...sections.slice(0, opsIdx), execution, ...sections.slice(opsIdx)];
+}
 
 function projectSections(type: ProjectType): ProjectSectionItem[] {
   let sections: ProjectSectionItem[] = [];
@@ -152,6 +165,7 @@ function projectSections(type: ProjectType): ProjectSectionItem[] {
     ];
   }
   
+  sections = insertExecutionSection(sections);
   sections.push({ id: "ai", label: "Cyllog Analizi", icon: Bot });
   return sections;
 }
@@ -258,6 +272,7 @@ export function ProjectDetail({
   const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [editingSectionName, setEditingSectionName] = useState("");
   const [newFieldName, setNewFieldName] = useState("");
+  const [execPlanBusy, setExecPlanBusy] = useState(false);
   const setConfirmFieldDelete = (info: { id: string; isCustom: boolean; label: string } | null) => {
     if (!info) return;
     if (info.isCustom) {
@@ -340,6 +355,20 @@ export function ProjectDetail({
   const setExtra = (key: string, value: string) =>
     set("sectionData", { ...(p.sectionData ?? {}), [key]: value });
   const doneM = p.milestones.filter((m) => m.done).length;
+
+  const handleGenerateExecutionPlan = async () => {
+    setExecPlanBusy(true);
+    try {
+      const patch = await generateExecutionPlan(settings, p);
+      if (patch.sectionData) {
+        updateProject(p.id, {
+          sectionData: { ...(p.sectionData ?? {}), ...patch.sectionData },
+        });
+      }
+    } finally {
+      setExecPlanBusy(false);
+    }
+  };
 
   const processTasks: { id: string; title: string; done: boolean }[] = Array.isArray(p.sectionData?.processTasks) ? (p.sectionData!.processTasks as any) : [];
   const hiddenSections: string[] = Array.isArray(p.sectionData?.hiddenSections) ? p.sectionData!.hiddenSections : [];
@@ -977,6 +1006,8 @@ export function ProjectDetail({
             { id: "materials", label: "Gerekli kaynaklar" },
             { id: "checklist", label: "Kontrol listesi" },
           ];
+        case "execution":
+          return executionFieldDefs(p.type).map((f) => ({ id: f.key, label: f.label }));
         case "notes":
           return [
             { id: "notes", label: "Notlar" },
@@ -1336,9 +1367,68 @@ export function ProjectDetail({
             <EditableBlock editing={editMode} fieldId="checklist" label="Kontrol listesi" value={getExtra("checklist")} placeholder="Başlamadan önce kapanması gereken maddeler…" onChange={(v) => setExtra("checklist", v)} hidden={hiddenFields.includes("checklist")} onDelete={() => setConfirmFieldDelete({ id: "checklist", isCustom: false, label: "Kontrol listesi" })} />
           </div>
         );
+      case "execution": {
+        const execFields = executionFieldDefs(p.type);
+        const planEmpty = isExecutionPlanEmpty(p.sectionData);
+        return (
+          <div className="space-y-7">
+            <div className="rounded-xl border border-line bg-panel2/40 px-4 py-3">
+              <p className="text-[13px] text-muted">
+                Zaman çizelgesi ve kilometre taşları{" "}
+                <button
+                  type="button"
+                  className="font-medium text-accent underline-offset-2 hover:underline"
+                  onClick={() => activateSection("ops")}
+                >
+                  Yol haritası
+                </button>{" "}
+                sekmesinde; burada nasıl yapılacağı (kim, araçlar, yöntem) planlanır.
+              </p>
+              <div className="mt-3">
+                <Button variant="soft" disabled={execPlanBusy} onClick={() => void handleGenerateExecutionPlan()}>
+                  {execPlanBusy ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Spinner className="h-4 w-4" />
+                      Plan oluşturuluyor…
+                    </span>
+                  ) : planEmpty ? (
+                    "Planı oluştur"
+                  ) : (
+                    "Planı yenile"
+                  )}
+                </Button>
+              </div>
+            </div>
+            {execFields.map((f) => (
+              <EditableBlock
+                key={f.key}
+                editing={editMode}
+                fieldId={f.key}
+                label={f.label}
+                value={getExtra(f.key)}
+                placeholder={f.placeholder}
+                onChange={(v) => setExtra(f.key, v)}
+                hidden={hiddenFields.includes(f.key)}
+                onDelete={() => setConfirmFieldDelete({ id: f.key, isCustom: false, label: f.label })}
+              />
+            ))}
+          </div>
+        );
+      }
       case "ops":
         return (
           <div className="space-y-7">
+            <p className="text-[13px] text-muted">
+              Ne zaman yapılacağı burada; nasıl yapılacağı{" "}
+              <button
+                type="button"
+                className="font-medium text-accent underline-offset-2 hover:underline"
+                onClick={() => activateSection("execution")}
+              >
+                Tasarım & uygulama planı
+              </button>{" "}
+              sekmesinde.
+            </p>
             {editMode && (
               <VoiceFieldWrap fieldId="status">
               <div>
