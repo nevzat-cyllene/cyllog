@@ -19,6 +19,7 @@ import { parseUserProfile, syncOAuthProfileToSettings } from "../lib/userProfile
 import type { TrackingGoal } from "../lib/types";
 import { MONTHS_TR } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
+import { AccountSecurity } from "../components/AccountSecurity";
 
 export function Settings() {
   const { data, settings, updateSettings, exportData, importData } = useData();
@@ -210,6 +211,7 @@ export function Settings() {
           </Button>
           {profile.msg && <span className="text-[12px] text-muted">{profile.msg}</span>}
         </div>
+        <AccountSecurity />
       </Card>
 
       {settings.trackingGoals.length > 0 && (

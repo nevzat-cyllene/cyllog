@@ -20,6 +20,34 @@ export function inferRoutineUnit(label: string): RoutineUnit {
   return "score";
 }
 
+export interface RoutineSliderConfig {
+  min: number;
+  max: number;
+  step: number;
+  hint: string;
+}
+
+const EXTENDED_MINUTE_LABELS = ["yürüyüş", "kitap", "okuma"];
+
+function isExtendedMinuteRoutine(label: string): boolean {
+  const l = label.toLowerCase();
+  return EXTENDED_MINUTE_LABELS.some((p) => l.includes(p));
+}
+
+export function routineSliderConfig(label: string, unit?: RoutineUnit): RoutineSliderConfig {
+  if (routineUnit(unit) !== "minutes") {
+    return { min: 0, max: 10, step: 1, hint: "0–10 öz-değerlendirme" };
+  }
+  if (isExtendedMinuteRoutine(label)) {
+    return { min: 0, max: 360, step: 30, hint: "0–6 sa · 30 dk adım · rozete tıkla" };
+  }
+  return { min: 0, max: 180, step: 15, hint: "0–3 sa · 15 dk adım · rozete tıkla" };
+}
+
+export function routineMinutesCap(label: string): number {
+  return isExtendedMinuteRoutine(label) ? 360 : 120;
+}
+
 export function formatRoutineValue(value: number, unit?: RoutineUnit): string {
   const u = routineUnit(unit);
   if (u === "minutes") {
@@ -32,9 +60,19 @@ export function formatRoutineValue(value: number, unit?: RoutineUnit): string {
   return `${value}/10`;
 }
 
-export function normalizeRoutineValue(value: number, unit?: RoutineUnit): number {
+export function clampRoutineValue(value: number, label: string, unit?: RoutineUnit): number {
+  const { min, max } = routineSliderConfig(label, unit);
+  const n = Math.round(value);
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+export function normalizeRoutineValue(value: number, unit?: RoutineUnit, label?: string): number {
   const u = routineUnit(unit);
-  if (u === "minutes") return Math.min(value / 120, 1);
+  if (u === "minutes") {
+    const cap = label ? routineMinutesCap(label) : 120;
+    return Math.min(value / cap, 1);
+  }
   return value / 10;
 }
 

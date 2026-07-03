@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Clock, Moon, Plus, Trash2, X } from "lucide-react";
 import type { JournalEntry, RoutineMetric, RoutineUnit, Settings } from "../lib/types";
 import { Button, Field, Input, Modal, Select, Slider, Textarea } from "./ui";
 import { ENERGY_SCALE, MOOD_SCALE, ROUTINE_PRESETS, presetUnitForLabel, resolveRoutineUnit, routineAccent } from "../lib/content";
 import { estimateSleep, formatLong, relativeDay } from "../lib/date";
 import { namedRoutineValue } from "../lib/insights";
-import { formatRoutineValue } from "../lib/routineUnits";
+import { clampRoutineValue, formatRoutineValue, routineSliderConfig } from "../lib/routineUnits";
 import {
   getEveningMetrics,
   getMorningMetrics,
@@ -51,6 +51,78 @@ function ScalePicker({
   );
 }
 
+function RoutineValueBadge({
+  label,
+  value,
+  unit,
+  accent,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  unit: RoutineUnit;
+  accent: string;
+  onChange: (v: number) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(value));
+  const inputRef = useRef<HTMLInputElement>(null);
+  const config = routineSliderConfig(label, unit);
+  const isMinutes = unit === "minutes";
+
+  useEffect(() => {
+    if (editing) inputRef.current?.focus();
+  }, [editing]);
+
+  const commit = () => {
+    const parsed = Number(draft);
+    onChange(clampRoutineValue(parsed, label, unit));
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <input
+        ref={inputRef}
+        type="number"
+        min={config.min}
+        max={config.max}
+        step={1}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          }
+          if (e.key === "Escape") {
+            setDraft(String(value));
+            setEditing(false);
+          }
+        }}
+        className="w-[4.5rem] rounded-full border border-accent/40 bg-panel2 px-2 py-0.5 text-center text-[12px] font-semibold text-ink outline-none ring-1 ring-accent/25"
+        aria-label={isMinutes ? "Dakika gir" : "Puan gir"}
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setDraft(String(value));
+        setEditing(true);
+      }}
+      className="rounded-full border border-line bg-panel2 px-2 py-0.5 text-[12px] font-semibold transition-colors hover:border-accent/35 hover:bg-panel"
+      style={{ color: accent }}
+      title="Net değer girmek için tıkla"
+    >
+      {formatRoutineValue(value, unit)}
+    </button>
+  );
+}
+
 function RoutineSlider({
   label,
   value,
@@ -67,21 +139,17 @@ function RoutineSlider({
   onRemove?: () => void;
 }) {
   const accent = routineAccent(index);
-  const isMinutes = unit === "minutes";
-  const min = 0;
-  const max = isMinutes ? 180 : 10;
-  const step = isMinutes ? 15 : 1;
+  const resolved = resolveRoutineUnit(label, unit);
+  const { min, max, step, hint } = routineSliderConfig(label, resolved);
   return (
     <div className="rounded-2xl border border-line bg-canvas2/55 p-3.5 shadow-soft">
       <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
         <div className="min-w-0">
           <div className="truncate font-medium text-ink">{label}</div>
-          <div className="text-[11px] text-faint">{isMinutes ? "0–180 dk · 15 dk adım" : "0–10 öz-değerlendirme"}</div>
+          <div className="text-[11px] text-faint">{hint}</div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-line bg-panel2 px-2 py-0.5 text-[12px] font-semibold" style={{ color: accent }}>
-            {formatRoutineValue(value, unit)}
-          </span>
+          <RoutineValueBadge label={label} value={value} unit={resolved} accent={accent} onChange={onChange} />
           {onRemove && (
             <button onClick={onRemove} className="rounded-lg p-1 text-faint transition-colors hover:bg-panel2 hover:text-accent2" aria-label="Rutini kaldır">
               <X size={14} />
@@ -284,21 +352,39 @@ export function JournalEditor({
           </div>
 
           <div className="mt-4 rounded-2xl border border-dashed border-line2 bg-canvas2/35 p-3.5">
-            <p className="mb-2 text-[11px] text-faint">Önerilen listeden bugüne ekle veya kendi rutinini yaz — yazdığın rutin hesabına kaydedilir.</p>
+            <p className="mb-2 text-[11px] text-faint">
+              Önerilen rutin yalnızca bugüne eklenir. Kendi yazdığın rutin ayrıca hesabına kalıcı kaydedilir — günlük kaydı alttaki Kaydet ile tamamlanır.
+            </p>
             <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-              <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-                <Select value={presetToAdd} onChange={(e) => setPresetToAdd(e.target.value)} aria-label="Önerilen rutinler">
-                  {presetOptions.length ? presetOptions.map((p) => <option key={p} value={p}>{p}</option>) : <option>Tüm rutinler eklendi</option>}
-                </Select>
-                <Button variant="outline" size="md" onClick={() => addRoutine(presetToAdd, false, presetUnitForLabel(presetToAdd))} disabled={!presetOptions.length}>
-                  <Plus size={15} /> Bugüne ekle
-                </Button>
-              </div>
+              <Select value={presetToAdd} onChange={(e) => setPresetToAdd(e.target.value)} aria-label="Önerilen rutinler">
+                {presetOptions.length ? presetOptions.map((p) => <option key={p} value={p}>{p}</option>) : <option>Tüm rutinler eklendi</option>}
+              </Select>
+              <Button variant="outline" size="md" onClick={() => addRoutine(presetToAdd, false, presetUnitForLabel(presetToAdd))} disabled={!presetOptions.length}>
+                <Plus size={15} /> Ekle
+              </Button>
             </div>
             <div className="mt-2 flex gap-2">
-              <Input value={customRoutine} onChange={(e) => setCustomRoutine(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRoutine(customRoutine, true); setCustomRoutine(""); } }} placeholder="Kendi rutinini yaz… (örn. klavye çalışması, diksiyon)" />
-              <Button variant="soft" size="md" onClick={() => { addRoutine(customRoutine, true); setCustomRoutine(""); }}>
-                <Plus size={15} /> Kaydet
+              <Input
+                value={customRoutine}
+                onChange={(e) => setCustomRoutine(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addRoutine(customRoutine, true);
+                    setCustomRoutine("");
+                  }
+                }}
+                placeholder="Kendi rutinini yaz… (örn. klavye çalışması)"
+              />
+              <Button
+                variant="soft"
+                size="md"
+                onClick={() => {
+                  addRoutine(customRoutine, true);
+                  setCustomRoutine("");
+                }}
+              >
+                <Plus size={15} /> Hesaba ekle
               </Button>
             </div>
           </div>

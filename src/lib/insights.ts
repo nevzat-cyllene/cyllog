@@ -116,7 +116,7 @@ export function routineValues(entry: JournalEntry): (number | null)[] {
 export function routineNormalizedValues(entry: JournalEntry): (number | null)[] {
   if (entry.routines?.length) {
     return entry.routines.map((r) =>
-      r.value != null ? normalizeRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit)) : null
+      r.value != null ? normalizeRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit), r.label) : null
     );
   }
   return [
@@ -149,7 +149,7 @@ export function namedRoutineNormalizedValue(entry: JournalEntry, names: string[]
   if (raw == null) return null;
   const match = (entry.routines ?? []).find((r) => hasLabel(r.label, names));
   const unit = match ? resolveRoutineUnit(match.label, match.unit) : "score";
-  return normalizeRoutineValue(raw, unit);
+  return normalizeRoutineValue(raw, unit, match?.label);
 }
 
 export interface PeriodStats {

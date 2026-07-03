@@ -1,15 +1,12 @@
 import { useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { authErrorMessage, authRedirectUrl, MIN_PASSWORD } from "../lib/authAccounts";
 import { Button, Input } from "./ui";
 import { ParticleField } from "./ParticleField";
-import { ArrowLeft, Lock, Mail } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Lock, Mail } from "lucide-react";
 
-type AuthView = "providers" | "email" | "email-sent";
-type EmailMode = "magic" | "password";
-
-function authRedirectUrl(): string {
-  return window.location.origin;
-}
+type AuthView = "providers" | "forgot-password" | "email-sent" | "reset-password";
+type EmailSentReason = "magic" | "signup" | "reset";
 
 function GoogleIcon({ className }: { className?: string }) {
   return (
@@ -29,15 +26,20 @@ function AppleIcon({ className }: { className?: string }) {
 
 export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
   const [view, setView] = useState<AuthView>("providers");
-  const [emailMode, setEmailMode] = useState<EmailMode>("magic");
+  const [emailSentReason, setEmailSentReason] = useState<EmailSentReason>("magic");
   const [registering, setRegistering] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<"google" | "apple" | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [name, setName] = useState("");
   const [surname, setSurname] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const showApple = useMemo(() => {
@@ -67,8 +69,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
     }
   };
 
-  const sendMagicLink = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendMagicLink = async () => {
     if (!email.trim()) {
       setError("E-posta adresini yaz.");
       return;
@@ -85,9 +86,10 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
         },
       });
       if (otpError) throw otpError;
+      setEmailSentReason("magic");
       setView("email-sent");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Bağlantı gönderilemedi.");
+      setError(e instanceof Error ? authErrorMessage(e.message) : "Bağlantı gönderilemedi.");
     } finally {
       setLoading(false);
     }
@@ -101,6 +103,14 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
     }
     if (registering && (!name.trim() || !surname.trim())) {
       setError("Ad ve soyad gerekli.");
+      return;
+    }
+    if (registering && password.length < MIN_PASSWORD) {
+      setError(`Şifre en az ${MIN_PASSWORD} karakter olmalı.`);
+      return;
+    }
+    if (registering && password !== confirmPassword) {
+      setError("Şifreler eşleşmiyor.");
       return;
     }
 
@@ -125,6 +135,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
           onAuthSuccess();
           return;
         }
+        setEmailSentReason("signup");
         setView("email-sent");
         return;
       }
@@ -136,20 +147,16 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
       if (signInError) throw signInError;
       onAuthSuccess();
     } catch (e) {
-      const message = e instanceof Error ? e.message : "Giriş yapılamadı.";
-      if (message.includes("Email not confirmed")) {
-        setError("E-postanı doğrulaman gerekiyor. Gelen kutunu veya spam klasörünü kontrol et.");
-      } else {
-        setError(message);
-      }
+      setError(e instanceof Error ? authErrorMessage(e.message) : "Giriş yapılamadı.");
     } finally {
       setLoading(false);
     }
   };
 
-  const sendPasswordReset = async () => {
+  const sendPasswordReset = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!email.trim()) {
-      setError("Önce e-posta adresini yaz.");
+      setError("E-posta adresini yaz.");
       return;
     }
     try {
@@ -159,13 +166,53 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
         redirectTo: authRedirectUrl(),
       });
       if (resetError) throw resetError;
+      setEmailSentReason("reset");
       setView("email-sent");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Sıfırlama bağlantısı gönderilemedi.");
+      setError(e instanceof Error ? authErrorMessage(e.message) : "Sıfırlama bağlantısı gönderilemedi.");
     } finally {
       setLoading(false);
     }
   };
+
+  const updatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < MIN_PASSWORD) {
+      setError(`Yeni şifre en az ${MIN_PASSWORD} karakter olmalı.`);
+      return;
+    }
+    if (newPassword !== newPasswordConfirm) {
+      setError("Şifreler eşleşmiyor.");
+      return;
+    }
+    try {
+      setLoading(true);
+      resetErrors();
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateError) throw updateError;
+      onAuthSuccess();
+    } catch (e) {
+      setError(e instanceof Error ? authErrorMessage(e.message) : "Şifre güncellenemedi.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const emailSentCopy =
+    emailSentReason === "reset"
+      ? {
+          title: "Sıfırlama bağlantısı gönderildi",
+          body: "Yeni şifre belirlemek için e-postandaki bağlantıya tıkla. Bağlantı tek kullanımlıktır.",
+        }
+      : emailSentReason === "signup"
+        ? {
+            title: "E-postanı doğrula",
+            body: "Hesabını aktifleştirmek için e-postandaki bağlantıya tıkla. Ardından e-posta ve şifrenle giriş yapabilirsin.",
+          }
+        : {
+            title: "Giriş bağlantısı gönderildi",
+            body: "Tek tıkla giriş için e-postandaki bağlantıya tıkla.",
+          };
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink selection:bg-accent/30">
@@ -202,14 +249,109 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                 <Mail size={28} />
               </div>
               <div>
-                <h3 className="text-xl font-semibold tracking-tight">E-postanı kontrol et</h3>
+                <h3 className="text-xl font-semibold tracking-tight">{emailSentCopy.title}</h3>
                 <p className="mt-3 text-[14px] leading-relaxed text-muted">
-                  <strong className="text-ink">{email}</strong> adresine tek tıkla giriş bağlantısı gönderdik.
+                  <strong className="text-ink">{email}</strong> adresine gönderdik. {emailSentCopy.body}
                 </p>
               </div>
               <Button variant="outline" className="w-full" onClick={() => setView("providers")}>
-                Geri dön
+                Giriş ekranına dön
               </Button>
+            </div>
+          )}
+
+          {view === "forgot-password" && (
+            <div className="animate-in fade-in duration-300">
+              <button
+                type="button"
+                onClick={() => {
+                  resetErrors();
+                  setView("providers");
+                }}
+                className="mb-6 flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
+              >
+                <ArrowLeft size={14} />
+                Giriş ekranına dön
+              </button>
+              <div className="mb-6">
+                <h2 className="text-2xl font-semibold tracking-tight">Şifremi unuttum</h2>
+                <p className="mt-2 text-[14px] leading-relaxed text-muted">
+                  Kayıtlı e-posta adresine sıfırlama bağlantısı göndeririz. Google ile giriş yaptıysan önce Google ile giriş yapıp Ayarlar'dan şifre ekleyebilirsin.
+                </p>
+              </div>
+              <form className="space-y-4" onSubmit={sendPasswordReset}>
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-muted">E-posta</label>
+                  <Input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="ornek@email.com"
+                    autoComplete="email"
+                    disabled={loading}
+                  />
+                </div>
+                {error && (
+                  <div className="rounded-xl border border-accent2/20 bg-accent2/10 p-3 text-[13px] leading-relaxed text-accent2">
+                    {error}
+                  </div>
+                )}
+                <Button type="submit" variant="primary" className="h-12 w-full text-[15px]" disabled={loading}>
+                  {loading ? "Gönderiliyor…" : "Sıfırlama bağlantısı gönder"}
+                </Button>
+              </form>
+            </div>
+          )}
+
+          {view === "reset-password" && (
+            <div className="animate-in fade-in duration-300">
+              <div className="mb-6">
+                <h2 className="text-2xl font-semibold tracking-tight">Yeni şifre belirle</h2>
+                <p className="mt-2 text-[14px] text-muted">Hesabın için güçlü bir şifre seç.</p>
+              </div>
+              <form className="space-y-4" onSubmit={updatePassword}>
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-muted">Yeni şifre</label>
+                  <div className="relative">
+                    <Input
+                      type={showNewPassword ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder={`En az ${MIN_PASSWORD} karakter`}
+                      autoComplete="new-password"
+                      disabled={loading}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-faint hover:text-ink"
+                      aria-label={showNewPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                    >
+                      {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[13px] font-medium text-muted">Şifre tekrar</label>
+                  <Input
+                    type={showNewPassword ? "text" : "password"}
+                    value={newPasswordConfirm}
+                    onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                    placeholder="Şifreyi tekrar yaz"
+                    autoComplete="new-password"
+                    disabled={loading}
+                  />
+                </div>
+                {error && (
+                  <div className="rounded-xl border border-accent2/20 bg-accent2/10 p-3 text-[13px] leading-relaxed text-accent2">
+                    {error}
+                  </div>
+                )}
+                <Button type="submit" variant="primary" className="h-12 w-full text-[15px]" disabled={loading}>
+                  {loading ? "Kaydediliyor…" : "Şifreyi kaydet"}
+                </Button>
+              </form>
             </div>
           )}
 
@@ -222,7 +364,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Hoş geldin</h2>
                 <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                  Bir dakikada başla. Hesabın yoksa otomatik oluşturulur.
+                  Google ile tek tıkla veya e-posta + şifre ile giriş yap.
                 </p>
               </div>
 
@@ -248,78 +390,23 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                     {oauthLoading === "apple" ? "Apple'a yönlendiriliyor…" : "Apple ile devam et"}
                   </button>
                 )}
-
-                <div className="relative py-2">
-                  <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
-                  <p className="relative mx-auto w-fit bg-canvas px-3 text-[12px] text-faint">veya</p>
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-12 w-full text-[14px]"
-                  onClick={() => {
-                    resetErrors();
-                    setEmailMode("magic");
-                    setRegistering(false);
-                    setView("email");
-                  }}
-                >
-                  <Mail size={16} />
-                  E-posta ile devam et
-                </Button>
               </div>
 
-              {error && (
-                <div className="mt-4 rounded-xl border border-accent2/20 bg-accent2/10 p-3 text-[13px] leading-relaxed text-accent2">
-                  {error}
-                </div>
-              )}
-
-              <p className="mt-8 flex items-start justify-center gap-2 text-center text-[12px] leading-relaxed text-faint lg:justify-start">
-                <Lock size={14} className="mt-0.5 shrink-0" />
-                Girişin uçtan uca şifreli. Günlük ve proje verilerin yalnızca senin hesabına bağlıdır.
-              </p>
-            </div>
-          )}
-
-          {view === "email" && (
-            <div className="animate-in fade-in duration-300">
-              <button
-                type="button"
-                onClick={() => {
-                  resetErrors();
-                  setView("providers");
-                }}
-                className="mb-6 flex items-center gap-1.5 text-[13px] font-medium text-muted hover:text-ink"
-              >
-                <ArrowLeft size={14} />
-                Geri
-              </button>
-
-              <div className="mb-6">
-                <h2 className="text-2xl font-semibold tracking-tight">
-                  {emailMode === "magic" ? "E-posta ile giriş" : registering ? "Hesap oluştur" : "Şifre ile giriş"}
-                </h2>
-                <p className="mt-2 text-[14px] text-muted">
-                  {emailMode === "magic"
-                    ? "Sana tek kullanımlık bir giriş bağlantısı göndeririz — şifre gerekmez."
-                    : registering
-                      ? "E-posta ve şifre ile kayıt ol."
-                      : "Kayıtlı hesabınla giriş yap."}
-                </p>
+              <div className="relative py-5">
+                <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
+                <p className="relative mx-auto w-fit bg-canvas px-3 text-[12px] text-faint">veya e-posta ile</p>
               </div>
 
-              <form className="space-y-4" onSubmit={emailMode === "magic" ? sendMagicLink : signInWithPassword}>
-                {emailMode === "password" && registering && (
+              <form className="space-y-4" onSubmit={signInWithPassword}>
+                {registering && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="mb-1.5 block text-[13px] font-medium text-muted">Ad</label>
-                      <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Adın" disabled={loading} />
+                      <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Adın" disabled={loading} autoComplete="given-name" />
                     </div>
                     <div>
                       <label className="mb-1.5 block text-[13px] font-medium text-muted">Soyad</label>
-                      <Input value={surname} onChange={(e) => setSurname(e.target.value)} placeholder="Soyadın" disabled={loading} />
+                      <Input value={surname} onChange={(e) => setSurname(e.target.value)} placeholder="Soyadın" disabled={loading} autoComplete="family-name" />
                     </div>
                   </div>
                 )}
@@ -336,15 +423,52 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                   />
                 </div>
 
-                {emailMode === "password" && (
-                  <div>
-                    <label className="mb-1.5 block text-[13px] font-medium text-muted">Şifre</label>
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label className="text-[13px] font-medium text-muted">Şifre</label>
+                    {!registering && (
+                      <button
+                        type="button"
+                        className="text-[12px] text-faint hover:text-ink"
+                        onClick={() => {
+                          resetErrors();
+                          setView("forgot-password");
+                        }}
+                      >
+                        Şifremi unuttum
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
                     <Input
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="En az 6 karakter"
+                      placeholder={registering ? `En az ${MIN_PASSWORD} karakter` : "Şifren"}
                       autoComplete={registering ? "new-password" : "current-password"}
+                      disabled={loading}
+                      className="pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-faint hover:text-ink"
+                      aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                    >
+                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
+
+                {registering && (
+                  <div>
+                    <label className="mb-1.5 block text-[13px] font-medium text-muted">Şifre tekrar</label>
+                    <Input
+                      type={showPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Şifreyi tekrar yaz"
+                      autoComplete="new-password"
                       disabled={loading}
                     />
                   </div>
@@ -357,63 +481,37 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                 )}
 
                 <Button type="submit" variant="primary" className="h-12 w-full text-[15px]" disabled={loading}>
-                  {loading
-                    ? "Gönderiliyor…"
-                    : emailMode === "magic"
-                      ? "Giriş bağlantısı gönder"
-                      : registering
-                        ? "Hesap oluştur"
-                        : "Giriş yap"}
+                  {loading ? "Bekle…" : registering ? "Hesap oluştur" : "Giriş yap"}
                 </Button>
               </form>
 
-              <div className="mt-6 space-y-3 text-center text-[13px]">
-                {emailMode === "magic" ? (
-                  <button
-                    type="button"
-                    className="text-muted hover:text-ink"
-                    onClick={() => {
-                      resetErrors();
-                      setEmailMode("password");
-                      setRegistering(false);
-                    }}
-                  >
-                    Şifre ile giriş yap
-                  </button>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="block w-full text-muted hover:text-ink"
-                      onClick={() => {
-                        resetErrors();
-                        setEmailMode("magic");
-                      }}
-                    >
-                      Şifresiz giriş bağlantısı kullan
-                    </button>
-                    <button
-                      type="button"
-                      className="text-muted hover:text-ink"
-                      onClick={() => {
-                        resetErrors();
-                        setRegistering((v) => !v);
-                      }}
-                    >
-                      {registering ? "Zaten hesabın var mı? Giriş yap" : "Hesap oluştur"}
-                    </button>
-                    {!registering && (
-                      <button
-                        type="button"
-                        className="text-faint hover:text-ink"
-                        onClick={() => void sendPasswordReset()}
-                      >
-                        Şifremi unuttum
-                      </button>
-                    )}
-                  </>
-                )}
+              <div className="mt-5 text-center text-[13px]">
+                <button
+                  type="button"
+                  className="text-muted hover:text-ink"
+                  onClick={() => {
+                    resetErrors();
+                    setRegistering((v) => !v);
+                    setConfirmPassword("");
+                  }}
+                >
+                  {registering ? "Zaten hesabın var mı? Giriş yap" : "Hesap oluştur"}
+                </button>
               </div>
+
+              <button
+                type="button"
+                className="mt-4 block w-full text-center text-[12px] text-faint hover:text-muted"
+                onClick={() => void sendMagicLink()}
+                disabled={loading}
+              >
+                Şifresiz giriş bağlantısı gönder
+              </button>
+
+              <p className="mt-8 flex items-start justify-center gap-2 text-center text-[12px] leading-relaxed text-faint lg:justify-start">
+                <Lock size={14} className="mt-0.5 shrink-0" />
+                Google ile giriş yaptıktan sonra Ayarlar'dan e-posta şifresi ekleyerek iki yöntemi birleştirebilirsin.
+              </p>
             </div>
           )}
         </div>

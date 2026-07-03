@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
 import { Auth } from "./components/Auth";
+import { PasswordRecovery } from "./components/PasswordRecovery";
+import { isRecoveryCallback } from "./lib/authAccounts";
 import { nextPersonalRoutineGoal } from "./lib/content";
 import { DataProvider, newEntry, useData } from "./lib/storage";
 import type { JournalEntry, Project, ProjectCreateMeta, View } from "./lib/types";
@@ -232,6 +234,7 @@ export default function App() {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pathname, setPathname] = useState(appPathname);
+  const [passwordRecovery, setPasswordRecovery] = useState(isRecoveryCallback);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -241,8 +244,9 @@ export default function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
     });
 
     return () => subscription.unsubscribe();
@@ -276,6 +280,16 @@ export default function App() {
 
   if (loading) {
     return <div className="min-h-screen bg-canvas grid place-items-center"><div className="animate-spin h-8 w-8 border-2 border-line2 border-t-accent rounded-full" /></div>;
+  }
+
+  if (session && passwordRecovery) {
+    return (
+      <PasswordRecovery
+        onComplete={() => {
+          setPasswordRecovery(false);
+        }}
+      />
+    );
   }
 
   if (!session) {
