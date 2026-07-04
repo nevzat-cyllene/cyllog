@@ -996,7 +996,7 @@ Object.assign(ku, {
   "footer.productOf": "Ev berhemeke {brand} e.",
   "splash.motto1": "Bipîve. Bibîne. Biryar bide.",
   "splash.motto2": "Rîtm, encam û zelalî.",
-  "splash.motto3": "Dengê ne, avahiyê bişopîne.",
+  "splash.motto3": "Ne teq û reqê, avahiyê bişopîne.",
   "status.idea": "Reşnûs",
   "status.planning": "Tê plan kirin",
   "status.building": "Çalak",

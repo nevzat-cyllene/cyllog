@@ -1305,7 +1305,7 @@ export const messages = {
   "footer.productOf": "Ev berhemeke {brand} e.",
   "splash.motto1": "Bipîve. Bibîne. Biryar bide.",
   "splash.motto2": "Rîtm, encam û zelalî.",
-  "splash.motto3": "Dengê ne, avahiyê bişopîne.",
+  "splash.motto3": "Ne teq û reqê, avahiyê bişopîne.",
   "health.missingTitle": "Profîla tenduristiyê kêm e",
   "health.missingText": "Bilindahî, kîlo û temenê xwe zêde bike; rapora dawî bar bike — ji bo energî û fokusê çarçoveya biyolojîk zêde dike.",
   "health.goProfile": "Here profîla tenduristiyê",
