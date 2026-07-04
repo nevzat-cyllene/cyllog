@@ -1,58 +1,254 @@
 <!doctype html>
-
-<html lang="tr" class="light">
-
+<html lang="tr">
   <head>
-
     <meta charset="UTF-8" />
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-
-    <meta name="description" content="Cyllog — kişisel yaşam verini, projelerini, günlük ritmini ve karar örüntülerini rasyonel biçimde yöneten modern komuta merkezi." />
-
+    <meta
+      name="description"
+      content="Cyllog — kişisel yaşam verini, projelerini, günlük ritmini ve karar örüntülerini rasyonel biçimde yöneten modern komuta merkezi."
+    />
     <meta name="application-name" content="Cyllog" />
-
-    <meta name="theme-color" content="#2563eb" />
-
+    <meta name="theme-color" content="#050816" />
     <meta name="mobile-web-app-capable" content="yes" />
-
     <meta name="apple-mobile-web-app-capable" content="yes" />
-
     <meta name="apple-mobile-web-app-title" content="Cyllog" />
-
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.webmanifest" />
-
     <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
     <title>Cyllog — Rational LifeOS</title>
-
     <style>
-
-      html { background: #050816; }
-
-      html.light { background: #eef4fb; }
-
+      /* Instant premium boot splash — matches AppSplash before React mounts */
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: #050816;
+        color: #f8fafc;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      html.light,
+      html.light body {
+        background: #eef4fb;
+        color: #081224;
+      }
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        padding: 1.5rem;
+        background: #050816;
+        box-sizing: border-box;
+      }
+      html.light #boot-splash {
+        background: #eef4fb;
+      }
+      #boot-splash::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(720px 420px at 50% 28%, rgba(96, 165, 250, 0.16), transparent 62%);
+        pointer-events: none;
+      }
+      #boot-splash::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(520px 320px at 50% 78%, rgba(129, 140, 248, 0.1), transparent 58%);
+        pointer-events: none;
+      }
+      .boot-inner {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      .boot-logo-wrap {
+        position: relative;
+        margin-bottom: 1.75rem;
+      }
+      .boot-logo-glow {
+        position: absolute;
+        inset: -28%;
+        border-radius: 9999px;
+        background: rgba(96, 165, 250, 0.15);
+        filter: blur(24px);
+        animation: bootGlow 2.8s ease-in-out infinite;
+      }
+      .boot-logo-box {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 4.5rem;
+        height: 4.5rem;
+        border-radius: 1.35rem;
+        border: 1px solid #1d2944;
+        background: rgba(13, 20, 39, 0.8);
+        box-shadow: 0 18px 48px -28px rgba(96, 165, 250, 0.55);
+        animation: bootBreathe 2.8s ease-in-out infinite;
+      }
+      html.light .boot-logo-box {
+        border-color: #d7e3f2;
+        background: rgba(255, 255, 255, 0.9);
+      }
+      .boot-logo-box img {
+        height: 26px;
+        width: auto;
+        display: block;
+        object-fit: contain;
+      }
+      .boot-name {
+        font-size: 1.75rem;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+      }
+      .boot-tag {
+        margin-top: 0.375rem;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: #5f7296;
+      }
+      html.light .boot-tag {
+        color: #7a8da7;
+      }
+      .boot-motto {
+        margin-top: 1.25rem;
+        min-height: 2.75rem;
+        max-width: 20rem;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #a3b4d4;
+      }
+      html.light .boot-motto {
+        color: #526581;
+      }
+      .boot-bar {
+        margin-top: 2rem;
+        height: 2px;
+        width: 9rem;
+        overflow: hidden;
+        border-radius: 9999px;
+        background: #1d2944;
+      }
+      html.light .boot-bar {
+        background: #d7e3f2;
+      }
+      .boot-bar > i {
+        display: block;
+        height: 100%;
+        width: 50%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, rgba(96, 165, 250, 0.3), #60a5fa, #818cf8);
+        animation: bootBar 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      @keyframes bootBreathe {
+        0%,
+        100% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.03);
+        }
+      }
+      @keyframes bootGlow {
+        0%,
+        100% {
+          opacity: 0.55;
+          transform: scale(0.92);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.06);
+        }
+      }
+      @keyframes bootBar {
+        0% {
+          transform: translateX(-120%);
+        }
+        100% {
+          transform: translateX(240%);
+        }
+      }
     </style>
-
   </head>
-
   <body>
+    <div id="root">
+      <div id="boot-splash" role="status" aria-label="Cyllog">
+        <div class="boot-inner">
+          <div class="boot-logo-wrap">
+            <div class="boot-logo-glow"></div>
+            <div class="boot-logo-box">
+              <img src="/logo-mark.png" alt="" width="80" height="26" />
+            </div>
+          </div>
+          <div class="boot-name">Cyllog</div>
+          <div class="boot-tag">Rational LifeOS</div>
+          <div class="boot-motto" id="boot-motto"></div>
+          <div class="boot-bar"><i></i></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        try {
+          var lang = localStorage.getItem("cyllog.language");
+          if (lang !== "en" && lang !== "ku" && lang !== "tr") lang = "tr";
+          var mottos = {
+            tr: [
+              "Veriyi işle, bütünü gör, şekillendir.",
+              "Ritim, çıktı ve netlik.",
+              "Gürültüyü değil, yapıyı izle.",
+            ],
+            en: [
+              "Process the data, see the whole, shape it.",
+              "Rhythm, output, clarity.",
+              "Track structure, not noise.",
+            ],
+            ku: [
+              "Daneyê bixebitîne, tevahiyê bibîne, şekil bide.",
+              "Rîtm, encam û zelalî.",
+              "Ne teq û reqê, avahiyê bişopîne.",
+            ],
+          };
+          var list = mottos[lang] || mottos.tr;
+          var el = document.getElementById("boot-motto");
+          if (el) el.textContent = list[0];
+          var i = 0;
+          setInterval(function () {
+            i = (i + 1) % list.length;
+            if (el) el.textContent = list[i];
+          }, 2400);
 
-    <div id="root"></div>
-
+          for (var k = 0; k < localStorage.length; k++) {
+            var key = localStorage.key(k);
+            if (!key || key.indexOf("cyllog.v2.") !== 0) continue;
+            var raw = localStorage.getItem(key);
+            if (!raw) continue;
+            var parsed = JSON.parse(raw);
+            var light = parsed && parsed.settings && parsed.settings.theme === "light";
+            document.documentElement.classList.toggle("light", !!light);
+            document.documentElement.classList.toggle("dark", !light);
+            break;
+          }
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
-
   </body>
-
 </html>
-
-

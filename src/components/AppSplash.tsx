@@ -47,6 +47,10 @@ export function AppSplash({
   const lang = language ?? readStoredLanguage();
   const mottos = useMemo(() => MOTTO_KEYS.map((k) => translate(lang, k)), [lang]);
   const [mottoIndex, setMottoIndex] = useState(0);
+  /** HTML boot splash already painted — skip fade-in so mobile doesn't flash a bare logo. */
+  const [seamless] = useState(
+    () => typeof document !== "undefined" && Boolean(document.getElementById("boot-splash"))
+  );
 
   useEffect(() => {
     applyStoredTheme();
@@ -74,7 +78,7 @@ export function AppSplash({
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(520px_320px_at_50%_78%,rgba(129,140,248,0.1),transparent_58%)]" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent" />
 
-      <div className="relative flex flex-col items-center text-center animate-splash-in">
+      <div className={cn("relative flex flex-col items-center text-center", !seamless && "animate-splash-in")}>
         <div className="relative mb-7">
           <div className="absolute inset-[-28%] rounded-full bg-accent/15 blur-2xl animate-splash-glow" />
           <div className="relative grid h-[4.5rem] w-[4.5rem] place-items-center rounded-[1.35rem] border border-line/70 bg-panel/80 shadow-[0_18px_48px_-28px_rgba(96,165,250,0.55)] backdrop-blur-md animate-splash-breathe">
