@@ -84,6 +84,23 @@ function insertExecutionSection(sections: ProjectSectionItem[]): ProjectSectionI
   return [...sections.slice(0, opsIdx), execution, ...sections.slice(opsIdx)];
 }
 
+const MEDIA_SECTION: ProjectSectionItem = {
+  id: "media",
+  label: "Belge & döküman",
+  icon: Paperclip,
+};
+
+/** Tüm proje tiplerinde belge / görsel / ses bölümü olsun. */
+function ensureMediaSection(sections: ProjectSectionItem[]): ProjectSectionItem[] {
+  const withLabel = sections.map((s) =>
+    s.id === "media" ? { ...s, label: MEDIA_SECTION.label, icon: MEDIA_SECTION.icon } : s
+  );
+  if (withLabel.some((s) => s.id === "media")) return withLabel;
+  const notesIdx = withLabel.findIndex((s) => s.id === "notes");
+  if (notesIdx === -1) return [...withLabel, MEDIA_SECTION];
+  return [...withLabel.slice(0, notesIdx), MEDIA_SECTION, ...withLabel.slice(notesIdx)];
+}
+
 function projectSections(type: ProjectType): ProjectSectionItem[] {
   let sections: ProjectSectionItem[] = [];
   if (["saas", "app"].includes(type)) {
@@ -166,6 +183,7 @@ function projectSections(type: ProjectType): ProjectSectionItem[] {
   }
   
   sections = insertExecutionSection(sections);
+  sections = ensureMediaSection(sections);
   sections.push({ id: "ai", label: "Cyllog Analizi", icon: Bot });
   return sections;
 }
@@ -456,11 +474,43 @@ export function ProjectDetail({
   };
 
   const showSectionList = () => {
+    if (window.history.state?.cyllogProjectSection) {
+      window.history.back();
+      return;
+    }
     setMobileReading(false);
     requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
   };
+
+  /** Mobilde bölüm okurken geri → sidebar; listede geri → projeler. */
+  const handleBack = () => {
+    const isMobile = window.matchMedia("(max-width: 1023px)").matches;
+    if (isMobile && mobileReading) {
+      showSectionList();
+      return;
+    }
+    onBack();
+  };
+
+  // Mobil bölüm görünümünde donanım/tarayıcı geri tuşu önce sidebar'a döner
+  useEffect(() => {
+    if (!mobileReading) return;
+    if (!window.matchMedia("(max-width: 1023px)").matches) return;
+
+    window.history.pushState({ cyllogProjectSection: true }, "");
+    const onPopState = () => {
+      setMobileReading(false);
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, [mobileReading]);
 
   const previewSection = (section: SectionId) => {
     if (editMode || section === activeSection) return;
@@ -587,7 +637,11 @@ export function ProjectDetail({
     setUploadState({ loading: true, msg: "Yükleniyor…" });
     try {
       const uploaded = await uploadProjectFile(file, p.id);
-      const kind: AttachmentKind = file.type.startsWith("image/") ? "image" : "document";
+      const kind: AttachmentKind = file.type.startsWith("image/")
+        ? "image"
+        : file.type.startsWith("audio/")
+          ? "audio"
+          : "document";
       set("attachments", [
         {
           id: cryptoId(),
@@ -601,6 +655,7 @@ export function ProjectDetail({
         },
         ...p.attachments,
       ]);
+      if (activeSection !== "media") activateSection("media");
       setUploadState({ loading: false, ok: true, msg: "Yüklendi ✓" });
       setTimeout(() => setUploadState({ loading: false, msg: "" }), 2600);
     } catch (e) {
@@ -617,11 +672,11 @@ export function ProjectDetail({
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleBack}
             className="flex shrink-0 items-center gap-0.5 rounded-lg py-1 pl-0.5 pr-1 text-[15px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
           >
             <ChevronLeft size={22} strokeWidth={2.25} className="-mr-0.5" />
-            <span>Projeler</span>
+            <span className="lg:inline">{mobileReading ? "Bölümler" : "Projeler"}</span>
           </button>
         </div>
         <div ref={exportRef} className="relative flex shrink-0 items-center gap-1">
@@ -656,11 +711,31 @@ export function ProjectDetail({
           <button
             type="button"
             onClick={() => setVoiceUpdateOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
+            className="relative flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
+            title="Sesle güncelle — kayıtlar Belge & döküman bölümünde"
           >
             <Mic size={17} strokeWidth={2} />
             <span className="hidden sm:inline">Sesle</span>
+            {p.attachments.filter((a) => a.kind === "audio").length > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-slate-950">
+                {p.attachments.filter((a) => a.kind === "audio").length}
+              </span>
+            )}
           </button>
+          {p.attachments.length > 0 && (
+            <button
+              type="button"
+              onClick={() => activateSection("media")}
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
+              title="Belge, görsel ve ses kayıtları"
+            >
+              <Paperclip size={17} strokeWidth={2} />
+              <span className="hidden sm:inline">Belgeler</span>
+              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-panel2 px-1 text-[10px] font-semibold text-ink">
+                {p.attachments.length}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onShare}
@@ -724,7 +799,12 @@ export function ProjectDetail({
             </div>
           )}
 
-          <aside className={cn("mt-5 pl-5 lg:-mt-[42px] lg:translate-x-6 lg:pl-0", mobileReading && "hidden lg:block")}>
+          <aside
+            className={cn(
+              "mt-5 pl-5 lg:-mt-[42px] lg:translate-x-6 lg:pl-0",
+              mobileReading && "hidden lg:block"
+            )}
+          >
             <div className="sticky top-[76px] space-y-1">
               {allSections.map((item) => {
                 const Icon = item.icon;
@@ -766,7 +846,12 @@ export function ProjectDetail({
                           onDoubleClick={(e) => e.stopPropagation()}
                         />
                       ) : (
-                        <span className="truncate">{item.label}</span>
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      )}
+                      {item.id === "media" && p.attachments.length > 0 && (
+                        <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
+                          {p.attachments.length}
+                        </span>
                       )}
                       {changedSectionIds.has(item.id) && <VoiceSectionDot />}
                     </button>
@@ -871,7 +956,11 @@ export function ProjectDetail({
 
           <div
             ref={contentRef}
-            className="relative mx-auto w-full max-w-3xl flex scroll-mt-[52px] flex-col lg:translate-x-10 lg:scroll-mt-[76px]"
+            className={cn(
+              "relative mx-auto w-full max-w-3xl flex scroll-mt-[52px] flex-col lg:translate-x-10 lg:scroll-mt-[76px]",
+              // Mobilde bölüm listesindeyken yalnızca sidebar; içerik masaüstünde her zaman
+              !mobileReading && "hidden lg:flex"
+            )}
           >
             <VoiceHighlightProvider
                 changes={activeVoiceChanges}
@@ -952,6 +1041,11 @@ export function ProjectDetail({
             setVoiceChanges(changes);
             setSeenVoiceChangeIds(new Set());
             setExpandedVoiceChangeId(changes[0].id);
+          }
+          // Ses kaydı Belge & döküman'da; metin değişiklikleri banner ile görünür
+          if (attachment) {
+            activateSection("media");
+          } else if (changes?.length) {
             jumpToVoiceChange(changes[0]);
           }
         }}
@@ -1578,9 +1672,131 @@ export function ProjectDetail({
             </VoiceFieldWrap>
           </div>
         );
-      case "media":
+      case "media": {
+        const audioItems = p.attachments.filter((a) => a.kind === "audio");
+        const imageItems = p.attachments.filter((a) => a.kind === "image");
+        const docItems = p.attachments.filter((a) => a.kind === "document");
+        const otherItems = p.attachments.filter(
+          (a) => a.kind !== "audio" && a.kind !== "image" && a.kind !== "document"
+        );
+        const removeAsset = (id: string) =>
+          set("attachments", p.attachments.filter((a) => a.id !== id));
+
         return (
-          <div className="space-y-7">
+          <div className="space-y-8">
+            <div className="rounded-xl border border-line bg-panel2/40 px-4 py-3 text-[13px] text-muted">
+              Proje görselleri, PDF’ler, bağlantılar ve <strong className="text-ink">ses kayıtları</strong> burada.
+              Üstteki <strong className="text-ink">Sesle</strong> ile kaydettiğin anlatımlar otomatik bu bölüme düşer.
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
+                  Ses kayıtları
+                  {audioItems.length > 0 && (
+                    <span className="ml-2 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-accent">
+                      {audioItems.length}
+                    </span>
+                  )}
+                </div>
+                <Button variant="soft" size="sm" onClick={() => setVoiceUpdateOpen(true)}>
+                  <Mic size={14} /> Yeni ses kaydı
+                </Button>
+              </div>
+              <div className="mt-2 divide-y divide-line border-y border-line">
+                {audioItems.length === 0 ? (
+                  <p className="py-3 text-[13px] text-faint">
+                    Henüz ses kaydı yok. Üst menüden «Sesle» ile proje güncellemesi kaydet — kayıt ve transkript burada listelenir.
+                  </p>
+                ) : (
+                  audioItems.map((asset) => (
+                    <AttachmentLine
+                      key={asset.id}
+                      asset={asset}
+                      editable={editMode}
+                      onRemove={() => removeAsset(asset.id)}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
+                Dosya yükle
+              </div>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                Görsel, PDF, Word veya sunum yükle. Dosyalar projeye kaydedilir.
+              </p>
+              <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line2 bg-canvas2/45 px-4 py-6 text-sm text-muted transition-colors hover:border-accent/35 hover:text-ink">
+                {uploadState.loading ? <Spinner className="h-4 w-4" /> : <UploadCloud size={18} />}
+                Görsel, PDF veya belge seç
+                <input
+                  type="file"
+                  accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.txt,audio/*"
+                  className="hidden"
+                  disabled={uploadState.loading}
+                  onChange={(e) => void onFileUpload(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              {uploadState.msg && (
+                <p className={cn("mt-3 text-[12px]", uploadState.ok ? "text-accent" : "text-accent2")}>
+                  {uploadState.msg}
+                </p>
+              )}
+            </div>
+
+            {imageItems.length > 0 && (
+              <div>
+                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
+                  Görseller ({imageItems.length})
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {imageItems.map((asset) => (
+                    <div key={asset.id} className="group relative overflow-hidden rounded-xl border border-line bg-canvas2/40">
+                      {asset.url ? (
+                        <a href={asset.url} target="_blank" rel="noreferrer" className="block">
+                          <img src={asset.url} alt={asset.title} className="aspect-square w-full object-cover" />
+                        </a>
+                      ) : (
+                        <div className="grid aspect-square place-items-center text-faint">
+                          <ImageIcon size={24} />
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between gap-1 px-2 py-1.5">
+                        <span className="truncate text-[11px] text-muted">{asset.title}</span>
+                        {editMode && (
+                          <button type="button" onClick={() => removeAsset(asset.id)} className="text-faint hover:text-accent2">
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
+                Belgeler {docItems.length > 0 ? `(${docItems.length})` : ""}
+              </div>
+              <div className="mt-2 divide-y divide-line border-y border-line">
+                {docItems.length === 0 ? (
+                  <p className="py-3 text-[13px] text-faint">PDF, Word veya sunum yüklediğinde burada görünür.</p>
+                ) : (
+                  docItems.map((asset) => (
+                    <AttachmentLine
+                      key={asset.id}
+                      asset={asset}
+                      editable={editMode}
+                      onRemove={() => removeAsset(asset.id)}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
+
             <div>
               <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Bağlantılar</div>
               <div className="mt-2 divide-y divide-line border-y border-line">
@@ -1624,15 +1840,15 @@ export function ProjectDetail({
 
             {editMode && (
               <div>
-                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Yeni ek</div>
+                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">URL ile ekle</div>
                 <div className="mt-2 grid gap-3 sm:grid-cols-2">
                   <Field label="Tür">
                     <Select value={newAsset.kind} onChange={(e) => setNewAsset({ ...newAsset, kind: e.target.value as AttachmentKind })}>
-                      <option value="note">Not</option>
+                      <option value="link">Link</option>
                       <option value="image">Görsel URL</option>
                       <option value="document">Belge URL</option>
                       <option value="video">Video URL</option>
-                      <option value="link">Link</option>
+                      <option value="note">Not</option>
                     </Select>
                   </Field>
                   <Field label="Başlık">
@@ -1641,10 +1857,10 @@ export function ProjectDetail({
                 </div>
                 {newAsset.kind === "note" ? (
                   <Field label="İçerik" className="mt-3">
-                    <Textarea value={newAsset.content} onChange={(e) => setNewAsset({ ...newAsset, content: e.target.value })} placeholder="Kısa proje notu, gözlem, karar gerekçesi…" className="min-h-[110px]" />
+                    <Textarea value={newAsset.content} onChange={(e) => setNewAsset({ ...newAsset, content: e.target.value })} placeholder="Kısa proje notu…" className="min-h-[110px]" />
                   </Field>
                 ) : (
-                  <Field label={newAsset.kind === "video" ? "Video URL (YouTube / Loom / Drive)" : "URL"} className="mt-3">
+                  <Field label={newAsset.kind === "video" ? "Video URL" : "URL"} className="mt-3">
                     <Input value={newAsset.url} onChange={(e) => setNewAsset({ ...newAsset, url: e.target.value })} placeholder="https://" />
                   </Field>
                 )}
@@ -1656,45 +1872,24 @@ export function ProjectDetail({
               </div>
             )}
 
-            {editMode && (
+            {otherItems.length > 0 && (
               <div>
-                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Dosya yükle</div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-                  Görsel ve belge upload Supabase üstünden yapılır. Video için dış link yaklaşımı korunur.
-                </p>
-                <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line2 bg-canvas2/45 px-4 py-5 text-sm text-muted transition-colors hover:border-accent/35 hover:text-ink">
-                  <UploadCloud size={16} /> Görsel / belge seç
-                  <input
-                    type="file"
-                    accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.txt"
-                    className="hidden"
-                    onChange={(e) => void onFileUpload(e.target.files?.[0] ?? null)}
-                  />
-                </label>
-                {uploadState.msg && (
-                  <p className={cn("mt-3 text-[12px]", uploadState.ok ? "text-accent" : "text-accent2")}>
-                    {uploadState.msg}
-                  </p>
-                )}
+                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Diğer ekler</div>
+                <div className="mt-2 divide-y divide-line border-y border-line">
+                  {otherItems.map((asset) => (
+                    <AttachmentLine
+                      key={asset.id}
+                      asset={asset}
+                      editable={editMode}
+                      onRemove={() => removeAsset(asset.id)}
+                    />
+                  ))}
+                </div>
               </div>
             )}
-
-            <div>
-              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Ekler</div>
-              <div className="mt-2 divide-y divide-line border-y border-line">
-                {p.attachments.length === 0 && <p className="py-3 text-[13px] text-faint">Henüz ek yok.</p>}
-                {p.attachments.map((asset) => (
-                  <AttachmentLine
-                    key={asset.id}
-                    asset={asset}
-                    editable={editMode}
-                    onRemove={() => set("attachments", p.attachments.filter((a) => a.id !== asset.id))}
-                  />
-                ))}
-              </div>
-            </div>
           </div>
         );
+      }
       case "notes":
         return (
           <EditableBlock
@@ -1999,7 +2194,7 @@ function sectionLabel(section: SectionId): string {
   if (section === "ops") return "Yürütme sistemi";
   if (section === "metrics") return "Metrikler";
   if (section === "materials") return "Kaynaklar & kontrol";
-  if (section === "media") return "Medya & ekler";
+  if (section === "media") return "Belge & döküman";
   if (section === "notes") return "Notlar";
   if (section === "ai") return "Cyllog yorumu";
   return "Bölüm";
@@ -2015,7 +2210,7 @@ function sectionTitle(section: SectionId, guide: ReturnType<typeof projectGuide>
   if (section === "ops") return "Yürütme sistemi";
   if (section === "metrics") return "Metrikler";
   if (section === "materials") return "Kaynaklar & kontrol";
-  if (section === "media") return "Medya & ekler";
+  if (section === "media") return "Belge & döküman";
   if (section === "notes") return "Notlar";
   return "Cyllog yorumu";
 }
@@ -2030,7 +2225,7 @@ function sectionSubtitle(section: SectionId, guide: ReturnType<typeof projectGui
   if (section === "ops") return "ilerleme, kilometre taşları, süreç panosu ve etiketler";
   if (section === "metrics") return "başarı sinyalleri ve risk göstergeleri";
   if (section === "materials") return "hazırlık listesi, rezervasyon, kaynak ve kontrol";
-  if (section === "media") return "bağlantılar, notlar, görseller, belgeler";
+  if (section === "media") return "ses kayıtları, görseller, PDF ve bağlantılar";
   if (section === "notes") return "karar gerekçesi, sahadan gözlem, ek düşünceler";
   return "kayıttan türetilen ikinci bakış";
 }

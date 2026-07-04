@@ -14,8 +14,17 @@ function insertExecutionSection(sections: SectionDef[]): SectionDef[] {
   return [...sections.slice(0, opsIdx), execution, ...sections.slice(opsIdx)];
 }
 
+function ensureMediaSection(sections: SectionDef[]): SectionDef[] {
+  const media: SectionDef = { id: "media", label: "Belge & döküman" };
+  const withLabel = sections.map((s) => (s.id === "media" ? media : s));
+  if (withLabel.some((s) => s.id === "media")) return withLabel;
+  const notesIdx = withLabel.findIndex((s) => s.id === "notes");
+  if (notesIdx === -1) return [...withLabel, media];
+  return [...withLabel.slice(0, notesIdx), media, ...withLabel.slice(notesIdx)];
+}
+
 function projectSectionDefs(type: ProjectType): SectionDef[] {
-  return insertExecutionSection(projectSectionDefsBase(type));
+  return ensureMediaSection(insertExecutionSection(projectSectionDefsBase(type)));
 }
 
 function projectSectionDefsBase(type: ProjectType): SectionDef[] {
@@ -41,7 +50,6 @@ function projectSectionDefsBase(type: ProjectType): SectionDef[] {
       { id: "finance", label: "Bütçe" },
       { id: "ops", label: "Sayfa planı" },
       { id: "metrics", label: "Dönüşüm metrikleri" },
-      { id: "media", label: "Ekler" },
       { id: "notes", label: "Notlar" },
     ];
   }
@@ -54,7 +62,6 @@ function projectSectionDefsBase(type: ProjectType): SectionDef[] {
       { id: "marketing", label: "Yayın & tanıtım" },
       { id: "materials", label: "Kaynakça & araştırma" },
       { id: "metrics", label: "Yazım ritmi & hedefler" },
-      { id: "media", label: "Ekler" },
       { id: "notes", label: "Notlar" },
     ];
   }
@@ -66,7 +73,6 @@ function projectSectionDefsBase(type: ProjectType): SectionDef[] {
       { id: "finance", label: "Gelir / sponsor" },
       { id: "ops", label: "İçerik takvimi" },
       { id: "metrics", label: "Performans" },
-      { id: "media", label: "Ekler" },
       { id: "notes", label: "Notlar" },
     ];
   }
@@ -98,7 +104,6 @@ function projectSectionDefsBase(type: ProjectType): SectionDef[] {
     { id: "segment", label: "Bağlam" },
     { id: "finance", label: "Bütçe" },
     { id: "ops", label: "Yürütme" },
-    { id: "media", label: "Ekler" },
     { id: "notes", label: "Notlar" },
   ];
 }
@@ -329,7 +334,8 @@ function buildMediaSection(project: Project): ExportSection | null {
     });
   }
 
-  const label = projectSectionDefs(project.type).find((s) => s.id === "media")?.label ?? "Ekler";
+  const label =
+    projectSectionDefs(project.type).find((s) => s.id === "media")?.label ?? "Belge & döküman";
   return exportSection(sectionLabel(project, { id: "media", label }), subs);
 }
 
