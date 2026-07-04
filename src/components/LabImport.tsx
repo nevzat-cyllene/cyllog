@@ -40,9 +40,10 @@ const LAB_EXT = new Set(["pdf", "doc", "docx", "txt", "md", "rtf"]);
 const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff"]);
 
 function bandTone(band: ReturnType<typeof evaluateBand>): string {
-  if (band === "low" || band === "high") return "text-red-400";
-  if (band === "lowNormal" || band === "highNormal") return "text-amber-400";
-  if (band === "normal") return "text-emerald-400";
+  // Use ink-adjacent tones that stay readable on both light and dark panels.
+  if (band === "low" || band === "high") return "font-semibold text-accent2";
+  if (band === "lowNormal" || band === "highNormal") return "font-semibold text-muted";
+  if (band === "normal") return "font-medium text-muted";
   return "text-faint";
 }
 
@@ -351,7 +352,7 @@ export function LabImport({
                 className={cn(
                   "rounded-xl border px-3 py-2.5 text-[13px]",
                   phase === "saved"
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    ? "border-accent/30 bg-accent/10 text-ink"
                     : phase === "done"
                       ? "border-violet/30 bg-violet/10 text-ink"
                       : "border-line bg-canvas2/40 text-muted"
@@ -359,7 +360,7 @@ export function LabImport({
               >
                 <div className="flex items-start gap-2">
                   {busy && <Spinner className="mt-0.5 h-4 w-4 shrink-0" />}
-                  {phase === "saved" && <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />}
+                  {phase === "saved" && <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-accent" />}
                   <div>
                     <p>{status || "İşleniyor…"}</p>
                     {fileName && phase !== "saved" && (
@@ -381,24 +382,24 @@ export function LabImport({
                 </Field>
 
                 {flags.length > 0 && (
-                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-[12.5px] text-ink">
-                    <p className="font-semibold text-amber-100">{t("lab.flagsTitle", { n: flags.length })}</p>
-                    <p className="mt-1.5 leading-relaxed text-amber-100/85">{t("lab.flagsIntro")}</p>
+                  <div className="rounded-xl border border-line2 bg-panel2 px-3.5 py-3 text-[12.5px] text-ink shadow-soft">
+                    <p className="font-semibold text-ink">{t("lab.flagsTitle", { n: flags.length })}</p>
+                    <p className="mt-1.5 leading-relaxed text-muted">{t("lab.flagsIntro")}</p>
                     {outFlags.length > 0 && (
                       <div className="mt-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-red-300/90">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-accent2">
                           {t("lab.flagsOutTitle")}
                         </p>
                         <ul className="mt-1.5 space-y-1.5">
                           {outFlags.map((row) => (
                             <li
                               key={`out-${row.name}`}
-                              className="rounded-lg border border-red-400/20 bg-red-500/10 px-2.5 py-1.5 text-[12px]"
+                              className="rounded-lg border border-accent2/25 bg-canvas2 px-2.5 py-1.5 text-[12px]"
                             >
                               <span className="font-medium text-ink">
                                 {row.name}: {row.value} {row.unit}
                               </span>
-                              <span className="mt-0.5 block text-[11px] text-red-200/90">
+                              <span className="mt-0.5 block text-[11px] text-muted">
                                 {t(bandExplainKey(row.band))}
                               </span>
                             </li>
@@ -408,19 +409,19 @@ export function LabImport({
                     )}
                     {borderFlags.length > 0 && (
                       <div className="mt-3">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-200/90">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
                           {t("lab.flagsBorderTitle")}
                         </p>
                         <ul className="mt-1.5 space-y-1.5">
                           {borderFlags.map((row) => (
                             <li
                               key={`border-${row.name}`}
-                              className="rounded-lg border border-amber-400/20 bg-amber-500/10 px-2.5 py-1.5 text-[12px]"
+                              className="rounded-lg border border-line bg-canvas2 px-2.5 py-1.5 text-[12px]"
                             >
                               <span className="font-medium text-ink">
                                 {row.name}: {row.value} {row.unit}
                               </span>
-                              <span className="mt-0.5 block text-[11px] text-amber-100/85">
+                              <span className="mt-0.5 block text-[11px] text-muted">
                                 {t(bandExplainKey(row.band))}
                               </span>
                             </li>
@@ -428,12 +429,12 @@ export function LabImport({
                         </ul>
                       </div>
                     )}
-                    <p className="mt-3 text-[11px] leading-relaxed text-amber-100/75">{t("lab.flagsFooter")}</p>
+                    <p className="mt-3 text-[11px] leading-relaxed text-faint">{t("lab.flagsFooter")}</p>
                   </div>
                 )}
 
                 {flags.length === 0 && (
-                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-200/90">
+                  <div className="rounded-xl border border-line2 bg-panel2 px-3 py-2 text-[12px] text-muted">
                     {t("lab.allInRange")}
                   </div>
                 )}
@@ -514,9 +515,9 @@ export function LabImport({
             {phase === "saved" && (
               <div
                 ref={successRef}
-                className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-5 text-center"
+                className="rounded-2xl border border-line2 bg-panel2 px-4 py-5 text-center shadow-soft"
               >
-                <CheckCircle2 size={36} className="mx-auto text-emerald-400" />
+                <CheckCircle2 size={36} className="mx-auto text-accent" />
                 <p className="mt-3 text-base font-semibold text-ink">{t("lab.savedTitle")}</p>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
                   {t("lab.savedBody", { n: draft.length, date: reportDate })}

@@ -287,9 +287,9 @@ export function Settings() {
           </div>
 
           {labFlash && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-[13px] text-ink animate-rise">
-              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" />
-              <p className="leading-relaxed">{labFlash}</p>
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-line2 bg-panel2 px-3.5 py-3 text-[13px] text-ink animate-rise shadow-soft">
+              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-accent" />
+              <p className="leading-relaxed text-muted">{labFlash}</p>
             </div>
           )}
 
@@ -309,7 +309,7 @@ export function Settings() {
                       key={report.id}
                       className={cn(
                         "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3",
-                        isOld ? "border-amber-500/30 bg-amber-500/5" : "border-line/70 bg-panel2/40"
+                        isOld ? "border-line2 bg-canvas2" : "border-line/70 bg-panel2/40"
                       )}
                     >
                       <div className="min-w-0">
@@ -318,7 +318,7 @@ export function Settings() {
                             {t("settings.labDateLabel")}: {report.date}
                           </p>
                           {isOld && (
-                            <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-100">
+                            <span className="rounded-full border border-line2 bg-panel2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted">
                               {t("settings.labOld")}
                             </span>
                           )}
