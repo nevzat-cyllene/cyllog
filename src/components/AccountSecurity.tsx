@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, KeyRound, Mail, Shield } from "lucide-react";
+import { CheckCircle2, KeyRound, Mail, Shield, User } from "lucide-react";
 import {
   authErrorMessage,
   authRedirectUrl,
@@ -9,15 +9,27 @@ import {
   type AuthProviderId,
 } from "../lib/authAccounts";
 import { supabase } from "../lib/supabase";
+import { parseUserProfile, type ParsedUserProfile } from "../lib/userProfile";
+import { useData } from "../lib/storage";
 import { SetPasswordForm } from "./SetPasswordForm";
 import { Button, Spinner } from "./ui";
 import { useI18n } from "../lib/i18n/I18nContext";
 
 type Panel = "idle" | "addPassword" | "changePassword";
 
+const EMPTY_PROFILE: ParsedUserProfile = {
+  email: "",
+  firstName: "",
+  lastName: "",
+  fullName: "",
+  avatarUrl: "",
+};
+
 export function AccountSecurity() {
   const { t } = useI18n();
+  const { settings } = useData();
   const [account, setAccount] = useState(() => getAuthAccountInfo(null));
+  const [profile, setProfile] = useState<ParsedUserProfile>(EMPTY_PROFILE);
   const [loading, setLoading] = useState(true);
   const [panel, setPanel] = useState<Panel>("idle");
   const [password, setPassword] = useState("");
@@ -34,6 +46,7 @@ export function AccountSecurity() {
     const load = async (user: Parameters<typeof getAuthAccountInfo>[0]) => {
       if (cancelled) return;
       setAccount(getAuthAccountInfo(user));
+      setProfile(parseUserProfile(user));
       setLoading(false);
     };
 
@@ -48,6 +61,14 @@ export function AccountSecurity() {
       subscription.unsubscribe();
     };
   }, []);
+
+  const displayName =
+    profile.fullName ||
+    [profile.firstName, profile.lastName].filter(Boolean).join(" ") ||
+    settings.name.trim() ||
+    t("account.unnamed");
+  const avatarUrl = profile.avatarUrl || settings.avatarUrl || "";
+  const email = profile.email || account.email;
 
   const closePanel = () => {
     setPanel("idle");
@@ -124,28 +145,62 @@ export function AccountSecurity() {
     <div className="space-y-5">
       <p className="text-[12.5px] leading-relaxed text-muted">{t("account.intro")}</p>
 
-      <div className="space-y-2">
-        {account.oauthProviders.map((provider) => (
-          <SignInMethodRow
-            key={provider}
-            label={providerLabel(provider)}
-            status={t("account.statusLinked")}
-            connected
-          />
-        ))}
-        <SignInMethodRow
-          label={t("account.emailPassword")}
-          status={account.hasEmailPassword ? t("account.statusActive") : t("account.statusNotAdded")}
-          connected={account.hasEmailPassword}
-        />
+      {/* Identity — market standard (Google / Apple / Notion account panels) */}
+      <div className="flex items-center gap-4 rounded-2xl border border-line/70 bg-panel2/40 px-4 py-3.5">
+        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-line bg-canvas2">
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt=""
+              className="h-full w-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="grid h-full w-full place-items-center text-faint">
+              <User size={26} strokeWidth={1.5} />
+            </div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold tracking-tight text-ink">{displayName}</p>
+          {email && (
+            <p className="mt-0.5 truncate text-[13px]">
+              <a href={`mailto:${email}`} className="font-medium text-accent hover:underline">
+                {email}
+              </a>
+            </p>
+          )}
+          {(profile.firstName || profile.lastName) && (
+            <p className="mt-1 text-[12px] text-faint">
+              {t("account.nameLine", {
+                first: profile.firstName || "—",
+                last: profile.lastName || "—",
+              })}
+            </p>
+          )}
+        </div>
       </div>
 
-      {account.email && (
-        <p className="text-[12px] text-faint">
-          {t("account.signedInAs")}{" "}
-          <span className="font-medium text-muted">{account.email}</span>
+      <div>
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">
+          {t("account.signInMethods")}
         </p>
-      )}
+        <div className="space-y-2">
+          {account.oauthProviders.map((provider) => (
+            <SignInMethodRow
+              key={provider}
+              label={providerLabel(provider)}
+              status={t("account.statusLinked")}
+              connected
+            />
+          ))}
+          <SignInMethodRow
+            label={t("account.emailPassword")}
+            status={account.hasEmailPassword ? t("account.statusActive") : t("account.statusNotAdded")}
+            connected={account.hasEmailPassword}
+          />
+        </div>
+      </div>
 
       {/* Default: actions only — no password fields */}
       {panel === "idle" && (
