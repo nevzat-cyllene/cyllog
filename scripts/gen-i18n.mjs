@@ -71,7 +71,7 @@ const tr = {
   "dash.hero1": "Girdi, ritim ve çıktı izini",
   "dash.hero2": "aynı çalışma yüzeyinde birleştir.",
   "dash.heroSub":
-    "Cyllog; günlük kayıtlarını, rutinlerini ve projelerini aynı sakin yüzeyde tutar. Yeterli iz biriktikçe tekrar eden yapıların nerede sonuç verdiğini, neyin işe yaradığını ve hangi kararların etki bıraktığını daha net gösterir.",
+    "Cyllog; günlük kayıtlarını, rutinlerini ve projelerini merkezi bir sistemde toplar. Yeterli iz biriktikçe tekrar eden yapıların nerede sonuç verdiğini, neyin işe yaradığını ve hangi kararların etki bıraktığını daha net gösterir.",
   "dash.todaySurface": "Bugünün yüzeyi",
   "dash.recorded": "kayıtlı",
   "dash.open": "açık",
@@ -556,7 +556,7 @@ const en = {
   "dash.hero1": "Merge input, rhythm, and output trails",
   "dash.hero2": "on one work surface.",
   "dash.heroSub":
-    "Cyllog keeps your journal, routines, and projects on one calm surface. As traces accumulate, it shows more clearly where patterns produce results, what works, and which decisions leave an effect.",
+    "Cyllog gathers your journal, routines, and projects in one central system. As traces accumulate, it shows more clearly where patterns produce results, what works, and which decisions leave an effect.",
   "dash.todaySurface": "Today's surface",
   "dash.recorded": "logged",
   "dash.open": "open",
@@ -1026,7 +1026,7 @@ Object.assign(ku, {
   "dash.hero1": "Têketin, rîtm û şopa encamê",
   "dash.hero2": "li ser yek rûyê karê bîne cem hev.",
   "dash.heroSub":
-    "Cyllog rojname, rûtîn û projeyên te li ser yek rûyê aram digire. Gava şop kom dibin, zelaltir nîşan dide ku şêwe li ku encam didin, çi dixebite û kîjan biryar bandor dihêlin.",
+    "Cyllog rojname, rûtîn û projeyên te di pergaleke navendî de kom dike. Gava şop kom dibin, zelaltir nîşan dide ku şêwe li ku encam didin, çi dixebite û kîjan biryar bandor dihêlin.",
   "dash.todaySurface": "Rûyê îro",
   "dash.recorded": "tomar",
   "dash.open": "vekirî",
