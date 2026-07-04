@@ -368,7 +368,7 @@ export function NewProjectWizard({
             onToggleVoice={toggleVoice}
             busy={busy}
             hasRecording={hasRecording}
-            intro="Kayıt proje eklerine saklanır; AI türü ve bölümleri doldurur."
+            intro="Kayıt proje eklerine saklanır; AI bölümleri doldurur."
           />
         ) : method === "classic" ? (
           <>

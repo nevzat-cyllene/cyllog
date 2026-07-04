@@ -9,7 +9,7 @@ const FADE_MS = 520;
 
 type Phase = "typing" | "hold" | "out";
 
-export function VoiceIdeaCarousel({ paused = false }: { paused?: boolean }) {
+export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: boolean; hero?: boolean }) {
   const [ideaIndex, setIdeaIndex] = useState(0);
   const [charIndex, setCharIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("typing");
@@ -57,7 +57,7 @@ export function VoiceIdeaCarousel({ paused = false }: { paused?: boolean }) {
   }, [paused]);
 
   return (
-    <div className="flex w-full flex-col items-center gap-4 px-1 py-2">
+    <div className={cn("flex w-full flex-col items-center px-1", hero ? "gap-3 py-1" : "gap-4 py-2")}>
       <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-400/80">
         <Sparkles size={12} className="shrink-0" />
         <span>Örnek fikir</span>
@@ -68,13 +68,19 @@ export function VoiceIdeaCarousel({ paused = false }: { paused?: boolean }) {
 
       <div
         className={cn(
-          "voice-idea-text relative min-h-[5.5rem] w-full max-w-[min(100%,34rem)] text-center transition-all duration-500 ease-out sm:min-h-[6rem]",
+          "voice-idea-text relative w-full max-w-[min(100%,36rem)] text-center transition-all duration-500 ease-out",
+          hero ? "min-h-[min(26dvh,200px)] sm:min-h-[min(28dvh,220px)]" : "min-h-[5.5rem] sm:min-h-[6rem]",
           visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
         )}
         aria-live="polite"
         aria-atomic="true"
       >
-        <p className="text-[15px] font-medium leading-[1.72] tracking-[0.01em] sm:text-[16px] sm:leading-[1.78]">
+        <p
+          className={cn(
+            "font-medium leading-[1.72] tracking-[0.01em]",
+            hero ? "text-[15px] sm:text-[16px] sm:leading-[1.78]" : "text-[15px] sm:text-[16px] sm:leading-[1.78]"
+          )}
+        >
           <span className="text-faint">“</span>
           <span className="voice-idea-gradient">{displayed}</span>
           {phase === "typing" && (
@@ -84,7 +90,7 @@ export function VoiceIdeaCarousel({ paused = false }: { paused?: boolean }) {
         </p>
       </div>
 
-      <p className="max-w-[280px] text-center text-[11px] leading-relaxed text-faint">
+      <p className={cn("max-w-[min(100%,32rem)] text-center leading-relaxed text-faint", hero ? "text-[11px]" : "text-[11px] max-w-[280px]")}>
         Cyllog bunu proje dosyasına dönüştürür — amaç, ölçüm ve yapı birlikte kurulur.
       </p>
 
