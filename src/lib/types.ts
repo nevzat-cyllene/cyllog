@@ -253,6 +253,8 @@ export interface LabReport {
   source: "pdf" | "manual";
   values: LabValue[];
   createdAt: string;
+  /** Original upload file name when source is pdf */
+  fileName?: string;
 }
 
 export type LabBand = "low" | "lowNormal" | "normal" | "highNormal" | "high";

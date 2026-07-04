@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type { LabReport, LabValue, Settings } from "../lib/types";
 import { Button, Field, Input, Modal, Segmented, Select, Spinner } from "./ui";
-import { extractTextFromFile, PROJECT_IMPORT_ACCEPT } from "../lib/extractDocumentText";
+import { extractTextFromFile } from "../lib/extractDocumentText";
 import {
   MARKER_DICTIONARY,
   bandLabel,
@@ -22,6 +22,7 @@ import {
 import { dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
 import { ENABIZ_LOGIN_URL } from "../lib/enabiz";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 type Tab = "guide" | "upload" | "manual";
 type Phase = "idle" | "reading" | "parsing" | "done" | "saved";
@@ -54,7 +55,10 @@ export function LabImport({
   settings: Settings;
   onSave: (report: LabReport) => void;
 }) {
+  const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
+  const saveAreaRef = useRef<HTMLDivElement>(null);
+  const successRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>("upload");
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
@@ -125,10 +129,11 @@ export function LabImport({
 
       setDraft(values);
       setPhase("done");
-      const methodLabel = method === "ai" ? "AI ile" : "kalıp eşleştirme ile";
-      setStatus(`${values.length} değer okundu (${methodLabel}). Aşağıdan kontrol edip kaydet.`);
+      const methodLabel = method === "ai" ? t("lab.methodAi") : t("lab.methodPattern");
+      setStatus(t("lab.parsedReady", { n: values.length, method: methodLabel }));
+      window.setTimeout(() => saveAreaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Dosya okunamadı.");
+      setError(e instanceof Error ? e.message : t("lab.readFailed"));
       setPhase("idle");
       setStatus("");
     }
@@ -171,7 +176,7 @@ export function LabImport({
 
   const saveReport = () => {
     if (!draft.length) {
-      setError("Kaydedilecek en az bir değer gerekli.");
+      setError(t("lab.needValues"));
       return;
     }
     const report: LabReport = {
@@ -180,12 +185,13 @@ export function LabImport({
       source: parseMethod || fileName ? "pdf" : "manual",
       values: draft,
       createdAt: new Date().toISOString(),
+      fileName: fileName || undefined,
     };
     onSave(report);
     setPhase("saved");
-    setStatus(
-      `${draft.length} değer kaydedildi. Analiz → Sağlık panelinde bantlar ve günlük metriklerle örtüşme görünür.`
-    );
+    setError("");
+    setStatus(t("lab.savedStatus", { n: draft.length, date: reportDate }));
+    window.setTimeout(() => successRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
 
   const flags = analysisLines(draft);
@@ -276,7 +282,7 @@ export function LabImport({
                 <input
                   ref={fileRef}
                   type="file"
-                  accept={PROJECT_IMPORT_ACCEPT}
+                  accept="application/pdf,.pdf,.doc,.docx,.txt,text/plain"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];
@@ -405,29 +411,58 @@ export function LabImport({
                     </tbody>
                   </table>
                 </div>
-                <Button variant="primary" onClick={saveReport}>
-                  <CheckCircle2 size={16} /> Tahlili kaydet ({draft.length} değer)
-                </Button>
+                <div ref={saveAreaRef} className="space-y-2">
+                  <Button variant="primary" className="w-full sm:w-auto" onClick={saveReport}>
+                    <CheckCircle2 size={16} /> {t("lab.saveReport", { n: draft.length })}
+                  </Button>
+                  <p className="text-[11px] text-faint">{t("lab.saveHint")}</p>
+                </div>
               </>
             )}
 
             {phase === "saved" && (
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button variant="primary" onClick={close}>
-                  Tamam
-                </Button>
-                <Button
-                  variant="soft"
-                  onClick={() => {
-                    setPhase("idle");
-                    setDraft([]);
-                    setStatus("");
-                    setFileName("");
-                    setParseMethod(null);
-                  }}
-                >
-                  Başka tahlil yükle
-                </Button>
+              <div
+                ref={successRef}
+                className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-5 text-center"
+              >
+                <CheckCircle2 size={36} className="mx-auto text-emerald-400" />
+                <p className="mt-3 text-base font-semibold text-ink">{t("lab.savedTitle")}</p>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+                  {t("lab.savedBody", { n: draft.length, date: reportDate })}
+                </p>
+                {fileName && (
+                  <p className="mt-1 text-[12px] text-faint">
+                    {t("lab.fileLabel")}: <span className="font-medium text-muted">{fileName}</span>
+                  </p>
+                )}
+                <p className="mt-2 text-[12px] text-muted">{t("lab.savedWhere")}</p>
+                <ul className="mx-auto mt-3 max-w-sm space-y-1 text-left text-[12px] text-ink">
+                  {draft.map((row) => (
+                    <li key={`${row.code}-${row.name}`} className="flex justify-between gap-2 border-b border-line/40 py-1">
+                      <span>{row.name}</span>
+                      <span className="shrink-0 font-medium">
+                        {row.value} {row.unit}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">
+                  <Button variant="primary" onClick={close}>
+                    {t("lab.done")}
+                  </Button>
+                  <Button
+                    variant="soft"
+                    onClick={() => {
+                      setPhase("idle");
+                      setDraft([]);
+                      setStatus("");
+                      setFileName("");
+                      setParseMethod(null);
+                    }}
+                  >
+                    {t("lab.uploadAnother")}
+                  </Button>
+                </div>
               </div>
             )}
           </div>

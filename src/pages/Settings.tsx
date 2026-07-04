@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   Check,
+  CheckCircle2,
   Database,
   Download,
   ExternalLink,
@@ -9,6 +10,7 @@ import {
   HeartPulse,
   Shield,
   SlidersHorizontal,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -22,7 +24,7 @@ import { monthNames } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 import { AccountSecurity } from "../components/AccountSecurity";
 import { LabImport } from "../components/LabImport";
-import { computeBmi, isHealthProfileComplete, latestLabReport } from "../lib/labParse";
+import { computeBmi, isHealthProfileComplete } from "../lib/labParse";
 import { useI18n } from "../lib/i18n/I18nContext";
 import { displayRoutineLabel } from "../lib/routineLabels";
 import { ENABIZ_LOGIN_URL } from "../lib/enabiz";
@@ -45,6 +47,7 @@ export function Settings() {
   const [exportMonth, setExportMonth] = useState(now.getMonth() + 1);
   const [exportBusy, setExportBusy] = useState<"pdf" | "word" | null>(null);
   const [labImportOpen, setLabImportOpen] = useState(false);
+  const [labFlash, setLabFlash] = useState<string | null>(null);
   const [healthDraft, setHealthDraft] = useState<HealthProfile>(
     () => settings.health ?? EMPTY_HEALTH
   );
@@ -125,7 +128,6 @@ export function Settings() {
 
   const savedHealth = settings.health ?? EMPTY_HEALTH;
   const bmi = computeBmi(healthDraft);
-  const latestLab = latestLabReport(settings);
   const age = healthDraft.birthYear ? new Date().getFullYear() - healthDraft.birthYear : null;
   const healthDirty =
     healthDraft.heightCm !== savedHealth.heightCm ||
@@ -150,9 +152,20 @@ export function Settings() {
     { value: "male", label: t("settings.sexMale") },
   ];
 
+  const labReports = useMemo(
+    () => [...(settings.labReports ?? [])].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
+    [settings.labReports]
+  );
+
   const saveLabReport = (report: LabReport) => {
     const reports = settings.labReports ?? [];
     updateSettings({ labReports: [...reports.filter((r) => r.id !== report.id), report] });
+    setLabFlash(t("settings.labSavedFlash", { n: report.values.length, date: report.date }));
+    window.setTimeout(() => setLabFlash(null), 6000);
+  };
+
+  const removeLabReport = (id: string) => {
+    updateSettings({ labReports: (settings.labReports ?? []).filter((r) => r.id !== id) });
   };
 
   return (
@@ -234,11 +247,6 @@ export function Settings() {
               {t("settings.age")}: <strong className="text-ink">{age}</strong>
             </span>
           )}
-          {latestLab && (
-            <span>
-              <strong className="text-ink">{latestLab.date}</strong> ({latestLab.values.length})
-            </span>
-          )}
         </div>
         {(healthDirty || healthSavedFlash) && (
           <div className="mt-4 flex flex-wrap items-center gap-2 animate-rise">
@@ -273,6 +281,59 @@ export function Settings() {
             <Button variant="primary" size="md" onClick={() => setLabImportOpen(true)}>
               <Upload size={15} /> {t("settings.uploadLab")}
             </Button>
+          </div>
+
+          {labFlash && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3 text-[13px] text-ink animate-rise">
+              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-400" />
+              <p className="leading-relaxed">{labFlash}</p>
+            </div>
+          )}
+
+          <div className="mt-4">
+            <div className="text-[12px] font-semibold uppercase tracking-[0.12em] text-faint">
+              {t("settings.labReportsTitle")}
+            </div>
+            {labReports.length === 0 ? (
+              <p className="mt-2 text-[12.5px] text-muted">{t("settings.labReportsEmpty")}</p>
+            ) : (
+              <ul className="mt-2 space-y-2">
+                {labReports.map((report) => (
+                  <li
+                    key={report.id}
+                    className="flex items-start justify-between gap-3 rounded-xl border border-line/70 bg-panel2/40 px-3.5 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-semibold text-ink">
+                        {t("settings.labReportItem", {
+                          date: report.date,
+                          n: report.values.length,
+                        })}
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-muted">
+                        {report.source === "pdf" ? t("settings.labSourcePdf") : t("settings.labSourceManual")}
+                        {report.fileName ? ` · ${report.fileName}` : ""}
+                      </p>
+                      <p className="mt-1 truncate text-[11px] text-faint">
+                        {report.values
+                          .slice(0, 4)
+                          .map((v) => `${v.name} ${v.value}`)
+                          .join(" · ")}
+                        {report.values.length > 4 ? "…" : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeLabReport(report.id)}
+                      className="shrink-0 rounded-lg p-1.5 text-faint hover:bg-panel2 hover:text-accent2"
+                      aria-label={t("settings.labRemove")}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       </Card>
