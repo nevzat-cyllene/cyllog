@@ -23,6 +23,7 @@ function PremiumTranscriptShell({
   mode,
   fillHeight,
   hero,
+  transcriptLarge,
   className,
   bodyClassName,
   children,
@@ -30,6 +31,7 @@ function PremiumTranscriptShell({
   mode: PremiumMode;
   fillHeight?: boolean;
   hero?: boolean;
+  transcriptLarge?: boolean;
   className?: string;
   bodyClassName?: string;
   children: ReactNode;
@@ -43,7 +45,8 @@ function PremiumTranscriptShell({
         "flex flex-col overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-b from-canvas2/80 via-panel/60 to-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]",
         fillHeight && "min-h-0 flex-1",
         hero && fillHeight && "min-h-[300px] sm:min-h-[340px]",
-        !hero && fillHeight && "min-h-[220px]",
+        transcriptLarge && fillHeight && "min-h-[320px] sm:min-h-[380px]",
+        !hero && !transcriptLarge && fillHeight && "min-h-[220px]",
         className
       )}
     >
@@ -90,6 +93,7 @@ export function LiveTranscript({
   rows = 8,
   fillHeight = false,
   hero = false,
+  transcriptLarge = false,
   premium = false,
 }: {
   value: string;
@@ -103,6 +107,7 @@ export function LiveTranscript({
   rows?: number;
   fillHeight?: boolean;
   hero?: boolean;
+  transcriptLarge?: boolean;
   premium?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -129,7 +134,14 @@ export function LiveTranscript({
 
   if (premium && showLive) {
     return (
-      <PremiumTranscriptShell mode="live" fillHeight={fillHeight} hero={hero} className={className} bodyClassName={bodyHeight}>
+      <PremiumTranscriptShell
+        mode="live"
+        fillHeight={fillHeight}
+        hero={hero}
+        transcriptLarge={transcriptLarge}
+        className={className}
+        bodyClassName={bodyHeight}
+      >
         <div ref={scrollRef} className="h-full">
           {displayValue ? (
             <p className="voice-live-text whitespace-pre-wrap text-[16px] font-medium leading-[1.75] tracking-[0.01em] sm:text-[17px] sm:leading-[1.8]">
@@ -154,14 +166,23 @@ export function LiveTranscript({
 
   if (premium && !hasContent) {
     return (
-      <PremiumTranscriptShell mode="idle" fillHeight={fillHeight} hero={hero} className={className} bodyClassName={bodyHeight}>
+      <PremiumTranscriptShell
+        mode="idle"
+        fillHeight={fillHeight}
+        hero={hero}
+        transcriptLarge={transcriptLarge}
+        className={className}
+        bodyClassName={bodyHeight}
+      >
         <div
           className={cn(
             "flex min-h-0 flex-1 flex-col items-center justify-center py-4 sm:py-5",
-            hero ? "min-h-[300px] sm:min-h-[340px]" : "min-h-[160px]"
+            hero && "min-h-[300px] sm:min-h-[340px]",
+            transcriptLarge && "min-h-[280px] sm:min-h-[320px]",
+            !hero && !transcriptLarge && "min-h-[160px]"
           )}
         >
-          <VoiceIdeaCarousel paused={showLive} hero={hero} />
+          <VoiceIdeaCarousel paused={showLive} hero={hero || transcriptLarge} />
         </div>
       </PremiumTranscriptShell>
     );
@@ -169,7 +190,14 @@ export function LiveTranscript({
 
   if (premium && hasContent) {
     return (
-      <PremiumTranscriptShell mode="review" fillHeight={fillHeight} hero={hero} className={className} bodyClassName={cn(bodyHeight, "p-0")}>
+      <PremiumTranscriptShell
+        mode="review"
+        fillHeight={fillHeight}
+        hero={hero}
+        transcriptLarge={transcriptLarge}
+        className={className}
+        bodyClassName={cn(bodyHeight, "p-0")}
+      >
         <textarea
           value={value}
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}
@@ -179,7 +207,8 @@ export function LiveTranscript({
           aria-label="Kayıt metni"
           className={cn(
             "min-h-[140px] w-full resize-none border-0 bg-transparent px-4 py-4 text-[15px] leading-[1.7] text-ink focus:outline-none focus:ring-0 sm:px-5 sm:py-5 sm:text-[16px]",
-            fillHeight && "min-h-[180px] flex-1",
+            fillHeight && transcriptLarge && "min-h-[280px] flex-1",
+            fillHeight && !transcriptLarge && "min-h-[180px] flex-1",
             disabled && "opacity-60"
           )}
         />

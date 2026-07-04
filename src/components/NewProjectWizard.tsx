@@ -364,6 +364,7 @@ export function NewProjectWizard({
           <VoiceCapturePanel
             fillHeight
             hero
+            layout="create"
             voiceText={voiceText}
             onVoiceTextChange={setVoiceText}
             speech={speech}
