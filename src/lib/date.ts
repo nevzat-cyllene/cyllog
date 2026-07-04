@@ -34,6 +34,18 @@ export function addDaysKey(key: string, n: number): string {
   return dateKey(addDays(keyToDate(key), n));
 }
 
+/** Pazartesi başlangıçlı hafta anahtarı (örn. 2026-W27). Haftalık AI incelemesi için. */
+export function weekKey(key: string = dateKey()): string {
+  const d = keyToDate(key);
+  const day = d.getDay(); // 0=Paz
+  const mondayOffset = day === 0 ? -6 : 1 - day;
+  const monday = addDays(d, mondayOffset);
+  const y = monday.getFullYear();
+  const start = new Date(y, 0, 1);
+  const week = Math.floor((monday.getTime() - start.getTime()) / 86400000 / 7) + 1;
+  return `${y}-W${String(week).padStart(2, "0")}`;
+}
+
 export function diffDays(aKey: string, bKey: string): number {
   const a = keyToDate(aKey).getTime();
   const b = keyToDate(bKey).getTime();

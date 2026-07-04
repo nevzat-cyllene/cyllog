@@ -50,7 +50,6 @@ const SECTION_DATA_META: Record<string, { sectionId: string; label: string }> = 
   "exec-design": { sectionId: "execution", label: "Tasarım (UX/UI)" },
   "exec-build": { sectionId: "execution", label: "Geliştirme / üretim" },
   "exec-qa-launch": { sectionId: "execution", label: "Test & lansman" },
-  "exec-roles": { sectionId: "execution", label: "Roller & sorumluluklar" },
   "exec-tools": { sectionId: "execution", label: "Araç envanteri" },
 };
 

@@ -122,7 +122,12 @@ export function Dashboard({
             <div className="mt-4 grid grid-cols-3 gap-1.5 sm:mt-5 sm:gap-2">
               <HeroSignal label="Seri" value={`${streak}`} sub="gün" />
               <HeroSignal label="Çıktı" value={stats7.tangibleRate != null ? `%${stats7.tangibleRate}` : "—"} sub="7g" />
-              <HeroSignal label="Proje" value={`${activeProjects.length}`} sub="aktif" />
+              <HeroSignal
+                label="Proje"
+                value={`${activeProjects.length}`}
+                sub="aktif"
+                onClick={() => onNavigate("projects")}
+              />
             </div>
 
             <div className="mt-3 rounded-xl border border-line/35 bg-panel/28 p-3 sm:mt-4 sm:rounded-2xl sm:p-4">
@@ -162,7 +167,14 @@ export function Dashboard({
         <Stat interactive={false} label="Seri" value={`${streak}`} sub="üst üste kayıt" icon={<Flame size={16} />} accent="#60a5fa" />
         <Stat interactive={false} label="Uyku (7g)" value={stats7.sleep != null ? `${stats7.sleep}s` : "—"} sub={`eşik ${settings.goals.sleep}s`} icon={<Moon size={16} />} accent="#93c5fd" />
         <Stat interactive={false} label="Çıktı" value={stats7.tangibleRate != null ? `%${stats7.tangibleRate}` : "—"} sub="iz bırakan gün" icon={<CheckCircle2 size={16} />} accent="#818cf8" />
-        <Stat interactive={false} label="Aktif proje" value={`${activeProjects.length}`} sub="açık dosya" icon={<Target size={16} />} accent="#f8fafc" />
+        <Stat
+          label="Aktif proje"
+          value={`${activeProjects.length}`}
+          sub="açık dosya · dokun"
+          icon={<Target size={16} />}
+          accent="#f8fafc"
+          onClick={() => onNavigate("projects")}
+        />
       </div>
 
       <div className="grid min-w-0 gap-4 sm:gap-5 lg:grid-cols-3">
@@ -284,9 +296,35 @@ function CheckInBadge({ label, done }: { label: string; done: boolean }) {
   );
 }
 
-function HeroSignal({ label, value, sub }: { label: string; value: string; sub: string }) {
+function HeroSignal({
+  label,
+  value,
+  sub,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  onClick?: () => void;
+}) {
+  const clickable = Boolean(onClick);
+  const className = cn(
+    "min-w-0 rounded-xl border border-line/30 bg-panel/28 px-2 py-2.5 sm:rounded-2xl sm:px-3 sm:py-3",
+    clickable && "cursor-pointer transition-colors hover:border-accent/40 hover:bg-panel/45"
+  );
+  if (clickable) {
+    return (
+      <button type="button" onClick={onClick} className={cn(className, "text-left")}>
+        <div className="truncate text-[10px] font-medium text-faint sm:text-[11px]">{label}</div>
+        <div className="mt-1 flex items-baseline gap-1">
+          <span className="truncate text-base font-semibold leading-none text-ink sm:text-lg">{value}</span>
+          <span className="shrink-0 text-[10px] text-faint sm:text-[11px]">{sub}</span>
+        </div>
+      </button>
+    );
+  }
   return (
-    <div className="min-w-0 rounded-xl border border-line/30 bg-panel/28 px-2 py-2.5 sm:rounded-2xl sm:px-3 sm:py-3">
+    <div className={className}>
       <div className="truncate text-[10px] font-medium text-faint sm:text-[11px]">{label}</div>
       <div className="mt-1 flex items-baseline gap-1">
         <span className="truncate text-base font-semibold leading-none text-ink sm:text-lg">{value}</span>

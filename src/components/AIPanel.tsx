@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bot, RefreshCw, Sparkles } from "lucide-react";
 import type { AIResult } from "../lib/ai";
 import { Button, Card, Spinner } from "./ui";
@@ -17,29 +17,50 @@ export function AIPanel({
   run,
   accent = "var(--color-accent)",
   autoRun = false,
+  initialResult = null,
+  onResult,
+  idleMessage,
+  runKey = "auto",
 }: {
   title: string;
   description?: string;
   actionLabel?: ReactNode;
   run: () => Promise<AIResult>;
   accent?: string;
+  /** Zamanı geldiyse otomatik çalıştır; buton gösterme */
   autoRun?: boolean;
+  /** Önceki haftadan/önbellekten gelen sonuç */
+  initialResult?: AIResult | null;
+  onResult?: (r: AIResult) => void;
+  /** autoRun kapalı ve sonuç yokken (ör. veri yetersiz) */
+  idleMessage?: string;
+  /** Aynı anahtar için bir kez çalıştır (ör. hafta kodu) */
+  runKey?: string;
 }) {
-  const [loading, setLoading] = useState(autoRun || false);
-  const [result, setResult] = useState<AIResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<AIResult | null>(initialResult);
+  const ranForKey = useRef<string | null>(null);
+  const resultKey = initialResult?.text ?? "";
 
   useEffect(() => {
-    if (autoRun) {
-      execute();
-    }
+    setResult(initialResult);
+  }, [resultKey]);
+
+  useEffect(() => {
+    if (!autoRun) return;
+    if (initialResult?.text) return;
+    if (ranForKey.current === runKey) return;
+    ranForKey.current = runKey;
+    void execute();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRun]);
+  }, [autoRun, resultKey, runKey]);
 
   const execute = async () => {
     setLoading(true);
     try {
       const r = await run();
       setResult(r);
+      onResult?.(r);
     } finally {
       setLoading(false);
     }
@@ -67,15 +88,19 @@ export function AIPanel({
         </div>
       </div>
 
-      {!result && !loading && !autoRun && (
-        <Button variant="soft" size="md" className="mt-4 w-full" onClick={execute}>
+      {!result && !loading && !autoRun && actionLabel && (
+        <Button variant="soft" size="md" className="mt-4 w-full" onClick={() => void execute()}>
           <Sparkles size={15} /> {actionLabel}
         </Button>
       )}
 
+      {!result && !loading && !autoRun && !actionLabel && idleMessage && (
+        <p className="mt-4 text-[13px] text-muted">{idleMessage}</p>
+      )}
+
       {loading && (
         <div className="mt-4 flex items-center gap-2 text-[13px] text-muted">
-          <Spinner /> Düşünüyor…
+          <Spinner /> Otomatik analiz ediliyor…
         </div>
       )}
 
@@ -90,9 +115,11 @@ export function AIPanel({
             >
               <span className="h-1.5 w-1.5 rounded-full bg-current" />
               {SOURCE_LABEL[result.source].text}
+              {autoRun && <span className="text-faint"> · otomatik</span>}
             </span>
             <button
-              onClick={execute}
+              type="button"
+              onClick={() => void execute()}
               className="inline-flex items-center gap-1 text-[11px] text-faint hover:text-ink"
             >
               <RefreshCw size={12} /> Yenile

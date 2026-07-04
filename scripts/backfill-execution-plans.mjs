@@ -29,18 +29,17 @@ const EXEC_KEYS = [
   "exec-design",
   "exec-build",
   "exec-qa-launch",
-  "exec-roles",
   "exec-tools",
 ];
 
 const EXECUTION_PLAN_RULES = `TASARIM & UYGULAMA PLANI (exec-* alanları):
 - sectionData["exec-summary"]: 3–5 fazlı yürütme özeti.
-- sectionData["exec-discovery"]: Amaç, Kim, Nasıl, Araçlar, Çıktılar, Tahmini süre.
+- sectionData["exec-discovery"]: Amaç, Nasıl, Araçlar, Çıktılar, Tahmini süre. Kim yazma.
 - sectionData["exec-design"]: UX/UI veya proje tipine uygun tasarım fazı.
 - sectionData["exec-build"]: Platform, dil, framework, repo, mimari, CI/CD.
 - sectionData["exec-qa-launch"]: Test, deploy, izleme, geri bildirim.
-- sectionData["exec-roles"]: Rol matrisi.
 - sectionData["exec-tools"]: Araç envanteri.
+- Rol / kim alanları yazma.
 - Her exec-* alanı en az 4 madde; varsayımlar "Varsayım:" ile işaretlensin.`;
 
 function isExecutionPlanEmpty(sectionData) {
@@ -71,7 +70,7 @@ function buildPrompt(project) {
     `Kilometre taşları: ${(project.milestones ?? []).map((m) => m.title).join("; ")}\n` +
     `Bütçe kalemleri: ${(project.budgetItems ?? []).map((b) => b.label).join("; ")}\n` +
     `Mevcut tech notu: ${sd.tech ?? ""}\n\n` +
-    `Görev: Bu proje için tasarım ve uygulama planı üret. Her fazda Amaç, Kim, Nasıl, Araçlar, Çıktı, Süre olsun.\n` +
+    `Görev: Bu proje için tasarım ve uygulama planı üret. Her fazda Amaç, Nasıl, Araçlar, Çıktı, Süre olsun. Kim/rol yazma.\n` +
     `Sadece JSON döndür:\n` +
     `{"sectionData":{${EXEC_KEYS.map((k) => `"${k}": ""`).join(", ")}}}`
   );
@@ -102,11 +101,10 @@ function localFallback(project) {
   const type = project.type ?? "other";
   return {
     "exec-summary": `1) Keşif — ${title} için pazar ve ihtiyacı doğrula.\n2) Tasarım — deneyim taslağını netleştir.\n3) Üretim — MVP inşa et.\n4) Lansman — test et, yayınla.`,
-    "exec-discovery": `Amaç: Problem doğrulama.\nKim: Kurucu.\nNasıl: Görüşme, rakip inceleme, anket.\nAraçlar: Google Forms, LinkedIn, Notion.\nÇıktı: Öncelik listesi.\nSüre: Varsayım: 1–2 hafta.`,
-    "exec-design": `Amaç: UX/UI.\nKim: Kurucu veya tasarımcı.\nNasıl: Wireframe → mockup.\nAraçlar: Figma.\nÇıktı: Prototip.\nSüre: Varsayım: 1 hafta.`,
-    "exec-build": `Amaç: MVP.\nKim: Geliştirici.\nNasıl: Repo → modüller → deploy.\nAraçlar: GitHub, ${type === "app" ? "Flutter" : "React + Vite"}.\nÇıktı: Demo.\nSüre: Varsayım: 2–4 hafta.`,
-    "exec-qa-launch": `Amaç: QA ve lansman.\nKim: Kurucu.\nNasıl: Test → beta → düzeltme.\nAraçlar: Staging, analytics.\nÇıktı: Yayın.\nSüre: Varsayım: 3–5 gün.`,
-    "exec-roles": `Kurucu: Strateji ve koordinasyon.\nTasarım: UX/UI.\nGeliştirme: MVP.\nPazarlama: İlk kullanıcı.`,
+    "exec-discovery": `Amaç: Problem doğrulama.\nNasıl: Görüşme, rakip inceleme, anket.\nAraçlar: Google Forms, LinkedIn, Notion.\nÇıktı: Öncelik listesi.\nSüre: Varsayım: 1–2 hafta.`,
+    "exec-design": `Amaç: UX/UI.\nNasıl: Wireframe → mockup.\nAraçlar: Figma.\nÇıktı: Prototip.\nSüre: Varsayım: 1 hafta.`,
+    "exec-build": `Amaç: MVP.\nNasıl: Repo → modüller → deploy.\nAraçlar: GitHub, ${type === "app" ? "Flutter" : "React + Vite"}.\nÇıktı: Demo.\nSüre: Varsayım: 2–4 hafta.`,
+    "exec-qa-launch": `Amaç: QA ve lansman.\nNasıl: Test → beta → düzeltme.\nAraçlar: Staging, analytics.\nÇıktı: Yayın.\nSüre: Varsayım: 3–5 gün.`,
     "exec-tools": `Planlama: Notion\nTasarım: Figma\nKod: GitHub\nDeploy: Vercel`,
   };
 }

@@ -28,7 +28,7 @@ import { AIPanel } from "../components/AIPanel";
 import { analyzeWeek } from "../lib/ai";
 import { buildInsights, dailySeries, namedRoutineNormalizedValue, periodStats } from "../lib/insights";
 import { displayNormalizedScore } from "../lib/routineUnits";
-import { addDaysKey, dateKey } from "../lib/date";
+import { addDaysKey, dateKey, weekKey } from "../lib/date";
 import type { Insight } from "../lib/insights";
 import { cn } from "../utils/cn";
 import { runExperimentLifecycle } from "../lib/experimentLifecycle";
@@ -320,8 +320,33 @@ export function Analytics() {
 
       <AIPanel
         title="Haftalık inceleme"
-        description="Son kayıtlarından kısa bir özet ve bir sonraki adım önerisi."
-        actionLabel="İncelemeyi başlat"
+        description={
+          inRange.length >= 3
+            ? "Bu haftanın incelemesi zamanı gelince otomatik üretilir."
+            : "En az 3 günlük kayıt olunca inceleme otomatik yazılır."
+        }
+        autoRun={inRange.length >= 3 && settings.weeklyReview?.weekKey !== weekKey(today)}
+        runKey={weekKey(today)}
+        initialResult={
+          settings.weeklyReview?.weekKey === weekKey(today)
+            ? {
+                ok: true,
+                text: settings.weeklyReview.text,
+                source: settings.weeklyReview.source,
+              }
+            : null
+        }
+        idleMessage="En az 3 günlük kayıt gerekli — inceleme zamanı gelince otomatik yazılır."
+        onResult={(r) =>
+          updateSettings({
+            weeklyReview: {
+              weekKey: weekKey(today),
+              text: r.text,
+              source: r.source,
+              createdAt: new Date().toISOString(),
+            },
+          })
+        }
         run={() => analyzeWeek(settings, inRange)}
       />
 

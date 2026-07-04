@@ -303,6 +303,7 @@ export function Stat({
   icon,
   accent = "var(--color-accent)",
   interactive = true,
+  onClick,
 }: {
   label: string;
   value: ReactNode;
@@ -310,9 +311,30 @@ export function Stat({
   icon?: ReactNode;
   accent?: string;
   interactive?: boolean;
+  onClick?: () => void;
 }) {
+  const clickable = Boolean(onClick);
   return (
-    <Card interactive={interactive} className="relative overflow-hidden p-3.5 sm:p-4">
+    <Card
+      interactive={clickable || interactive}
+      className={cn(
+        "relative overflow-hidden p-3.5 sm:p-4",
+        clickable && "cursor-pointer"
+      )}
+      onClick={onClick}
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onKeyDown={
+        clickable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
+    >
       <div
         className="pointer-events-none absolute -right-6 -top-8 h-20 w-20 rounded-full opacity-[0.12] blur-xl"
         style={{ background: accent }}

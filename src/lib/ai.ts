@@ -537,7 +537,7 @@ export async function generateExecutionPlan(
 ): Promise<Partial<Project>> {
   const prompt =
     `${buildExecutionPlanPrompt(project)}\n\n` +
-    `Görev: Bu proje için tasarım ve uygulama planı üret. Her fazda Amaç, Kim, Nasıl, Araçlar, Çıktı, Süre olsun.\n` +
+    `Görev: Bu proje için tasarım ve uygulama planı üret. Her fazda Amaç, Nasıl, Araçlar, Çıktı, Süre olsun. Kim/rol yazma.\n` +
     `Sadece JSON döndür:\n` +
     `{"sectionData":{${executionPlanSchemaSnippet()}}}`;
 

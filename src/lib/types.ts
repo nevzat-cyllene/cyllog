@@ -248,6 +248,13 @@ export interface LabReport {
 
 export type LabBand = "low" | "lowNormal" | "normal" | "highNormal" | "high";
 
+export interface WeeklyReviewCache {
+  weekKey: string;
+  text: string;
+  source: "grok" | "local" | "error";
+  createdAt: string;
+}
+
 export interface Settings {
   name: string;
   avatarUrl?: string;
@@ -263,6 +270,8 @@ export interface Settings {
   experiments?: TrackingExperiment[];
   health?: HealthProfile;
   labReports?: LabReport[];
+  /** Haftalık inceleme — hafta anahtarı değişince AI yeniden üretir */
+  weeklyReview?: WeeklyReviewCache;
 }
 
 export interface AppData {

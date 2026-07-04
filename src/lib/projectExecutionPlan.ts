@@ -1,4 +1,4 @@
-import type { Project, ProjectType, Settings } from "./types";
+import type { Project, ProjectType } from "./types";
 
 export const EXECUTION_FIELD_KEYS = [
   "exec-summary",
@@ -6,7 +6,6 @@ export const EXECUTION_FIELD_KEYS = [
   "exec-design",
   "exec-build",
   "exec-qa-launch",
-  "exec-roles",
   "exec-tools",
 ] as const;
 
@@ -25,7 +24,7 @@ const DEFAULT_LABELS: Record<ExecutionFieldKey, { label: string; placeholder: st
   },
   "exec-discovery": {
     label: "Keşif & araştırma",
-    placeholder: "Amaç | Kim yapar | Nasıl | Araçlar | Çıktılar | Tahmini süre",
+    placeholder: "Amaç | Nasıl | Araçlar | Çıktılar | Tahmini süre",
   },
   "exec-design": {
     label: "Tasarım (UX/UI)",
@@ -39,10 +38,6 @@ const DEFAULT_LABELS: Record<ExecutionFieldKey, { label: string; placeholder: st
     label: "Test & lansman",
     placeholder: "QA, deploy, izleme, geri bildirim döngüsü…",
   },
-  "exec-roles": {
-    label: "Roller & sorumluluklar",
-    placeholder: "Kurucu, tasarımcı, geliştirici, pazarlama — solo projede kim ne yapar?",
-  },
   "exec-tools": {
     label: "Araç envanteri",
     placeholder: "Kategori → araç → amaç (Notion, Figma, GitHub, Vercel…)",
@@ -55,7 +50,7 @@ const TYPE_OVERRIDES: Partial<
   writing: {
     "exec-discovery": {
       label: "Araştırma & kaynak tarama",
-      placeholder: "Kaynaklar, röportaj, arşiv, okuma listesi — kim, nasıl, hangi araçlar?",
+      placeholder: "Kaynaklar, röportaj, arşiv, okuma listesi — nasıl, hangi araçlar?",
     },
     "exec-design": {
       label: "Anlatı & yapı tasarımı",
@@ -73,7 +68,7 @@ const TYPE_OVERRIDES: Partial<
     },
     "exec-design": {
       label: "Program & deneyim tasarımı",
-      placeholder: "Akış, oturum planı, materyaller, rol dağılımı…",
+      placeholder: "Akış, oturum planı, materyaller…",
     },
     "exec-build": {
       label: "Lojistik & hazırlık",
@@ -137,12 +132,12 @@ export function mergeTechIntoExecBuild(sectionData: Record<string, string>): Rec
 
 export const EXECUTION_PLAN_RULES = `TASARIM & UYGULAMA PLANI (exec-* alanları — accept durumunda ZORUNLU):
 - sectionData["exec-summary"]: 3–5 fazlı yürütme özeti (keşif → tasarım → üretim → lansman).
-- sectionData["exec-discovery"]: Amaç, Kim yapar, Nasıl (adım adım), Araçlar (en az 3 somut araç), Çıktılar, Tahmini süre.
+- sectionData["exec-discovery"]: Amaç, Nasıl (adım adım), Araçlar (en az 3 somut araç), Çıktılar, Tahmini süre. "Kim" yazma.
 - sectionData["exec-design"]: UX/UI veya proje tipine uygun tasarım fazı — wireframe, Figma, tasarım sistemi, referans uygulamalar.
 - sectionData["exec-build"]: Platform (web/iOS/Android), dil, framework, repo yapısı, mimari, CI/CD — somut stack öner.
 - sectionData["exec-qa-launch"]: Test planı, deploy, izleme (analytics), geri bildirim döngüsü.
-- sectionData["exec-roles"]: Rol matrisi — solo projede "Kurucu (sen)" ile başla; ekip varsa görev dağılımı.
 - sectionData["exec-tools"]: Araç envanteri — kategori → araç → amaç (Notion, Figma, GitHub, Vercel, Typeform vb.).
+- Rol / kim / sorumluluk alanları YAZMA.
 - Her exec-* alanı en az 4 madde içermeli; varsayımlar "Varsayım:" ile işaretlensin.
 - milestones: ilk 2 adım discovery/design fazına denk gelsin.
 - tech alanı kullanılıyorsa exec-build ile uyumlu olsun.`;
@@ -194,11 +189,10 @@ export function localExecutionPlanFallback(project: Project): Record<string, str
   const title = project.title;
   return {
     "exec-summary": `1) Keşif — ${title} için pazar ve kullanıcı ihtiyacını doğrula.\n2) Tasarım — akış, arayüz veya deneyim taslağını netleştir.\n3) Üretim — MVP veya ilk sürümü inşa et.\n4) Lansman — test et, yayınla, geri bildirim topla.`,
-    "exec-discovery": `Amaç: Problem ve hedef kitlenin doğrulanması.\nKim: Kurucu (sen).\nNasıl: 5 hedef kullanıcı görüşmesi, rakip inceleme, kısa anket.\nAraçlar: Google Forms, LinkedIn, Notion.\nÇıktı: Görüşme notları + öncelik listesi.\nSüre: Varsayım: 1–2 hafta.`,
-    "exec-design": `Amaç: Kullanıcı deneyimi ve görsel dil.\nKim: Kurucu veya freelance tasarımcı.\nNasıl: Wireframe → mockup → prototip.\nAraçlar: Figma, referans uygulama incelemesi.\nÇıktı: Tıklanabilir prototip veya sayfa haritası.\nSüre: Varsayım: 1 hafta.`,
-    "exec-build": `Amaç: ${type === "saas" || type === "app" ? "Çalışan MVP" : "İlk teslim sürümü"}.\nKim: Kurucu / geliştirici.\nNasıl: Repo kur → temel modüller → test.\nAraçlar: GitHub, Vercel/Netlify, ${type === "app" ? "Flutter veya React Native" : "React + Vite"}.\nÇıktı: Deploy edilmiş demo.\nSüre: Varsayım: 2–4 hafta.`,
-    "exec-qa-launch": `Amaç: Kalite kontrolü ve ilk kullanıcıya ulaşma.\nKim: Kurucu.\nNasıl: Manuel test → beta kullanıcı → düzeltme → yayın.\nAraçlar: TestFlight/Play Console veya staging URL, basit analytics.\nÇıktı: Lansman + ilk metrikler.\nSüre: Varsayım: 3–5 gün.`,
-    "exec-roles": `Kurucu: Strateji, keşif, koordinasyon.\nTasarım: UX/UI (sen veya outsource).\nGeliştirme: MVP kodlama.\nPazarlama: İlk kullanıcı edinimi.`,
+    "exec-discovery": `Amaç: Problem ve hedef kitlenin doğrulanması.\nNasıl: 5 hedef kullanıcı görüşmesi, rakip inceleme, kısa anket.\nAraçlar: Google Forms, LinkedIn, Notion.\nÇıktı: Görüşme notları + öncelik listesi.\nSüre: Varsayım: 1–2 hafta.`,
+    "exec-design": `Amaç: Kullanıcı deneyimi ve görsel dil.\nNasıl: Wireframe → mockup → prototip.\nAraçlar: Figma, referans uygulama incelemesi.\nÇıktı: Tıklanabilir prototip veya sayfa haritası.\nSüre: Varsayım: 1 hafta.`,
+    "exec-build": `Amaç: ${type === "saas" || type === "app" ? "Çalışan MVP" : "İlk teslim sürümü"}.\nNasıl: Repo kur → temel modüller → test.\nAraçlar: GitHub, Vercel/Netlify, ${type === "app" ? "Flutter veya React Native" : "React + Vite"}.\nÇıktı: Deploy edilmiş demo.\nSüre: Varsayım: 2–4 hafta.`,
+    "exec-qa-launch": `Amaç: Kalite kontrolü ve ilk kullanıcıya ulaşma.\nNasıl: Manuel test → beta kullanıcı → düzeltme → yayın.\nAraçlar: TestFlight/Play Console veya staging URL, basit analytics.\nÇıktı: Lansman + ilk metrikler.\nSüre: Varsayım: 3–5 gün.`,
     "exec-tools": `Planlama: Notion veya Cyllog\nTasarım: Figma\nKod: GitHub + VS Code/Cursor\nDeploy: Vercel\nİletişim: Google Meet, WhatsApp`,
   };
 }
