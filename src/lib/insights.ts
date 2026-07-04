@@ -374,7 +374,7 @@ export function buildInsights(
         id: "day-drift-up",
         tone: "good",
         title: "Gün içi toparlanma",
-        text: `Sabahdan akşama ortalama drift +${avgDrift}. Gün ilerledikçe sistem toparlanıyor; akşam saatleri üretken pencere olabilir.`,
+        text: `Sabahdan akşama ortalama drift +${avgDrift}. Gün ilerledikçe skor toparlanıyor.`,
       });
     }
   }
@@ -412,7 +412,7 @@ export function buildInsights(
       id: "reading-low",
       tone: "neutral",
       title: "Seçtiğin ek rutinler düşük kalmış",
-      text: `Özellikle okuma/öğrenme benzeri ikincil rutinlerde devamlılık zayıf. Bunları ana hedeflerine bağlamadan sürdürmek zor olabilir.`,
+      text: `Okuma/öğrenme benzeri ikincil rutinlerde devamlılık düşük.`,
     });
   }
 

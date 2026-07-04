@@ -522,8 +522,8 @@ const tr = {
   "insight.sleepWeakText": "Ortalama uyku {sleep} saat; hedefin {goal}. Yaklaşık {gap} saatlik açık, odak ve duygu durum varyansını açıklayan ana sürücü olabilir.",
   "insight.sleepOkTitle": "Uyku tabanı yeterli görünüyor",
   "insight.sleepOkText": "Ortalama uyku {sleep} saat. Bu, tanımladığın {goal} saat eşiğinin üstünde; bilişsel dayanıklılık için iyi bir baz oluşturuyor.",
-  "insight.timingTitle": "Zamanlama avantajı",
-  "insight.timingText": "{day} günleri ortalama ruh+enerji skoru en yüksek ({score}/10). Zor işleri bu pencereye yığmak rasyonel olur.",
+  "insight.timingTitle": "Haftalık örüntü",
+  "insight.timingText": "{day} günlerinde ortalama ruh+enerji skoru en yüksek ({score}/10).",
   "health.panel.disclaimer":
     "Cyllog tıbbi teşhis koymaz. Yalnızca referans dışı değerler listelenir; notlar WHO, AHA, ESC ve benzeri kamuya açık kılavuzlardaki genel ilişkilendirmeleri özetler.",
   "health.panel.allOk": "Son tahlilde referans dışı (düşük/yüksek) değer yok.",
@@ -1093,8 +1093,8 @@ const en = {
   "insight.sleepWeakText": "Average sleep {sleep}h; your goal is {goal}. About {gap}h gap may be a main driver of focus and mood variance.",
   "insight.sleepOkTitle": "Sleep base looks sufficient",
   "insight.sleepOkText": "Average sleep {sleep}h. That is above your {goal}h threshold; a solid base for cognitive resilience.",
-  "insight.timingTitle": "Timing advantage",
-  "insight.timingText": "{day} days have the highest average mood+energy score ({score}/10). Stacking hard work in that window is rational.",
+  "insight.timingTitle": "Weekday pattern",
+  "insight.timingText": "{day} days show the highest average mood+energy score ({score}/10).",
   "health.panel.disclaimer":
     "Cyllog does not diagnose. Only out-of-range values are listed; notes summarize general associations from public guidelines such as WHO, AHA, and ESC.",
   "health.panel.allOk": "No out-of-range (low/high) values in the latest lab.",
@@ -1632,8 +1632,8 @@ Object.assign(ku, {
   "insight.sleepWeakText": "Navîna xewê {sleep} saet e; armanca te {goal} e. Nêzîkî {gap} saet kêmasiyê dibe ajokara sereke ya guherîna fokus û rewşê.",
   "insight.sleepOkTitle": "Bingeha xewê têr xuya dike",
   "insight.sleepOkText": "Navîna xewê {sleep} saet e. Ev li jorê sînorê te yê {goal} saetan e; bingeheke baş e.",
-  "insight.timingTitle": "Avantaja demê",
-  "insight.timingText": "Rojên {day} skora navîn a rewş+energî herî bilind e ({score}/10). Karên dijwar di wê pencereyê de kom kirin aqilane ye.",
+  "insight.timingTitle": "Şêweya hefteyê",
+  "insight.timingText": "Di rojên {day} de skora navîn a rewş+energî herî bilind e ({score}/10).",
   "health.panel.disclaimer":
     "Cyllog teşhîsa bijîşkî nake. Tenê nirxên derveyî referansê têne lîstekirin; not rêberên giştî yên WHO, AHA, ESC û hwd. kurt dikin.",
   "health.panel.allOk": "Di analîza dawî de nirxên derveyî referansê (nizm/bilind) tune.",
