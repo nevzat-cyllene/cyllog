@@ -74,6 +74,8 @@ export interface ProjectAttachment {
   mimeType: string;
   sizeKb: number | null;
   createdAt: string;
+  /** Supabase storage yolu — görüntüleme için imzalı URL üretilir */
+  storagePath?: string;
 }
 
 export interface Project {

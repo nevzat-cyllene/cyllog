@@ -16,6 +16,7 @@ import { Button } from "./ui";
 import { formatLong, weekdayLong, dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
 import { LogoMark } from "./Brand";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 export function Topbar({
   title,
@@ -44,6 +45,7 @@ export function Topbar({
   onAccount: () => void;
   onSignOut: () => void;
 }) {
+  const { t } = useI18n();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -69,7 +71,7 @@ export function Topbar({
     fn();
   };
 
-  const displayName = userName?.trim() || "Hesabım";
+  const displayName = userName?.trim() || t("menu.myAccount");
 
   return (
     <header className="sticky top-0 z-50 -mx-4 mb-2 flex items-center justify-between gap-2 border-b border-line bg-canvas/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:gap-3 sm:px-6 sm:py-3">
@@ -78,7 +80,7 @@ export function Topbar({
           type="button"
           onClick={onHome}
           className="shrink-0 bg-transparent p-0 leading-none lg:hidden"
-          aria-label="Ana sayfa"
+          aria-label={t("nav.home")}
         >
           <LogoMark compact />
         </button>
@@ -97,7 +99,7 @@ export function Topbar({
           size="icon"
           aria-expanded={menu}
           aria-haspopup="menu"
-          aria-label="Menü"
+          aria-label="Menu"
           onClick={() => setMenu((open) => !open)}
           className={cn(
             "h-10 w-10 rounded-xl border border-line/80",
@@ -122,30 +124,30 @@ export function Topbar({
               </div>
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-semibold text-ink">{displayName}</p>
-                <p className="text-[11px] text-faint">Hesap menüsü</p>
+                <p className="text-[11px] text-faint">{t("menu.accountMenu")}</p>
               </div>
             </div>
 
-            <MenuItem icon={<User size={16} />} label="Profil" hint="ad, fotoğraf" onClick={() => go(onProfile)} />
-            <MenuItem icon={<Shield size={16} />} label="Hesap" hint="giriş ve güvenlik" onClick={() => go(onAccount)} />
-            <MenuItem icon={<SettingsIcon size={16} />} label="Ayarlar" hint="sağlık, veri, yedek" onClick={() => go(onSettings)} />
+            <MenuItem icon={<User size={16} />} label={t("menu.profile")} hint={t("menu.profileHint")} onClick={() => go(onProfile)} />
+            <MenuItem icon={<Shield size={16} />} label={t("menu.account")} hint={t("menu.accountHint")} onClick={() => go(onAccount)} />
+            <MenuItem icon={<SettingsIcon size={16} />} label={t("menu.settings")} hint={t("menu.settingsHint")} onClick={() => go(onSettings)} />
 
             <div className="my-1.5 border-t border-line/70" />
 
             <div className="px-3 py-2">
               <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">
-                <Globe size={12} /> Dil
+                <Globe size={12} /> {t("menu.language")}
               </div>
               <div className="grid grid-cols-3 gap-1.5">
-                <LangChip active={language === "tr"} label="Türkçe" onClick={() => onLanguageChange("tr")} />
-                <LangChip active={language === "en"} label="English" onClick={() => onLanguageChange("en")} />
-                <LangChip active={language === "ku"} label="Kurdî" onClick={() => onLanguageChange("ku")} />
+                <LangChip active={language === "tr"} label={t("lang.tr")} onClick={() => onLanguageChange("tr")} />
+                <LangChip active={language === "en"} label={t("lang.en")} onClick={() => onLanguageChange("en")} />
+                <LangChip active={language === "ku"} label={t("lang.ku")} onClick={() => onLanguageChange("ku")} />
               </div>
             </div>
 
             <div className="px-3 py-2">
               <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">
-                {theme === "dark" ? <Moon size={12} /> : <Sun size={12} />} Tema
+                {theme === "dark" ? <Moon size={12} /> : <Sun size={12} />} {t("menu.theme")}
               </div>
               <button
                 type="button"
@@ -153,8 +155,8 @@ export function Topbar({
                 onClick={() => onToggleTheme()}
                 className="flex w-full items-center justify-between rounded-xl border border-line bg-canvas2/40 px-3 py-2.5 text-[13px] text-ink transition-colors hover:border-accent/25 hover:bg-panel2"
               >
-                <span>{theme === "dark" ? "Koyu" : "Açık"}</span>
-                <span className="text-faint">{theme === "dark" ? "Açık moda geç" : "Koyu moda geç"}</span>
+                <span>{theme === "dark" ? t("menu.themeDark") : t("menu.themeLight")}</span>
+                <span className="text-faint">{theme === "dark" ? t("menu.themeToLight") : t("menu.themeToDark")}</span>
               </button>
             </div>
 
@@ -167,7 +169,7 @@ export function Topbar({
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-accent2 transition-colors hover:bg-accent2/10"
             >
               <LogOut size={16} />
-              Çıkış yap
+              {t("menu.signOut")}
             </button>
           </div>
         )}

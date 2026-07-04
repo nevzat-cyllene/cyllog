@@ -20,6 +20,7 @@ import {
 import { STATUS_META, STATUS_ORDER, TYPE_META } from "../lib/content";
 import { relativeDay } from "../lib/date";
 import { cn } from "../utils/cn";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 export function Projects({
   onOpenProject,
@@ -29,6 +30,7 @@ export function Projects({
   onNewProject: () => void;
 }) {
   const { activeProjects } = useData();
+  const { t } = useI18n();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<ProjectStatus | "all">("all");
 
@@ -63,7 +65,7 @@ export function Projects({
               <Input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Proje ara… (isim, fikir, etiket)"
+                placeholder={t("projects.search")}
                 className="pl-9"
               />
             </div>
@@ -73,13 +75,13 @@ export function Projects({
               onClick={onNewProject}
               className="w-full shrink-0 sm:w-auto"
             >
-              <Plus size={16} /> Yeni proje
+              <Plus size={16} /> {t("projects.new")}
             </Button>
           </div>
 
           <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
             <Chip active={status === "all"} onClick={() => setStatus("all")}>
-              Tümü ({counts.all})
+              {t("projects.all")} ({counts.all})
             </Chip>
             {STATUS_ORDER.map((s) => (
               <Chip key={s} active={status === s} onClick={() => setStatus(s)}>
@@ -99,15 +101,11 @@ export function Projects({
       ) : (
         <EmptyState
           icon={<FolderKanban size={22} />}
-          title={q || status !== "all" ? "Eşleşen proje yok" : "Henüz proje yok"}
-          text={
-            q || status !== "all"
-              ? "Filtreleri temizlemeyi dene."
-              : "Tek tıkla yeni proje aç: SaaS, ders planı, çocuk etkinliği, içerik serisi, aile planı, kariyer dosyası veya kişisel yaşam sistemi."
-          }
+          title={q || status !== "all" ? t("projects.emptyFilter") : t("projects.emptyTitle")}
+          text={q || status !== "all" ? t("projects.emptyFilterHint") : t("projects.emptyHint")}
           action={
             <Button variant="primary" size="md" onClick={onNewProject}>
-              <Plus size={16} /> Yeni proje aç
+              <Plus size={16} /> {t("projects.newOpen")}
             </Button>
           }
         />
@@ -117,6 +115,7 @@ export function Projects({
 }
 
 function ProjectCard({ project: p, onOpen }: { project: Project; onOpen: () => void }) {
+  const { t } = useI18n();
   const st = STATUS_META[p.status];
   const doneM = p.milestones.filter((m) => m.done).length;
   return (
@@ -138,19 +137,19 @@ function ProjectCard({ project: p, onOpen }: { project: Project; onOpen: () => v
           {(p.title || "?").slice(0, 1).toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold leading-tight">{p.title || "İsimsiz Proje"}</h3>
+          <h3 className="truncate font-semibold leading-tight">{p.title || t("projects.untitled")}</h3>
           <p className="mt-0.5 text-[12px] text-faint">{TYPE_META[p.type]}</p>
         </div>
         <Badge dot={st.dot}>{st.label}</Badge>
       </div>
 
       <p className="mt-3 line-clamp-2 min-h-[40px] text-[13px] leading-relaxed text-muted">
-        {p.pitch || p.description || "Henüz bir pitch yazılmadı."}
+        {p.pitch || p.description || t("projects.noPitch")}
       </p>
 
       <div className="mt-3">
         <div className="mb-1 flex items-center justify-between text-[12px]">
-          <span className="text-faint">İlerleme</span>
+          <span className="text-faint">{t("projects.progress")}</span>
           <span className="font-semibold">%{p.progress}</span>
         </div>
         <ProgressBar value={p.progress} accent={`linear-gradient(90deg, ${p.accent}, ${p.accent}99)`} />

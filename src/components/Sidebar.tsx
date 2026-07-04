@@ -8,6 +8,8 @@ import type { View } from "../lib/types";
 import { cn } from "../utils/cn";
 import { Brand } from "./Brand";
 import { CylleneTechLogo } from "./CylleneTechLogo";
+import { useI18n } from "../lib/i18n/I18nContext";
+import type { MessageKey } from "../lib/i18n/messages";
 
 export interface NavState {
   view: View;
@@ -15,14 +17,12 @@ export interface NavState {
   date?: string;
 }
 
-const ITEMS: { view: View; label: string; icon: typeof Activity }[] = [
-  { view: "dashboard", label: "Ana sayfa", icon: LayoutDashboard },
-  { view: "projects", label: "Projeler", icon: FolderKanban },
-  { view: "journal", label: "Günlük", icon: BookOpen },
-  { view: "analytics", label: "İnceleme", icon: Activity },
+const ITEMS: { view: View; labelKey: MessageKey; hintKey: MessageKey; icon: typeof Activity }[] = [
+  { view: "dashboard", labelKey: "nav.home", hintKey: "nav.homeHint", icon: LayoutDashboard },
+  { view: "projects", labelKey: "nav.projects", hintKey: "nav.projectsHint", icon: FolderKanban },
+  { view: "journal", labelKey: "nav.journal", hintKey: "nav.journalHint", icon: BookOpen },
+  { view: "analytics", labelKey: "nav.analytics", hintKey: "nav.analyticsHint", icon: Activity },
 ];
-
-const MOBILE_NAV_ITEMS = ITEMS;
 
 export function Sidebar({
   nav,
@@ -31,6 +31,7 @@ export function Sidebar({
   nav: NavState;
   onNavigate: (view: View) => void;
 }) {
+  const { t } = useI18n();
   const activeOf = (v: View) => nav.view === v || (v === "projects" && nav.view === "project");
   return (
     <aside className="sticky top-0 hidden h-screen w-[268px] shrink-0 flex-col border-r border-line bg-canvas/65 px-4 py-5 backdrop-blur-xl lg:flex">
@@ -67,12 +68,16 @@ export function Sidebar({
                 <Icon size={18} />
               </span>
               <div className="flex-1 text-left">
-                  <div className={cn("transition-colors", active ? "text-ink" : "text-muted group-hover:text-ink")}>{it.label}</div>
-                  <div className={cn("text-[11px] font-normal transition-colors", active ? "text-muted" : "text-faint group-hover:text-muted")}>
-                  {it.view === "dashboard" && "bugün, odak, görünür çıktı"}
-                  {it.view === "projects" && "ürün, ders, etkinlik, plan"}
-                  {it.view === "journal" && "uyku, rutin, değerlendirme"}
-                  {it.view === "analytics" && "örüntü, korelasyon, trend"}
+                <div className={cn("transition-colors", active ? "text-ink" : "text-muted group-hover:text-ink")}>
+                  {t(it.labelKey)}
+                </div>
+                <div
+                  className={cn(
+                    "text-[11px] font-normal transition-colors",
+                    active ? "text-muted" : "text-faint group-hover:text-muted"
+                  )}
+                >
+                  {t(it.hintKey)}
                 </div>
               </div>
               {active && <span className="h-2 w-2 rounded-full bg-accent shadow-[0_0_14px_rgba(96,165,250,.8)]" />}
@@ -81,13 +86,19 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="mt-auto pt-8 pb-2 flex flex-col items-center gap-3 text-center">
+      <div className="mt-auto flex flex-col items-center gap-3 pb-2 pt-8 text-center">
         <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-44 opacity-90 transition-opacity hover:opacity-100">
           <CylleneTechLogo />
         </a>
-        <div className="text-[10px] text-faint leading-tight">
+        <div className="text-[10px] leading-tight text-faint">
           <p>Tüm hakları saklıdır.</p>
-          <p>Bu bir <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="hover:text-ink transition-colors">Cyllene Tech</a> ürünüdür.</p>
+          <p>
+            Bu bir{" "}
+            <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-ink">
+              Cyllene Tech
+            </a>{" "}
+            ürünüdür.
+          </p>
         </div>
       </div>
     </aside>
@@ -101,12 +112,13 @@ export function MobileNav({
   nav: NavState;
   onNavigate: (view: View) => void;
 }) {
+  const { t } = useI18n();
   return (
     <nav
       style={{ backgroundColor: "var(--color-panel)" }}
       className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      {MOBILE_NAV_ITEMS.map((it) => {
+      {ITEMS.map((it) => {
         const active = nav.view === it.view || (it.view === "projects" && nav.view === "project");
         const Icon = it.icon;
         return (
@@ -126,7 +138,7 @@ export function MobileNav({
                 active ? "text-accent" : "text-muted"
               )}
             >
-              {it.label}
+              {t(it.labelKey)}
             </span>
           </button>
         );

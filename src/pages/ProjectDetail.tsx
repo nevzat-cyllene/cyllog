@@ -8,12 +8,10 @@ import {
   Copy,
   Download,
   Edit3,
-  ExternalLink,
   Eye,
   FileText,
   Image as ImageIcon,
   Layers,
-  Link2,
   Mic,
   NotebookText,
   Paperclip,
@@ -22,17 +20,20 @@ import {
   Tag as TagIcon,
   Trash2,
   UploadCloud,
-  Video,
   X,
 } from "lucide-react";
-import type { AttachmentKind, BudgetItem, Project, ProjectType } from "../lib/types";
+import type { AttachmentKind, BudgetItem, Project, ProjectAttachment, ProjectType } from "../lib/types";
 import { useData } from "../lib/storage";
 import {
   CURRENCIES,
   STATUS_META,
   STATUS_ORDER,
 } from "../lib/content";
-import { uploadProjectFile } from "../lib/supabase";
+import {
+  getAttachmentAccessUrl,
+  storagePathFromUrl,
+  uploadProjectFile,
+} from "../lib/supabase";
 import { formatLong } from "../lib/date";
 import { projectCoach, generateExecutionPlan } from "../lib/ai";
 import { exportProject } from "../lib/exportDocument";
@@ -67,6 +68,7 @@ import {
   isExecutionPlanEmpty,
 } from "../lib/projectExecutionPlan";
 import { LogoMark } from "../components/Brand";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 interface ProjectSectionItem {
   id: string;
@@ -254,6 +256,7 @@ export function ProjectDetail({
   onShare: () => void;
 }) {
   const { getProject, updateProject, deleteProject, settings } = useData();
+  const { t } = useI18n();
   const project = getProject(projectId);
   const editMode = true;
   const baseSections = useMemo(() => projectSections(project?.type ?? "other"), [project?.type]);
@@ -268,17 +271,15 @@ export function ProjectDetail({
   const [newProcessTask, setNewProcessTask] = useState("");
   const [newTag, setNewTag] = useState("");
   const [newSectionName, setNewSectionName] = useState("");
-  const [newLink, setNewLink] = useState({ label: "", url: "" });
-  const [newAsset, setNewAsset] = useState<{ kind: AttachmentKind; title: string; url: string; content: string }>({
-    kind: "link",
-    title: "",
-    url: "",
-    content: "",
-  });
   const [uploadState, setUploadState] = useState<{ loading: boolean; msg: string; ok?: boolean }>({
     loading: false,
     msg: "",
   });
+  const [logoUploadState, setLogoUploadState] = useState<{ loading: boolean; msg: string; ok?: boolean }>({
+    loading: false,
+    msg: "",
+  });
+  const [mediaDragOver, setMediaDragOver] = useState(false);
   const [newBudget, setNewBudget] = useState<{ label: string; amount: string; currency: string }>({
     label: "",
     amount: "",
@@ -431,7 +432,7 @@ export function ProjectDetail({
   const allSections = [
     ...baseSections.filter((s) => !hiddenSections.includes(s.id)).map(s => ({
       ...s,
-      label: getExtra(`section-name-${s.id}`) || s.label
+      label: getExtra(`section-name-${s.id}`) || (s.id === "media" ? t("project.mediaTitle") : s.label)
     })),
     ...customSections.map(s => ({ id: s.id, label: s.label, icon: FileText as any, isCustom: true }))
   ];
@@ -587,13 +588,6 @@ export function ProjectDetail({
     setNewTag("");
   };
 
-  const addLink = () => {
-    const url = newLink.url.trim();
-    if (!url) return;
-    set("links", [...p.links, { label: newLink.label.trim() || url, url }]);
-    setNewLink({ label: "", url: "" });
-  };
-
   const addBudgetItem = () => {
     const label = newBudget.label.trim();
     const amount = Number(newBudget.amount);
@@ -626,57 +620,78 @@ export function ProjectDetail({
     });
   };
 
-  const addAttachment = () => {
-    if (newAsset.kind === "note") {
-      if (!newAsset.title.trim() && !newAsset.content.trim()) return;
-    } else if (!newAsset.url.trim()) {
-      return;
-    }
-    set("attachments", [
-      {
-        id: cryptoId(),
-        kind: newAsset.kind,
-        title: newAsset.title.trim() || fallbackTitle(newAsset.kind),
-        url: newAsset.url.trim(),
-        content: newAsset.content.trim(),
-        mimeType: newAsset.kind === "note" ? "text/plain" : "external/url",
-        sizeKb: null,
-        createdAt: new Date().toISOString(),
-      },
-      ...p.attachments,
-    ]);
-    setNewAsset({ kind: "link", title: "", url: "", content: "" });
+  const attachmentKindForFile = (file: File): AttachmentKind => {
+    const type = file.type || "";
+    const name = file.name.toLowerCase();
+    if (type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(name)) return "image";
+    if (type.startsWith("audio/") || /\.(webm|mp3|wav|m4a|ogg)$/i.test(name)) return "audio";
+    return "document";
   };
 
-  const onFileUpload = async (file: File | null) => {
+  const onLogoUpload = async (file: File | null) => {
     if (!file) return;
-    setUploadState({ loading: true, msg: "Yükleniyor…" });
+    setLogoUploadState({ loading: true, msg: "Yükleniyor…" });
     try {
       const uploaded = await uploadProjectFile(file, p.id);
-      const kind: AttachmentKind = file.type.startsWith("image/")
-        ? "image"
-        : file.type.startsWith("audio/")
-          ? "audio"
-          : "document";
-      set("attachments", [
-        {
+      set("logo", uploaded.url);
+      setLogoUploadState({ loading: false, ok: true, msg: "" });
+    } catch (e) {
+      setLogoUploadState({ loading: false, ok: false, msg: (e as Error).message });
+    }
+  };
+
+  const onFileUpload = async (files: FileList | File[] | File | null) => {
+    const list = !files
+      ? []
+      : files instanceof File
+        ? [files]
+        : Array.from(files);
+    if (!list.length) return;
+
+    setUploadState({ loading: true, msg: list.length > 1 ? `${list.length} dosya yükleniyor…` : "Yükleniyor…" });
+    const added: ProjectAttachment[] = [];
+    const errors: string[] = [];
+
+    for (const file of list) {
+      try {
+        const uploaded = await uploadProjectFile(file, p.id);
+        added.push({
           id: cryptoId(),
-          kind,
+          kind: attachmentKindForFile(file),
           title: file.name,
           url: uploaded.url,
+          storagePath: uploaded.storagePath,
           content: "",
           mimeType: uploaded.mimeType,
           sizeKb: uploaded.sizeKb,
           createdAt: new Date().toISOString(),
-        },
-        ...p.attachments,
-      ]);
-      if (activeSection !== "media") activateSection("media");
-      setUploadState({ loading: false, ok: true, msg: "Yüklendi ✓" });
-      setTimeout(() => setUploadState({ loading: false, msg: "" }), 2600);
-    } catch (e) {
-      setUploadState({ loading: false, ok: false, msg: (e as Error).message });
+        });
+      } catch (e) {
+        errors.push(`${file.name}: ${e instanceof Error ? e.message : "hata"}`);
+      }
     }
+
+    if (added.length) {
+      updateProject(p.id, {
+        attachments: [...added, ...(p.attachments ?? [])],
+      });
+    }
+
+    if (errors.length && !added.length) {
+      setUploadState({ loading: false, ok: false, msg: errors[0]! });
+      return;
+    }
+
+    setUploadState({
+      loading: false,
+      ok: true,
+      msg: errors.length
+        ? `${added.length} yüklendi, ${errors.length} başarısız`
+        : added.length === 1
+          ? "Yüklendi"
+          : `${added.length} dosya yüklendi`,
+    });
+    setTimeout(() => setUploadState({ loading: false, msg: "" }), 3200);
   };
 
   return (
@@ -692,7 +707,7 @@ export function ProjectDetail({
             className="flex shrink-0 items-center gap-0.5 rounded-lg py-1 pl-0.5 pr-1 text-[15px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
           >
             <ChevronLeft size={22} strokeWidth={2.25} className="-mr-0.5" />
-            <span className="lg:inline">{mobileReading ? "Bölümler" : "Projeler"}</span>
+            <span className="lg:inline">{mobileReading ? t("project.backSections") : t("project.backProjects")}</span>
           </button>
         </div>
         <div ref={exportRef} className="relative flex shrink-0 items-center gap-1">
@@ -702,7 +717,7 @@ export function ProjectDetail({
             className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
           >
             {exportBusy ? <Spinner className="h-4 w-4" /> : <Download size={17} strokeWidth={2} />}
-            <span className="hidden sm:inline">İndir</span>
+            <span className="hidden sm:inline">{t("project.download")}</span>
           </button>
           {exportOpen && (
             <div className="absolute right-0 top-full z-50 mt-1 min-w-[168px] overflow-hidden rounded-xl border border-line bg-panel p-1 shadow-[0_18px_50px_-24px_rgba(2,8,23,.85)]">
@@ -712,7 +727,7 @@ export function ProjectDetail({
                 onClick={() => downloadProjectExport("pdf")}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-canvas2 disabled:opacity-50"
               >
-                <FileText size={15} className="text-faint" /> PDF indir
+                <FileText size={15} className="text-faint" /> {t("project.downloadPdf")}
               </button>
               <button
                 type="button"
@@ -720,37 +735,9 @@ export function ProjectDetail({
                 onClick={() => downloadProjectExport("word")}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] text-ink hover:bg-canvas2 disabled:opacity-50"
               >
-                <FileText size={15} className="text-faint" /> Word indir
+                <FileText size={15} className="text-faint" /> {t("project.downloadWord")}
               </button>
             </div>
-          )}
-          <button
-            type="button"
-            onClick={() => setVoiceUpdateOpen(true)}
-            className="relative flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
-            title="Sesle güncelle — kayıtlar Belge & döküman bölümünde"
-          >
-            <Mic size={17} strokeWidth={2} />
-            <span className="hidden sm:inline">Sesle</span>
-            {p.attachments.filter((a) => a.kind === "audio").length > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-slate-950">
-                {p.attachments.filter((a) => a.kind === "audio").length}
-              </span>
-            )}
-          </button>
-          {p.attachments.length > 0 && (
-            <button
-              type="button"
-              onClick={() => activateSection("media")}
-              className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
-              title="Belge, görsel ve ses kayıtları"
-            >
-              <Paperclip size={17} strokeWidth={2} />
-              <span className="hidden sm:inline">Belgeler</span>
-              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-panel2 px-1 text-[10px] font-semibold text-ink">
-                {p.attachments.length}
-              </span>
-            </button>
           )}
           <button
             type="button"
@@ -758,22 +745,22 @@ export function ProjectDetail({
             className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[14px] font-medium text-muted transition-colors hover:text-ink active:opacity-70"
           >
             <Share2 size={17} strokeWidth={2} />
-            <span className="hidden sm:inline">Paylaş</span>
+            <span className="hidden sm:inline">{t("project.share")}</span>
           </button>
         </div>
       </div>
 
       <div className="mx-auto flex h-full max-w-[1600px] flex-col gap-4 px-6 pb-24 pt-14 lg:px-10 lg:pt-16">
         {/* Top Bar (Notion-like project header) */}
-        <div className="mx-auto flex w-full max-w-3xl translate-x-0 items-center gap-4 rounded-xl border border-line2/55 bg-canvas2/72 px-4 py-3 shadow-[0_18px_70px_-42px_rgba(2,8,23,.92)] backdrop-blur-md lg:translate-x-10">
-          <ProjectLogo project={p} editMode={editMode} onChange={(url) => set("logo", url)} onUpload={onFileUpload} uploadState={uploadState} />
+        <div className="mx-auto flex w-full max-w-3xl translate-x-0 items-center gap-3 rounded-xl border border-line2/55 bg-canvas2/72 px-4 py-3 shadow-[0_18px_70px_-42px_rgba(2,8,23,.92)] backdrop-blur-md sm:gap-4 lg:translate-x-10">
+          <ProjectLogo project={p} editMode={editMode} onChange={(url) => set("logo", url)} onUpload={onLogoUpload} uploadState={logoUploadState} />
           <div className="min-w-0 flex-1">
             <input
               value={p.title}
               spellCheck={false}
               onChange={(e) => set("title", e.target.value)}
               readOnly={!editMode}
-              placeholder="Proje adı"
+              placeholder={t("project.namePlaceholder")}
               className={cn(
                 "w-full bg-transparent text-[21px] font-semibold tracking-tight outline-none",
                 editMode ? "text-ink" : "text-ink/95",
@@ -785,7 +772,7 @@ export function ProjectDetail({
               spellCheck={false}
               onChange={(e) => set("tagline", e.target.value)}
               readOnly={!editMode}
-              placeholder={editMode ? "Kısa bilgi (örn. bu proje ne için var?)" : ""}
+              placeholder={editMode ? t("project.taglinePlaceholder") : ""}
               className={cn(
                 "mt-0.5 w-full bg-transparent text-[15px] outline-none",
                 editMode ? "text-muted placeholder:text-faint" : "text-faint",
@@ -793,7 +780,16 @@ export function ProjectDetail({
               )}
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              onClick={() => setVoiceUpdateOpen(true)}
+              title={t("project.voiceUpdateHint")}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-accent/25 bg-accent/10 px-3 py-2 text-[12px] font-semibold text-accent transition-colors hover:bg-accent/15 sm:text-[13px]"
+            >
+              <Mic size={15} strokeWidth={2.25} />
+              <span className="hidden xs:inline sm:inline">{t("project.voiceUpdate")}</span>
+            </button>
             <Badge dot={STATUS_META[p.status].dot}>{STATUS_META[p.status].label}</Badge>
             {p.deadline && (
               <span className="hidden text-[11px] text-faint md:inline">
@@ -1694,218 +1690,64 @@ export function ProjectDetail({
           </div>
         );
       case "media": {
-        const audioItems = p.attachments.filter((a) => a.kind === "audio");
-        const imageItems = p.attachments.filter((a) => a.kind === "image");
-        const docItems = p.attachments.filter((a) => a.kind === "document");
-        const otherItems = p.attachments.filter(
-          (a) => a.kind !== "audio" && a.kind !== "image" && a.kind !== "document"
-        );
+        const files = (p.attachments ?? []).filter((a) => a.kind !== "note" && a.kind !== "link");
         const removeAsset = (id: string) =>
-          set("attachments", p.attachments.filter((a) => a.id !== id));
+          updateProject(p.id, { attachments: p.attachments.filter((a) => a.id !== id) });
 
         return (
-          <div className="space-y-8">
-            <div className="rounded-xl border border-line bg-panel2/40 px-4 py-3 text-[13px] text-muted">
-              Proje görselleri, PDF’ler, bağlantılar ve <strong className="text-ink">ses kayıtları</strong> burada.
-              Üstteki <strong className="text-ink">Sesle</strong> ile kaydettiğin anlatımlar otomatik bu bölüme düşer.
-            </div>
+          <div className="space-y-5">
+            <label
+              onDragOver={(e) => {
+                e.preventDefault();
+                setMediaDragOver(true);
+              }}
+              onDragLeave={() => setMediaDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setMediaDragOver(false);
+                void onFileUpload(e.dataTransfer.files);
+              }}
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed px-4 py-10 text-center transition-colors",
+                mediaDragOver
+                  ? "border-accent/50 bg-accent/10 text-ink"
+                  : "border-line2 bg-canvas2/40 text-muted hover:border-accent/35 hover:bg-canvas2/60 hover:text-ink",
+                uploadState.loading && "pointer-events-none opacity-60"
+              )}
+            >
+              {uploadState.loading ? <Spinner className="h-6 w-6" /> : <UploadCloud size={22} className="text-accent" />}
+              <span className="text-[14px] font-medium text-ink">{t("project.addFile")}</span>
+              <span className="text-[12px] text-faint">{t("project.addFileHint")}</span>
+              <input
+                type="file"
+                multiple
+                accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.txt,.svg,.xlsx,.csv"
+                className="hidden"
+                disabled={uploadState.loading}
+                onChange={(e) => {
+                  void onFileUpload(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </label>
 
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
-                  Ses kayıtları
-                  {audioItems.length > 0 && (
-                    <span className="ml-2 rounded-full bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-accent">
-                      {audioItems.length}
-                    </span>
-                  )}
-                </div>
-                <Button variant="soft" size="sm" onClick={() => setVoiceUpdateOpen(true)}>
-                  <Mic size={14} /> Yeni ses kaydı
-                </Button>
-              </div>
-              <div className="mt-2 divide-y divide-line border-y border-line">
-                {audioItems.length === 0 ? (
-                  <p className="py-3 text-[13px] text-faint">
-                    Henüz ses kaydı yok. Üst menüden «Sesle» ile proje güncellemesi kaydet — kayıt ve transkript burada listelenir.
-                  </p>
-                ) : (
-                  audioItems.map((asset) => (
-                    <AttachmentLine
-                      key={asset.id}
-                      asset={asset}
-                      editable={editMode}
-                      onRemove={() => removeAsset(asset.id)}
-                    />
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
-                Dosya yükle
-              </div>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-                Görsel, PDF, Word veya sunum yükle. Dosyalar projeye kaydedilir.
+            {uploadState.msg && (
+              <p className={cn("text-[13px]", uploadState.ok ? "text-good" : "text-accent2")}>
+                {uploadState.msg}
               </p>
-              <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line2 bg-canvas2/45 px-4 py-6 text-sm text-muted transition-colors hover:border-accent/35 hover:text-ink">
-                {uploadState.loading ? <Spinner className="h-4 w-4" /> : <UploadCloud size={18} />}
-                Görsel, PDF veya belge seç
-                <input
-                  type="file"
-                  accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.txt,audio/*"
-                  className="hidden"
-                  disabled={uploadState.loading}
-                  onChange={(e) => void onFileUpload(e.target.files?.[0] ?? null)}
-                />
-              </label>
-              {uploadState.msg && (
-                <p className={cn("mt-3 text-[12px]", uploadState.ok ? "text-accent" : "text-accent2")}>
-                  {uploadState.msg}
-                </p>
-              )}
-            </div>
-
-            {imageItems.length > 0 && (
-              <div>
-                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
-                  Görseller ({imageItems.length})
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {imageItems.map((asset) => (
-                    <div key={asset.id} className="group relative overflow-hidden rounded-xl border border-line bg-canvas2/40">
-                      {asset.url ? (
-                        <a href={asset.url} target="_blank" rel="noreferrer" className="block">
-                          <img src={asset.url} alt={asset.title} className="aspect-square w-full object-cover" />
-                        </a>
-                      ) : (
-                        <div className="grid aspect-square place-items-center text-faint">
-                          <ImageIcon size={24} />
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between gap-1 px-2 py-1.5">
-                        <span className="truncate text-[11px] text-muted">{asset.title}</span>
-                        {editMode && (
-                          <button type="button" onClick={() => removeAsset(asset.id)} className="text-faint hover:text-accent2">
-                            <X size={12} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
             )}
 
-            <div>
-              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">
-                Belgeler {docItems.length > 0 ? `(${docItems.length})` : ""}
-              </div>
-              <div className="mt-2 divide-y divide-line border-y border-line">
-                {docItems.length === 0 ? (
-                  <p className="py-3 text-[13px] text-faint">PDF, Word veya sunum yüklediğinde burada görünür.</p>
-                ) : (
-                  docItems.map((asset) => (
-                    <AttachmentLine
-                      key={asset.id}
-                      asset={asset}
-                      editable={editMode}
-                      onRemove={() => removeAsset(asset.id)}
-                    />
-                  ))
-                )}
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Bağlantılar</div>
-              <div className="mt-2 divide-y divide-line border-y border-line">
-                {p.links.length === 0 && <p className="py-3 text-[13px] text-faint">Henüz bağlantı yok.</p>}
-                {p.links.map((l, i) => (
-                  <a
-                    key={i}
-                    href={l.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-3 py-3 hover:text-accent"
-                  >
-                    <span className="text-faint">
-                      <ExternalLink size={14} />
-                    </span>
-                    <span className="flex-1 truncate text-[14.5px] text-ink">{l.label}</span>
-                    {editMode && (
-                      <button
-                        onClick={(e) => {
-                          e.preventDefault();
-                          set("links", p.links.filter((_, j) => j !== i));
-                        }}
-                        className="text-faint hover:text-accent2"
-                      >
-                        <X size={14} />
-                      </button>
-                    )}
-                  </a>
+            {files.length === 0 ? (
+              <p className="py-6 text-center text-[13px] text-faint">{t("project.noFiles")}</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {files.map((asset) => (
+                  <MediaFileCard
+                    key={asset.id}
+                    asset={asset}
+                    onRemove={editMode ? () => removeAsset(asset.id) : undefined}
+                  />
                 ))}
-              </div>
-              {editMode && (
-                <div className="mt-3 flex gap-2">
-                  <Input value={newLink.label} onChange={(e) => setNewLink({ ...newLink, label: e.target.value })} placeholder="Etiket" className="flex-1" />
-                  <Input value={newLink.url} onChange={(e) => setNewLink({ ...newLink, url: e.target.value })} onKeyDown={(e) => e.key === "Enter" && addLink()} placeholder="https://" className="flex-[2]" />
-                  <Button variant="soft" size="icon" onClick={addLink}>
-                    <Plus size={16} />
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            {editMode && (
-              <div>
-                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">URL ile ekle</div>
-                <div className="mt-2 grid gap-3 sm:grid-cols-2">
-                  <Field label="Tür">
-                    <Select value={newAsset.kind} onChange={(e) => setNewAsset({ ...newAsset, kind: e.target.value as AttachmentKind })}>
-                      <option value="link">Link</option>
-                      <option value="image">Görsel URL</option>
-                      <option value="document">Belge URL</option>
-                      <option value="video">Video URL</option>
-                      <option value="note">Not</option>
-                    </Select>
-                  </Field>
-                  <Field label="Başlık">
-                    <Input value={newAsset.title} onChange={(e) => setNewAsset({ ...newAsset, title: e.target.value })} placeholder="Ek başlığı" />
-                  </Field>
-                </div>
-                {newAsset.kind === "note" ? (
-                  <Field label="İçerik" className="mt-3">
-                    <Textarea value={newAsset.content} onChange={(e) => setNewAsset({ ...newAsset, content: e.target.value })} placeholder="Kısa proje notu…" className="min-h-[110px]" />
-                  </Field>
-                ) : (
-                  <Field label={newAsset.kind === "video" ? "Video URL" : "URL"} className="mt-3">
-                    <Input value={newAsset.url} onChange={(e) => setNewAsset({ ...newAsset, url: e.target.value })} placeholder="https://" />
-                  </Field>
-                )}
-                <div className="mt-3 flex justify-end">
-                  <Button variant="outline" size="md" onClick={addAttachment}>
-                    <Plus size={15} /> Ekle
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {otherItems.length > 0 && (
-              <div>
-                <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Diğer ekler</div>
-                <div className="mt-2 divide-y divide-line border-y border-line">
-                  {otherItems.map((asset) => (
-                    <AttachmentLine
-                      key={asset.id}
-                      asset={asset}
-                      editable={editMode}
-                      onRemove={() => removeAsset(asset.id)}
-                    />
-                  ))}
-                </div>
               </div>
             )}
           </div>
@@ -2014,11 +1856,15 @@ function NotionContent({
   compact?: boolean;
   render: () => React.ReactNode;
 }) {
+  const { t } = useI18n();
+  const label = section === "media" ? t("project.mediaTitle") : sectionLabel(section);
+  const title = section === "media" ? t("project.mediaTitle") : sectionTitle(section, guide);
+  const subtitle = section === "media" ? t("project.mediaSubtitle") : sectionSubtitle(section, guide);
   return (
     <article className="mx-auto w-full max-w-3xl animate-fade">
       <header className={cn("mb-8", compact && "mb-5 lg:mb-8")}>
         <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent/80">
-          {sectionLabel(section)}
+          {label}
         </div>
         <h1
           className={cn(
@@ -2026,11 +1872,11 @@ function NotionContent({
             compact ? "text-2xl lg:text-4xl" : "text-4xl"
           )}
         >
-          {sectionTitle(section, guide)}
+          {title}
         </h1>
-        {sectionSubtitle(section, guide) && (
+        {subtitle && (
           <p className={cn("mt-3 leading-relaxed text-muted", compact ? "text-[14px] lg:text-[15px]" : "text-[15px]")}>
-            {sectionSubtitle(section, guide)}
+            {subtitle}
           </p>
         )}
         {!editMode && (
@@ -2127,59 +1973,88 @@ function EditableBlock({
   );
 }
 
-function AttachmentLine({
+function MediaFileCard({
   asset,
   onRemove,
-  editable,
 }: {
-  asset: { id: string; kind: AttachmentKind; title: string; url: string; content: string; sizeKb: number | null; createdAt: string };
-  onRemove: () => void;
-  editable: boolean;
+  asset: ProjectAttachment;
+  onRemove?: () => void;
 }) {
-  const Icon =
-    asset.kind === "image"
-      ? ImageIcon
-      : asset.kind === "document"
-        ? FileText
-        : asset.kind === "video"
-          ? Video
-          : asset.kind === "audio"
-            ? Mic
-            : asset.kind === "note"
-              ? NotebookText
-              : Link2;
+  const [url, setUrl] = useState(asset.url);
+  const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const path = asset.storagePath || storagePathFromUrl(asset.url);
+    if (!path) return;
+    void getAttachmentAccessUrl(path).then((signed) => {
+      if (!cancelled && signed) {
+        setUrl(signed);
+        setBroken(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [asset.storagePath, asset.url]);
+
+  const isImage = asset.kind === "image";
+  const isAudio = asset.kind === "audio";
+  const Icon = isAudio ? Mic : isImage ? ImageIcon : FileText;
+
   return (
-    <div className="flex items-start gap-3 py-3">
-      <span className="mt-1 text-faint">
-        <Icon size={16} />
-      </span>
-      <div className="flex-1">
-        <div className="text-[14.5px] font-medium text-ink">{asset.title}</div>
-        <div className="mt-0.5 text-[11px] text-faint">
-          {formatLong(asset.createdAt.slice(0, 10))}
-          {asset.sizeKb ? ` · ${asset.sizeKb} KB` : ""}
-        </div>
-        {asset.kind === "note" ? (
-          <p className="mt-1 max-w-prose text-[14.5px] leading-relaxed text-muted">{asset.content}</p>
-        ) : asset.kind === "audio" ? (
-          <div className="mt-2 space-y-2">
-            {asset.url ? (
-              <audio controls preload="metadata" className="w-full max-w-md" src={asset.url}>
-                Tarayıcınız ses oynatmayı desteklemiyor.
-              </audio>
-            ) : null}
-            {asset.content ? (
-              <p className="max-w-prose whitespace-pre-wrap text-[14.5px] leading-relaxed text-muted">{asset.content}</p>
-            ) : null}
+    <div className="group relative overflow-hidden rounded-xl border border-line bg-panel2/40">
+      {isImage && url && !broken ? (
+        <a href={url} target="_blank" rel="noreferrer" className="block">
+          <img
+            src={url}
+            alt={asset.title}
+            className="aspect-square w-full object-cover"
+            onError={() => setBroken(true)}
+          />
+        </a>
+      ) : isAudio ? (
+        <div className="space-y-2 p-3">
+          <div className="flex items-center gap-2 text-[12px] font-medium text-ink">
+            <Mic size={14} className="text-accent" />
+            <span className="truncate">{asset.title}</span>
           </div>
-        ) : asset.url ? (
-          <a href={asset.url} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[13px] text-accent hover:underline">
-            Aç <ExternalLink size={12} />
-          </a>
-        ) : null}
-      </div>
-      {editable && (
-        <button onClick={onRemove} className="text-faint hover:text-accent2">
+          {url ? <audio controls preload="metadata" className="w-full" src={url} /> : null}
+          {asset.content ? (
+            <p className="line-clamp-3 text-[11px] leading-relaxed text-muted">{asset.content}</p>
+          ) : null}
+        </div>
+      ) : (
+        <a
+          href={url || undefined}
+          target="_blank"
+          rel="noreferrer"
+          className="flex aspect-square flex-col items-center justify-center gap-2 p-3 text-center hover:bg-canvas2/50"
+        >
+          <span className="grid h-12 w-12 place-items-center rounded-xl border border-line bg-canvas2 text-accent">
+            <Icon size={22} />
+          </span>
+          <span className="line-clamp-2 w-full text-[12px] font-medium text-ink">{asset.title}</span>
+          <span className="text-[11px] text-faint">
+            {asset.sizeKb ? `${asset.sizeKb} KB` : "PDF"}
+            {url ? " · ↗" : ""}
+          </span>
+        </a>
+      )}
+
+      {isImage && (
+        <div className="flex items-center justify-between gap-1 border-t border-line/60 px-2 py-1.5">
+          <span className="truncate text-[11px] text-muted">{asset.title}</span>
+        </div>
+      )}
+
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-lg border border-line bg-panel/95 text-faint opacity-0 shadow-sm transition-opacity hover:text-accent2 group-hover:opacity-100"
+          aria-label="Kaldır"
+        >
           <X size={14} />
         </button>
       )}
@@ -2195,10 +2070,6 @@ function AmbientProjectShapes({ accent }: { accent: string }) {
       <div className="absolute left-[22%] bottom-[14%] h-32 w-52 rounded-[28px] border border-white/6 bg-white/[0.02] [animation:floatC_20s_ease-in-out_infinite]" />
     </div>
   );
-}
-
-function fallbackTitle(kind: AttachmentKind): string {
-  return { note: "Not", image: "Görsel", document: "Belge", video: "Video", link: "Bağlantı", audio: "Ses kaydı" }[kind];
 }
 
 function cryptoId(): string {
@@ -2246,7 +2117,7 @@ function sectionSubtitle(section: SectionId, guide: ReturnType<typeof projectGui
   if (section === "ops") return "ilerleme, kilometre taşları, süreç panosu ve etiketler";
   if (section === "metrics") return "başarı sinyalleri ve risk göstergeleri";
   if (section === "materials") return "hazırlık listesi, rezervasyon, kaynak ve kontrol";
-  if (section === "media") return "ses kayıtları, görseller, PDF ve bağlantılar";
+  if (section === "media") return "PDF, görsel ve proje dosyaları";
   if (section === "notes") return "karar gerekçesi, sahadan gözlem, ek düşünceler";
   return "kayıttan türetilen ikinci bakış";
 }

@@ -20,9 +20,11 @@ import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib
 import { AccountSecurity } from "../components/AccountSecurity";
 import { LabImport } from "../components/LabImport";
 import { computeBmi, isHealthProfileComplete, latestLabReport } from "../lib/labParse";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 export function Settings() {
   const { data, settings, updateSettings, exportData, importData } = useData();
+  const { t } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMsg, setImportMsg] = useState<string>("");
   const now = new Date();
@@ -119,9 +121,7 @@ export function Settings() {
       <Card className="p-5 sm:p-6">
         <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">{APP_NAME}</div>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight">{APP_TAGLINE}</h2>
-        <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted">
-          Sağlık, güvenlik, rutinler ve veri yedekleme. Profil ve dil için sağ üst menüyü kullan.
-        </p>
+        <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted">{t("settings.intro")}</p>
       </Card>
 
       <Card id="health-profile" className="p-5 scroll-mt-24">

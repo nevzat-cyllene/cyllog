@@ -105,6 +105,7 @@ export async function buildVoiceAttachment(
   const file = new File([blob], `cyllog-sesli-anlatim.${ext}`, { type: mime });
 
   let url = "";
+  let storagePath: string | undefined;
   let sizeKb = Math.round(blob.size / 102.4) / 10;
   let mimeType = mime;
 
@@ -113,6 +114,7 @@ export async function buildVoiceAttachment(
       const { uploadProjectFile } = await import("./supabase");
       const uploaded = await uploadProjectFile(file, projectId);
       url = uploaded.url;
+      storagePath = uploaded.storagePath;
       sizeKb = uploaded.sizeKb;
       mimeType = uploaded.mimeType;
     } catch {
@@ -125,6 +127,7 @@ export async function buildVoiceAttachment(
     kind: "audio",
     title: "Sesli anlatım kaydı",
     url,
+    storagePath,
     content: transcript.trim(),
     mimeType,
     sizeKb: blob.size > 0 ? sizeKb : null,

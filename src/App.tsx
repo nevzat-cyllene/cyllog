@@ -18,13 +18,24 @@ import { Journal } from "./pages/Journal";
 import { Analytics } from "./pages/Analytics";
 import { Settings } from "./pages/Settings";
 import { Profile } from "./pages/Profile";
+import { I18nProvider, useI18n } from "./lib/i18n/I18nContext";
 import { cn } from "./utils/cn";
 import { CylleneTechLogo } from "./components/CylleneTechLogo";
 import { InstallAppHint } from "./components/InstallAppHint";
 import { debugLog } from "./lib/debugLog";
 
 function Shell() {
+  const { settings } = useData();
+  return (
+    <I18nProvider language={settings.language ?? "tr"}>
+      <ShellInner />
+    </I18nProvider>
+  );
+}
+
+function ShellInner() {
   const { settings, updateSettings, addProject, updateProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
+  const { t } = useI18n();
 
   const [nav, setNav] = useState<NavState>(() => {
     if (typeof window !== "undefined") {
@@ -139,13 +150,13 @@ function Shell() {
   }, [navigate]);
 
   const titles: Record<View, string> = {
-    dashboard: "Ana sayfa",
-    projects: "Projeler",
-    project: nav.projectId ? getProject(nav.projectId)?.title || "Proje" : "Proje",
-    journal: "Günlük",
-    analytics: "İnceleme",
-    settings: "Ayarlar",
-    profile: "Profil",
+    dashboard: t("nav.home"),
+    projects: t("nav.projects"),
+    project: nav.projectId ? getProject(nav.projectId)?.title || t("nav.projects") : t("nav.projects"),
+    journal: t("nav.journal"),
+    analytics: t("nav.analytics"),
+    settings: t("nav.settings"),
+    profile: t("nav.profile"),
   };
 
   const isProjectView = nav.view === "project";
