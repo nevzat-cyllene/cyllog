@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Mail } from "lucide-react";
+import { CheckCircle2, KeyRound, Mail, Shield } from "lucide-react";
 import {
   authErrorMessage,
   authRedirectUrl,
@@ -11,23 +11,21 @@ import {
 import { supabase } from "../lib/supabase";
 import { SetPasswordForm } from "./SetPasswordForm";
 import { Button, Spinner } from "./ui";
+import { useI18n } from "../lib/i18n/I18nContext";
+
+type Panel = "idle" | "addPassword" | "changePassword";
 
 export function AccountSecurity() {
+  const { t } = useI18n();
   const [account, setAccount] = useState(() => getAuthAccountInfo(null));
   const [loading, setLoading] = useState(true);
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [panel, setPanel] = useState<Panel>("idle");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
-
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("security") === "1") {
-      setShowPasswordForm(true);
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,7 +36,9 @@ export function AccountSecurity() {
     };
 
     void supabase.auth.getUser().then(({ data: { user } }) => load(user));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       load(session?.user ?? null);
     });
     return () => {
@@ -47,13 +47,20 @@ export function AccountSecurity() {
     };
   }, []);
 
+  const closePanel = () => {
+    setPanel("idle");
+    setPassword("");
+    setConfirm("");
+    setErr("");
+  };
+
   const setPasswordOnAccount = async () => {
     if (password.length < MIN_PASSWORD) {
-      setErr(`Şifre en az ${MIN_PASSWORD} karakter olmalı.`);
+      setErr(t("account.errMinLength", { n: MIN_PASSWORD }));
       return;
     }
     if (password !== confirm) {
-      setErr("Şifreler eşleşmiyor.");
+      setErr(t("account.errMismatch"));
       return;
     }
 
@@ -65,108 +72,193 @@ export function AccountSecurity() {
       if (error) throw error;
       setPassword("");
       setConfirm("");
-      setShowPasswordForm(false);
-      setMsg(account.hasEmailPassword ? "Şifren güncellendi." : "E-posta ile giriş etkinleştirildi.");
-      const { data: { user } } = await supabase.auth.getUser();
+      setPanel("idle");
+      setMsg(account.hasEmailPassword ? t("account.msgUpdated") : t("account.msgAdded"));
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
       setAccount(getAuthAccountInfo(user));
     } catch (e) {
-      setErr(e instanceof Error ? authErrorMessage(e.message) : "Şifre kaydedilemedi.");
+      setErr(e instanceof Error ? authErrorMessage(e.message) : t("account.errSave"));
     } finally {
       setSaving(false);
     }
   };
 
   const sendResetLink = async () => {
-    if (!account.email) return;
+    if (!account.email) {
+      setErr(t("account.errNoEmail"));
+      return;
+    }
     try {
       setSendingReset(true);
       setErr("");
       setMsg("");
+      closePanel();
       const { error } = await supabase.auth.resetPasswordForEmail(account.email, {
         redirectTo: authRedirectUrl(),
       });
       if (error) throw error;
-      setMsg("Sıfırlama bağlantısı e-postana gönderildi.");
+      setMsg(t("account.msgResetSent", { email: account.email }));
     } catch (e) {
-      setErr(e instanceof Error ? authErrorMessage(e.message) : "Bağlantı gönderilemedi.");
+      setErr(e instanceof Error ? authErrorMessage(e.message) : t("account.errReset"));
     } finally {
       setSendingReset(false);
     }
   };
 
+  if (loading) {
+    return (
+      <div className="flex items-center gap-2 text-[13px] text-muted">
+        <Spinner /> {t("common.loading")}
+      </div>
+    );
+  }
+
   return (
-    <>
-      {loading ? (
-        <p className="text-[13px] text-muted">Yükleniyor…</p>
-      ) : (
-        <>
-          <div className="space-y-2">
-            {account.oauthProviders.map((provider) => (
-              <SignInMethodRow
-                key={provider}
-                label={providerLabel(provider)}
-                status="Bağlı"
-                connected
-              />
-            ))}
-            <SignInMethodRow
-              label="E-posta + şifre"
-              status={account.hasEmailPassword ? "Aktif" : "Eklenmedi"}
-              connected={account.hasEmailPassword}
-            />
-          </div>
+    <div className="space-y-5">
+      <p className="text-[12.5px] leading-relaxed text-muted">{t("account.intro")}</p>
 
-          {!showPasswordForm ? (
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowPasswordForm(true);
-                  setErr("");
-                  setMsg("");
-                }}
-                className="font-medium text-accent hover:underline"
-              >
-                {account.hasEmailPassword ? "Şifreyi değiştir" : "E-posta şifresi ekle"}
-              </button>
-              {account.hasEmailPassword && (
-                <Button variant="outline" size="sm" onClick={() => void sendResetLink()} disabled={sendingReset}>
-                  {sendingReset ? <Spinner /> : <Mail size={14} />}
-                  Şifremi unuttum
-                </Button>
-              )}
-            </div>
-          ) : (
-            <div className="mt-4 border-t border-line/60 pt-4">
-              {!account.hasEmailPassword && (
-                <p className="mb-3 text-[12.5px] leading-relaxed text-muted">
-                  Google girişin aynen kalır. İstersen aynı e-posta ile şifreli giriş de ekleyebilirsin.
-                </p>
-              )}
-              <SetPasswordForm
-                password={password}
-                confirm={confirm}
-                onPasswordChange={setPassword}
-                onConfirmChange={setConfirm}
-                error={err}
-                saving={saving}
-                submitLabel={account.hasEmailPassword ? "Şifreyi kaydet" : "Şifre ekle"}
-                onSubmit={() => void setPasswordOnAccount()}
-                onCancel={() => {
-                  setShowPasswordForm(false);
-                  setPassword("");
-                  setConfirm("");
-                  setErr("");
-                }}
-              />
-            </div>
-          )}
+      <div className="space-y-2">
+        {account.oauthProviders.map((provider) => (
+          <SignInMethodRow
+            key={provider}
+            label={providerLabel(provider)}
+            status={t("account.statusLinked")}
+            connected
+          />
+        ))}
+        <SignInMethodRow
+          label={t("account.emailPassword")}
+          status={account.hasEmailPassword ? t("account.statusActive") : t("account.statusNotAdded")}
+          connected={account.hasEmailPassword}
+        />
+      </div>
 
-          {msg && !showPasswordForm && <p className="mt-3 text-[12px] text-good">{msg}</p>}
-          {err && !showPasswordForm && <p className="mt-3 text-[12px] text-accent2">{err}</p>}
-        </>
+      {account.email && (
+        <p className="text-[12px] text-faint">
+          {t("account.signedInAs")}{" "}
+          <span className="font-medium text-muted">{account.email}</span>
+        </p>
       )}
-    </>
+
+      {/* Default: actions only — no password fields */}
+      {panel === "idle" && (
+        <div className="rounded-2xl border border-line/70 bg-canvas2/40 p-4">
+          <div className="flex items-start gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-panel2 text-accent">
+              <Shield size={16} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-semibold text-ink">
+                {account.hasEmailPassword ? t("account.passwordTitle") : t("account.addPasswordTitle")}
+              </div>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                {account.hasEmailPassword ? t("account.passwordHint") : t("account.addPasswordHint")}
+              </p>
+
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                {account.hasEmailPassword ? (
+                  <>
+                    <Button
+                      variant="primary"
+                      size="md"
+                      className="w-full sm:w-auto"
+                      onClick={() => void sendResetLink()}
+                      disabled={sendingReset || !account.email}
+                    >
+                      {sendingReset ? <Spinner /> : <Mail size={15} />}
+                      {t("account.sendResetLink")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      className="w-full sm:w-auto"
+                      onClick={() => {
+                        setPanel("changePassword");
+                        setMsg("");
+                        setErr("");
+                      }}
+                    >
+                      <KeyRound size={15} />
+                      {t("account.changeHere")}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      variant="primary"
+                      size="md"
+                      className="w-full sm:w-auto"
+                      onClick={() => {
+                        setPanel("addPassword");
+                        setMsg("");
+                        setErr("");
+                      }}
+                    >
+                      <KeyRound size={15} />
+                      {t("account.createPassword")}
+                    </Button>
+                    {account.email && (
+                      <Button
+                        variant="outline"
+                        size="md"
+                        className="w-full sm:w-auto"
+                        onClick={() => void sendResetLink()}
+                        disabled={sendingReset}
+                      >
+                        {sendingReset ? <Spinner /> : <Mail size={15} />}
+                        {t("account.sendSetupLink")}
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Explicit expand only */}
+      {(panel === "addPassword" || panel === "changePassword") && (
+        <div className="rounded-2xl border border-accent/20 bg-accent/5 p-4">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <div className="text-[13px] font-semibold text-ink">
+                {panel === "changePassword" ? t("account.changeHereTitle") : t("account.createPasswordTitle")}
+              </div>
+              <p className="mt-1 text-[12px] leading-relaxed text-muted">
+                {panel === "changePassword" ? t("account.changeHereHint") : t("account.createPasswordFormHint")}
+              </p>
+            </div>
+          </div>
+          <SetPasswordForm
+            password={password}
+            confirm={confirm}
+            onPasswordChange={setPassword}
+            onConfirmChange={setConfirm}
+            error={err}
+            saving={saving}
+            submitLabel={
+              panel === "changePassword" ? t("account.savePassword") : t("account.addPasswordSubmit")
+            }
+            onSubmit={() => void setPasswordOnAccount()}
+            onCancel={closePanel}
+          />
+        </div>
+      )}
+
+      {msg && (
+        <p className="rounded-xl border border-good/25 bg-good/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-ink">
+          {msg}
+        </p>
+      )}
+      {err && panel === "idle" && (
+        <p className="rounded-xl border border-accent2/20 bg-accent2/10 px-3 py-2.5 text-[12.5px] text-accent2">
+          {err}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -180,7 +272,7 @@ function SignInMethodRow({
   connected: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-line/70 bg-panel2/40 px-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-line/70 bg-panel2/40 px-3.5 py-3">
       <span className="text-[13px] font-medium text-ink">{label}</span>
       <span
         className={`inline-flex items-center gap-1 text-[12px] ${

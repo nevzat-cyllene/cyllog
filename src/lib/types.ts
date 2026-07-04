@@ -206,6 +206,8 @@ export interface TrackingExperiment {
   source: "ai" | "rule";
   reason?: string;
   verdict?: ExperimentVerdict;
+  /** Dil öneri üretildiğinde; UI dili değişince bekleyen öneriler yenilenir */
+  language?: AppLanguage;
 }
 
 export type HealthSex = "male" | "female" | "unspecified";

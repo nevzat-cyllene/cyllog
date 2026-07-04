@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
+  Check,
   Database,
   Download,
+  ExternalLink,
   FileText,
   HeartPulse,
   Shield,
@@ -14,7 +16,16 @@ import { useData } from "../lib/storage";
 import { Button, Card, Field, Input, Select, Spinner } from "../components/ui";
 import { APP_NAME, APP_TAGLINE, dedupeTrackingGoals, resolveRoutineUnit } from "../lib/content";
 import { formatRoutineValue } from "../lib/routineUnits";
-import type { HealthSex, LabReport, TrackingGoal } from "../lib/types";
+import type { HealthProfile, HealthSex, LabReport, TrackingGoal } from "../lib/types";
+import { cn } from "../utils/cn";
+
+const ENABIZ_URL = "https://enabiz.gov.tr/";
+const EMPTY_HEALTH: HealthProfile = {
+  heightCm: null,
+  weightKg: null,
+  birthYear: null,
+  sex: "unspecified",
+};
 import { MONTHS_TR } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 import { AccountSecurity } from "../components/AccountSecurity";
@@ -32,6 +43,14 @@ export function Settings() {
   const [exportMonth, setExportMonth] = useState(now.getMonth() + 1);
   const [exportBusy, setExportBusy] = useState<"pdf" | "word" | null>(null);
   const [labImportOpen, setLabImportOpen] = useState(false);
+  const [healthDraft, setHealthDraft] = useState<HealthProfile>(
+    () => settings.health ?? EMPTY_HEALTH
+  );
+  const [healthSavedFlash, setHealthSavedFlash] = useState(false);
+
+  useEffect(() => {
+    setHealthDraft(settings.health ?? EMPTY_HEALTH);
+  }, [settings.health]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -102,14 +121,32 @@ export function Settings() {
     }
   };
 
-  const health = settings.health ?? { heightCm: null, weightKg: null, birthYear: null, sex: "unspecified" as HealthSex };
-  const bmi = computeBmi(health);
+  const savedHealth = settings.health ?? EMPTY_HEALTH;
+  const bmi = computeBmi(healthDraft);
   const latestLab = latestLabReport(settings);
-  const age = health.birthYear ? new Date().getFullYear() - health.birthYear : null;
+  const age = healthDraft.birthYear ? new Date().getFullYear() - healthDraft.birthYear : null;
+  const healthDirty =
+    healthDraft.heightCm !== savedHealth.heightCm ||
+    healthDraft.weightKg !== savedHealth.weightKg ||
+    healthDraft.birthYear !== savedHealth.birthYear ||
+    healthDraft.sex !== savedHealth.sex;
 
-  const patchHealth = (patch: Partial<typeof health>) => {
-    updateSettings({ health: { ...health, ...patch } });
+  const patchHealthDraft = (patch: Partial<HealthProfile>) => {
+    setHealthDraft((prev) => ({ ...prev, ...patch }));
+    setHealthSavedFlash(false);
   };
+
+  const saveHealthProfile = () => {
+    updateSettings({ health: healthDraft });
+    setHealthSavedFlash(true);
+    window.setTimeout(() => setHealthSavedFlash(false), 2500);
+  };
+
+  const sexOptions: { value: HealthSex; label: string }[] = [
+    { value: "unspecified", label: t("settings.sexUnspecified") },
+    { value: "female", label: t("settings.sexFemale") },
+    { value: "male", label: t("settings.sexMale") },
+  ];
 
   const saveLabReport = (report: LabReport) => {
     const reports = settings.labReports ?? [];
@@ -133,8 +170,10 @@ export function Settings() {
               type="number"
               min={100}
               max={250}
-              value={health.heightCm ?? ""}
-              onChange={(e) => patchHealth({ heightCm: e.target.value ? Number(e.target.value) : null })}
+              value={healthDraft.heightCm ?? ""}
+              onChange={(e) =>
+                patchHealthDraft({ heightCm: e.target.value ? Number(e.target.value) : null })
+              }
               placeholder="175"
             />
           </Field>
@@ -143,8 +182,10 @@ export function Settings() {
               type="number"
               min={30}
               max={250}
-              value={health.weightKg ?? ""}
-              onChange={(e) => patchHealth({ weightKg: e.target.value ? Number(e.target.value) : null })}
+              value={healthDraft.weightKg ?? ""}
+              onChange={(e) =>
+                patchHealthDraft({ weightKg: e.target.value ? Number(e.target.value) : null })
+              }
               placeholder="72"
             />
           </Field>
@@ -153,38 +194,80 @@ export function Settings() {
               type="number"
               min={1940}
               max={new Date().getFullYear()}
-              value={health.birthYear ?? ""}
-              onChange={(e) => patchHealth({ birthYear: e.target.value ? Number(e.target.value) : null })}
+              value={healthDraft.birthYear ?? ""}
+              onChange={(e) =>
+                patchHealthDraft({ birthYear: e.target.value ? Number(e.target.value) : null })
+              }
               placeholder="1990"
             />
           </Field>
-          <Field label={t("settings.sex")}>
-            <Select
-              value={health.sex}
-              onChange={(e) => patchHealth({ sex: e.target.value as HealthSex })}
-            >
-              <option value="unspecified">{t("settings.sexUnspecified")}</option>
-              <option value="female">{t("settings.sexFemale")}</option>
-              <option value="male">{t("settings.sexMale")}</option>
-            </Select>
+          <Field label={t("settings.sex")} className="sm:col-span-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {sexOptions.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => patchHealthDraft({ sex: opt.value })}
+                  className={cn(
+                    "rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                    healthDraft.sex === opt.value
+                      ? "border-accent/45 bg-accent/15 text-ink"
+                      : "border-line bg-canvas2 text-muted hover:border-line2 hover:text-ink"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </Field>
         </div>
         <div className="mt-3 flex flex-wrap gap-3 text-[12px] text-muted">
-          {bmi != null && <span>BMI: <strong className="text-ink">{bmi}</strong></span>}
-          {age != null && <span>Age: <strong className="text-ink">{age}</strong></span>}
+          {bmi != null && (
+            <span>
+              {t("settings.bmi")}: <strong className="text-ink">{bmi}</strong>
+            </span>
+          )}
+          {age != null && (
+            <span>
+              {t("settings.age")}: <strong className="text-ink">{age}</strong>
+            </span>
+          )}
           {latestLab && (
             <span>
               <strong className="text-ink">{latestLab.date}</strong> ({latestLab.values.length})
             </span>
           )}
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="primary" size="md" onClick={() => setLabImportOpen(true)}>
-            <Upload size={15} /> {t("settings.uploadLab")}
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            size="md"
+            onClick={saveHealthProfile}
+            disabled={!healthDirty && !healthSavedFlash}
+          >
+            {healthSavedFlash ? <Check size={15} /> : null}
+            {healthSavedFlash ? t("settings.healthSaved") : t("settings.saveHealth")}
           </Button>
-          {!isHealthProfileComplete(settings) && (
-            <span className="self-center text-[12px] text-faint">{t("settings.profileIncomplete")}</span>
+          {!isHealthProfileComplete({ ...settings, health: healthDraft }) && (
+            <span className="text-[12px] text-faint">{t("settings.profileIncomplete")}</span>
           )}
+        </div>
+
+        <div className="mt-6 border-t border-line/60 pt-5">
+          <div className="text-[13px] font-semibold text-ink">{t("settings.enabizTitle")}</div>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{t("settings.enabizGuide")}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="md"
+              onClick={() => window.open(ENABIZ_URL, "_blank", "noopener,noreferrer")}
+            >
+              <ExternalLink size={15} /> {t("settings.enabizOpen")}
+            </Button>
+            <Button variant="primary" size="md" onClick={() => setLabImportOpen(true)}>
+              <Upload size={15} /> {t("settings.uploadLab")}
+            </Button>
+          </div>
         </div>
       </Card>
 

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -31,6 +31,7 @@ import {
   dismissSuggestedExperiment,
   suggestedExperiment,
 } from "../lib/experiments";
+import { runExperimentLifecycle } from "../lib/experimentLifecycle";
 import { useI18n } from "../lib/i18n/I18nContext";
 import type { MessageKey } from "../lib/i18n/messages";
 
@@ -103,6 +104,22 @@ export function Dashboard({
   const pendingExperiment = useMemo(() => suggestedExperiment(settings), [settings]);
   const healthProfileComplete = useMemo(() => isHealthProfileComplete(settings), [settings]);
 
+  const experimentKey = useMemo(
+    () => (settings.experiments ?? []).map((e) => `${e.id}:${e.status}:${e.language ?? ""}`).join("|"),
+    [settings.experiments]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const patch = await runExperimentLifecycle(settings, journal);
+      if (!cancelled && patch) updateSettings(patch);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [journal, experimentKey, settings.language, settings, updateSettings]);
+
   const relDay = (key: string) => {
     const todayKey = dateKey();
     const d = (() => {
@@ -114,7 +131,7 @@ export function Dashboard({
     if (d === 1) return t("relative.yesterday");
     if (d === -1) return t("relative.tomorrow");
     if (d > 0 && d <= 7) return t("relative.daysAgo", { n: d });
-    return relativeDay(key);
+    return relativeDay(key, language);
   };
 
   return (

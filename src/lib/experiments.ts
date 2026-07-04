@@ -1,4 +1,5 @@
 import type {
+  AppLanguage,
   ExperimentTargetMetric,
   ExperimentTriggerId,
   ExperimentVerdict,
@@ -19,12 +20,40 @@ const DISMISS_COOLDOWN_DAYS = 30;
 const SIGNAL_MIN_N = 7;
 const SIGNAL_MIN_R = 0.35;
 
-const TARGET_LABELS: Record<ExperimentTargetMetric, string> = {
-  morningEnergy: "sabah enerjisi",
-  eveningMood: "akşam ruh hali",
-  eveningFocus: "akşam odağı",
-  dayDrift: "gün içi ruh değişimi",
+const TARGET_LABELS: Record<AppLanguage, Record<ExperimentTargetMetric, string>> = {
+  tr: {
+    morningEnergy: "sabah enerjisi",
+    eveningMood: "akşam ruh hali",
+    eveningFocus: "akşam odağı",
+    dayDrift: "gün içi ruh değişimi",
+  },
+  en: {
+    morningEnergy: "morning energy",
+    eveningMood: "evening mood",
+    eveningFocus: "evening focus",
+    dayDrift: "daytime mood shift",
+  },
+  ku: {
+    morningEnergy: "energiya sibê",
+    eveningMood: "rewşa ruhê ya êvarê",
+    eveningFocus: "fokusa êvarê",
+    dayDrift: "guherîna ruhê di rojê de",
+  },
 };
+
+function appLang(settings: Settings): AppLanguage {
+  return settings.language ?? "tr";
+}
+
+/** Bekleyen öneri mevcut UI dilinde değilse yenilenmeli. */
+export function isStaleSuggestion(exp: TrackingExperiment, settings: Settings): boolean {
+  if (exp.status !== "suggested") return false;
+  return (exp.language ?? "tr") !== appLang(settings);
+}
+
+export function dropStaleSuggestions(settings: Settings): TrackingExperiment[] {
+  return experimentsOf(settings).filter((e) => !isStaleSuggestion(e, settings));
+}
 
 const TRIGGER_TARGET: Record<ExperimentTriggerId, ExperimentTargetMetric> = {
   morning_energy_mystery: "morningEnergy",
@@ -138,7 +167,15 @@ export function findTrigger(entries: JournalEntry[], settings: Settings): Experi
   const tryTrigger = (id: ExperimentTriggerId, context: string, match: boolean): ExperimentTrigger | null => {
     if (!match) return null;
     if (isOnCooldown(exps, id)) return null;
-    if (exps.some((e) => (e.status === "active" || e.status === "suggested") && e.triggerId === id)) return null;
+    if (
+      exps.some(
+        (e) =>
+          (e.status === "active" || (e.status === "suggested" && !isStaleSuggestion(e, settings))) &&
+          e.triggerId === id
+      )
+    ) {
+      return null;
+    }
     return { id, context };
   };
 
@@ -184,7 +221,7 @@ export function findTrigger(entries: JournalEntry[], settings: Settings): Experi
 export function canSuggestExperiment(settings: Settings, entries: JournalEntry[]): boolean {
   if (entries.length < MIN_ENTRIES_FOR_SUGGEST) return false;
   const exps = experimentsOf(settings);
-  const suggested = exps.filter((e) => e.status === "suggested").length;
+  const suggested = exps.filter((e) => e.status === "suggested" && !isStaleSuggestion(e, settings)).length;
   const active = exps.filter((e) => e.status === "active").length;
   if (suggested >= 1) return false;
   if (active >= 1 && suggested >= 1) return false;
@@ -197,7 +234,9 @@ export function shouldAttemptSuggestion(settings: Settings, entries: JournalEntr
 }
 
 export function suggestedExperiment(settings: Settings): TrackingExperiment | null {
-  return experimentsOf(settings).find((e) => e.status === "suggested") ?? null;
+  return (
+    experimentsOf(settings).find((e) => e.status === "suggested" && !isStaleSuggestion(e, settings)) ?? null
+  );
 }
 
 export function activeExperiment(settings: Settings): TrackingExperiment | null {
@@ -226,11 +265,12 @@ export function experimentProgress(
 
 export function evaluateExperiment(
   experiment: TrackingExperiment,
-  entries: JournalEntry[]
+  entries: JournalEntry[],
+  lang: AppLanguage = experiment.language ?? "tr"
 ): ExperimentVerdict {
   const { r, n } = experimentCorrelation(entries, experiment);
   const signal = n >= SIGNAL_MIN_N && r != null && Math.abs(r) >= SIGNAL_MIN_R;
-  const summary = buildVerdictSummary(experiment, r, n, signal);
+  const summary = buildVerdictSummary(experiment, r, n, signal, lang);
   return { r, n, summary, signal };
 }
 
@@ -259,21 +299,49 @@ function buildVerdictSummary(
   experiment: TrackingExperiment,
   r: number | null,
   n: number,
-  signal: boolean
+  signal: boolean,
+  lang: AppLanguage
 ): string {
-  const target = TARGET_LABELS[experiment.targetMetric];
+  const target = TARGET_LABELS[lang][experiment.targetMetric];
+  const label = experiment.metricLabel;
+  const rText = r == null ? "" : String(round2(r));
+  if (lang === "en") {
+    if (n < SIGNAL_MIN_N) {
+      return `Not enough matching records for ${label} yet (n=${n}). Keep measuring a bit longer to see the relationship clearly.`;
+    }
+    if (r == null) {
+      return `No meaningful relationship between ${label} and ${target}.`;
+    }
+    const dir = r > 0 ? "positive" : "negative";
+    if (signal) {
+      return `Clear ${dir} relationship between ${label} and ${target} (r=${rText}, n=${n}). Keeping this field may be useful.`;
+    }
+    return `No clear signal between ${label} and ${target} (r=${rText}, n=${n}). You can remove this field.`;
+  }
+  if (lang === "ku") {
+    if (n < SIGNAL_MIN_N) {
+      return `Ji bo ${label} hêj têra xwe tomarên hevber tune (n=${n}). Ji bo têkiliyê zelal bibînî demekê din bipîve.`;
+    }
+    if (r == null) {
+      return `Di navbera ${label} û ${target} de têkiliyeke watedar derneket.`;
+    }
+    const dir = r > 0 ? "pozîtîf" : "negatîf";
+    if (signal) {
+      return `Di navbera ${label} û ${target} de têkiliyeke ${dir} ya zelal derket (r=${rText}, n=${n}). Berdewamkirina pîvandinê dibe ku bikêr be.`;
+    }
+    return `Di navbera ${label} û ${target} de sînyaleke zelal nehat dîtin (r=${rText}, n=${n}). Dikarî vî qadî rakî.`;
+  }
   if (n < SIGNAL_MIN_N) {
-    return `${experiment.metricLabel} için yeterli eşleşen kayıt birikmedi (n=${n}). İlişkiyi net görmek için bir süre daha ölçebilirsin.`;
+    return `${label} için yeterli eşleşen kayıt birikmedi (n=${n}). İlişkiyi net görmek için bir süre daha ölçebilirsin.`;
   }
   if (r == null) {
-    return `${experiment.metricLabel} ile ${target} arasında anlamlı bir ilişki çıkmadı.`;
+    return `${label} ile ${target} arasında anlamlı bir ilişki çıkmadı.`;
   }
   const dir = r > 0 ? "pozitif" : "negatif";
-  const rText = round2(r);
   if (signal) {
-    return `${experiment.metricLabel} ile ${target} arasında belirgin ${dir} ilişki çıktı (r=${rText}, n=${n}). Ölçmeye devam etmek mantıklı olabilir.`;
+    return `${label} ile ${target} arasında belirgin ${dir} ilişki çıktı (r=${rText}, n=${n}). Ölçmeye devam etmek mantıklı olabilir.`;
   }
-  return `${experiment.metricLabel} ile ${target} arasında net bir sinyal görülmedi (r=${rText}, n=${n}). Bu alanı kaldırabilirsin.`;
+  return `${label} ile ${target} arasında net bir sinyal görülmedi (r=${rText}, n=${n}). Bu alanı kaldırabilirsin.`;
 }
 
 export function finalizeDueExperiments(
@@ -281,6 +349,7 @@ export function finalizeDueExperiments(
   entries: JournalEntry[]
 ): Partial<Settings> | null {
   const exps = experimentsOf(settings);
+  const lang = appLang(settings);
   let changed = false;
   const updated = exps.map((exp) => {
     if (exp.status !== "active" || !exp.startedAt) return exp;
@@ -290,7 +359,7 @@ export function finalizeDueExperiments(
     return {
       ...exp,
       status: "completed" as const,
-      verdict: evaluateExperiment(exp, entries),
+      verdict: evaluateExperiment(exp, entries, lang),
     };
   });
   return changed ? { experiments: updated } : null;
@@ -321,6 +390,7 @@ export function createExperimentFromSuggestion(
     createdAt: dateKey(),
     source,
     reason: suggestion.reason,
+    language: appLang(settings),
   };
 }
 
@@ -372,4 +442,4 @@ export function dropCompletedExperiment(settings: Settings, experimentId: string
   };
 }
 
-export { TARGET_LABELS, TRIGGER_TARGET };
+export { TRIGGER_TARGET };

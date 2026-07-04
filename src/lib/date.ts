@@ -13,10 +13,19 @@ const MONTHS_SHORT_TR = [
 const WEEKDAYS_TR = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 const WEEKDAYS_LONG_TR = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
 
+/** Kurmancî — meh û rojên hefteyê (Latin) */
+const MONTHS_KU = [
+  "Çile", "Sibat", "Adar", "Nîsan", "Gulan", "Hezîran",
+  "Tîrmeh", "Tebax", "Îlon", "Cotmeh", "Mijdar", "Berfanbar",
+];
+const WEEKDAYS_KU = ["Yek", "Du", "Sê", "Çar", "Pên", "În", "Şem"]; // Paz..Cmt (Sun..Sat)
+const WEEKDAYS_LONG_KU = ["Yekşem", "Duşem", "Sêşem", "Çarşem", "Pêncşem", "În", "Şemî"];
+const WEEKDAYS_KU_MON_FIRST = ["Du", "Sê", "Çar", "Pên", "În", "Şem", "Yek"];
+
 const DATE_LOCALE: Record<AppLanguage, string> = {
   tr: "tr-TR",
   en: "en-US",
-  ku: "en-US",
+  ku: "ku",
 };
 
 export function dateLocale(lang: AppLanguage = "tr"): string {
@@ -67,6 +76,7 @@ export function diffDays(aKey: string, bKey: string): number {
 export function formatLong(key: string, lang: AppLanguage = "tr"): string {
   const d = keyToDate(key);
   if (lang === "tr") return `${d.getDate()} ${MONTHS_TR[d.getMonth()]} ${d.getFullYear()}`;
+  if (lang === "ku") return `${d.getDate()} ${MONTHS_KU[d.getMonth()]} ${d.getFullYear()}`;
   return new Intl.DateTimeFormat(dateLocale(lang), {
     day: "numeric",
     month: "long",
@@ -77,35 +87,40 @@ export function formatLong(key: string, lang: AppLanguage = "tr"): string {
 export function formatMedium(key: string, lang: AppLanguage = "tr"): string {
   const d = keyToDate(key);
   if (lang === "tr") return `${d.getDate()} ${MONTHS_SHORT_TR[d.getMonth()]}`;
+  if (lang === "ku") return `${d.getDate()} ${MONTHS_KU[d.getMonth()]}`;
   return new Intl.DateTimeFormat(dateLocale(lang), { day: "numeric", month: "short" }).format(d);
 }
 
 export function weekday(key: string, lang: AppLanguage = "tr"): string {
   const d = keyToDate(key);
   if (lang === "tr") return WEEKDAYS_TR[d.getDay()];
+  if (lang === "ku") return WEEKDAYS_KU[d.getDay()];
   return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "short" }).format(d);
 }
 
 export function weekdayLong(key: string, lang: AppLanguage = "tr"): string {
   const d = keyToDate(key);
   if (lang === "tr") return WEEKDAYS_LONG_TR[d.getDay()];
+  if (lang === "ku") return WEEKDAYS_LONG_KU[d.getDay()];
   return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "long" }).format(d);
 }
 
 export function formatMonthYear(year: number, monthIndex0: number, lang: AppLanguage = "tr"): string {
   const d = new Date(year, monthIndex0, 1);
   if (lang === "tr") return `${MONTHS_TR[monthIndex0]} ${year}`;
+  if (lang === "ku") return `${MONTHS_KU[monthIndex0]} ${year}`;
   return new Intl.DateTimeFormat(dateLocale(lang), { month: "long", year: "numeric" }).format(d);
 }
 
 export function weekdayLabelsMonFirst(lang: AppLanguage = "tr"): string[] {
-  // Mon..Sun labels for calendars
-  const mon = keyToDate("2024-01-01"); // Monday
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(mon, i);
-    if (lang === "tr") return WEEKDAYS_TR[d.getDay()];
-    return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "short" }).format(d);
-  });
+  if (lang === "ku") return [...WEEKDAYS_KU_MON_FIRST];
+  if (lang === "tr") {
+    return Array.from({ length: 7 }, (_, i) => WEEKDAYS_TR[(i + 1) % 7]);
+  }
+  const mon = keyToDate("2024-01-01");
+  return Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat(dateLocale(lang), { weekday: "short" }).format(addDays(mon, i))
+  );
 }
 
 export function relativeDay(key: string, lang: AppLanguage = "tr"): string {

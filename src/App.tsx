@@ -21,6 +21,7 @@ import { Profile } from "./pages/Profile";
 import { I18nProvider, useI18n } from "./lib/i18n/I18nContext";
 import { cn } from "./utils/cn";
 import { CylleneTechLogo } from "./components/CylleneTechLogo";
+import { AppSplash, BrandSignature } from "./components/AppSplash";
 import { InstallAppHint } from "./components/InstallAppHint";
 import { debugLog } from "./lib/debugLog";
 
@@ -210,8 +211,14 @@ function Shell() {
           )}
 
           {!isProjectView && (
-            <div className="mt-8 flex flex-col items-center gap-3 pb-8 text-center lg:hidden">
-              <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-36 opacity-90 transition-opacity hover:opacity-100">
+            <div className="mt-8 flex flex-col items-center gap-4 pb-8 text-center lg:hidden">
+              <BrandSignature />
+              <a
+                href="https://cyllentech.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-36 opacity-90 transition-opacity hover:opacity-100"
+              >
                 <CylleneTechLogo />
               </a>
               <FooterCredits />
@@ -349,7 +356,7 @@ export default function App() {
   }, [loading, session, pathname]);
 
   if (loading) {
-    return <div className="min-h-screen bg-canvas grid place-items-center"><div className="animate-spin h-8 w-8 border-2 border-line2 border-t-accent rounded-full" /></div>;
+    return <AppSplash language={uiLang} />;
   }
 
   return (

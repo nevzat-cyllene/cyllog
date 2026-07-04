@@ -497,9 +497,181 @@ const LOCAL_EXPERIMENT_TEMPLATES: Record<
   ],
 };
 
-function pickLocalExperiment(trigger: ExperimentTrigger): ExperimentSuggestion {
-  const pool = LOCAL_EXPERIMENT_TEMPLATES[trigger.id];
-  const pick = pool[Math.floor(Math.random() * pool.length)];
+const LOCAL_EXPERIMENT_EN: typeof LOCAL_EXPERIMENT_TEMPLATES = {
+  morning_energy_mystery: [
+    {
+      hypothesis: "Sleep looks fine but morning energy stays low — screen time before bed may matter.",
+      metricLabel: "Screen time (before bed)",
+      unit: "minutes",
+      reason: "Try measuring this for a few weeks to see how morning mood and energy shift.",
+    },
+    {
+      hypothesis: "Morning energy is lower than expected — tracking your last caffeine time may help.",
+      metricLabel: "Caffeine (last intake)",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how morning mood and energy shift.",
+    },
+    {
+      hypothesis: "Heavy dinner may be affecting morning energy — worth a short measurement window.",
+      metricLabel: "Dinner heaviness",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how morning mood and energy shift.",
+    },
+  ],
+  day_collapse: [
+    {
+      hypothesis: "Daytime mood drop is clear — afternoon caffeine habits may be involved.",
+      metricLabel: "Afternoon caffeine",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how daytime mood shifts.",
+    },
+    {
+      hypothesis: "Midday crash shows up — track daytime movement for a while.",
+      metricLabel: "Daytime movement",
+      unit: "minutes",
+      reason: "Try measuring this for a few weeks to see how daytime mood shifts.",
+    },
+    {
+      hypothesis: "Lunch heaviness may be affecting daytime energy.",
+      metricLabel: "Lunch",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how daytime mood shifts.",
+    },
+  ],
+  focus_gap: [
+    {
+      hypothesis: "Routines are high but evening focus is low — try measuring deep work time.",
+      metricLabel: "Deep work",
+      unit: "minutes",
+      reason: "Try measuring this for a few weeks to see how evening focus shifts.",
+    },
+    {
+      hypothesis: "Evening focus is lower than expected — score notification interruptions for a few weeks.",
+      metricLabel: "Notification interruptions",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how evening focus shifts.",
+    },
+    {
+      hypothesis: "Planned breaks may be shaping evening focus — log them briefly.",
+      metricLabel: "Planned breaks",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how evening focus shifts.",
+    },
+  ],
+  unexplained_mood_swing: [
+    {
+      hypothesis: "Evening mood is volatile — tracking daytime stress triggers may help.",
+      metricLabel: "Stress trigger",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how evening mood shifts.",
+    },
+    {
+      hypothesis: "Mood swings are high — measure social interaction for a while.",
+      metricLabel: "Social interaction",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how evening mood shifts.",
+    },
+    {
+      hypothesis: "Evening routine may be shaping mood — score it for a short period.",
+      metricLabel: "Evening routine",
+      unit: "score",
+      reason: "Try measuring this for a few weeks to see how evening mood shifts.",
+    },
+  ],
+};
+
+const LOCAL_EXPERIMENT_KU: typeof LOCAL_EXPERIMENT_TEMPLATES = {
+  morning_energy_mystery: [
+    {
+      hypothesis: "Xew baş xuya dike lê energiya sibê nizm dimîne — dema ekranê berî razanê dibe bandor bike.",
+      metricLabel: "Dema ekranê (berî razanê)",
+      unit: "minutes",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê di rojê de bibînî.",
+    },
+    {
+      hypothesis: "Energiya sibê ji hêviyê nizmtir e — dema dawî ya kafeînê çend hefteyan bişopîne.",
+      metricLabel: "Kafeîn (dema dawî)",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê di rojê de bibînî.",
+    },
+    {
+      hypothesis: "Giraniya şîvê dibe ku energiya sibê bandor bike — demeke kurt bipîve.",
+      metricLabel: "Giraniya şîvê",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê di rojê de bibînî.",
+    },
+  ],
+  day_collapse: [
+    {
+      hypothesis: "Daketina ruhê di rojê de zelal e — kafeîna piştî nîvro dibe têkildar be.",
+      metricLabel: "Kafeîna piştî nîvro",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê di rojê de bibînî.",
+    },
+    {
+      hypothesis: "Di nîvro de çikîn heye — tevgera rojê demekê tomar bike.",
+      metricLabel: "Tevgera rojê",
+      unit: "minutes",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê di rojê de bibînî.",
+    },
+    {
+      hypothesis: "Giraniya firavînê dibe ku energiya rojê bandor bike.",
+      metricLabel: "Firavîn",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê di rojê de bibînî.",
+    },
+  ],
+  focus_gap: [
+    {
+      hypothesis: "Rûtîn bilind in lê fokusa êvarê nizm e — dema kara kûr bipîve.",
+      metricLabel: "Kara kûr",
+      unit: "minutes",
+      reason: "Vê çend hefteyan bipîve da ku guherîna fokusê bibînî.",
+    },
+    {
+      hypothesis: "Fokusa êvarê ji hêviyê nizmtir e — qutbûnên agahdariyê çend hefteyan puan bike.",
+      metricLabel: "Qutbûna agahdariyê",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna fokusê bibînî.",
+    },
+    {
+      hypothesis: "Molayên plansaz dibe ku fokusa êvarê şekil bidin — kurt tomar bike.",
+      metricLabel: "Molayên plansaz",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna fokusê bibînî.",
+    },
+  ],
+  unexplained_mood_swing: [
+    {
+      hypothesis: "Rewşa ruhê ya êvarê guherbar e — tetîkerên stresa rojê bişopîne.",
+      metricLabel: "Tetîkera stresê",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê bibînî.",
+    },
+    {
+      hypothesis: "Guherîna ruhê bilind e — asta têkiliya civakî demekê bipîve.",
+      metricLabel: "Têkiliya civakî",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê bibînî.",
+    },
+    {
+      hypothesis: "Rûtîna êvarê dibe ku ruhê şekil bide — demeke kurt puan bike.",
+      metricLabel: "Rûtîna êvarê",
+      unit: "score",
+      reason: "Vê çend hefteyan bipîve da ku guherîna rewşa ruhê bibînî.",
+    },
+  ],
+};
+
+function pickLocalExperiment(trigger: ExperimentTrigger, settings: Settings): ExperimentSuggestion {
+  const lang = aiOutputLanguage(settings);
+  const pool =
+    lang === "en"
+      ? LOCAL_EXPERIMENT_EN[trigger.id]
+      : lang === "ku"
+        ? LOCAL_EXPERIMENT_KU[trigger.id]
+        : LOCAL_EXPERIMENT_TEMPLATES[trigger.id];
+  const pick = pool[Math.floor(Math.random() * pool.length)]!;
   return { ...pick, source: "rule" };
 }
 
@@ -534,16 +706,17 @@ export async function suggestExperiment(
 
   if (!hasGrok(settings)) {
     await new Promise((r) => setTimeout(r, 200));
-    return pickLocalExperiment(trigger);
+    return pickLocalExperiment(trigger, settings);
   }
 
   const prompt =
-    `Bağlam: ${trigger.context}\n` +
-    `Hedef metrik: ${target}\n` +
-    `Son 14 gün verisi:\n${compact}\n\n` +
-    `Görev: Kullanıcıya tek yeni ölçüm alanı öner. Ton sade olsun; "ampirik/nedensel" gibi akademik kelimeler kullanma. ` +
-    `"Şunu birkaç hafta ölçmeyi dene" tarzında yaz.\n\n` +
-    `Yalnızca JSON döndür:\n` +
+    `Context: ${trigger.context}\n` +
+    `Target metric: ${target}\n` +
+    `Last 14 days:\n${compact}\n\n` +
+    `Task: Suggest exactly one new daily measurement field. Keep tone plain.\n` +
+    `In "reason", write in the style of "Try measuring this for a few weeks so you can see how mood shifts during the day."\n` +
+    `Use a human-readable metricLabel (not snake_case codes).\n\n` +
+    `Return JSON only:\n` +
     `{"hypothesis":"...", "metricLabel":"...", "unit":"score|minutes", "reason":"..."}`;
 
   try {
@@ -559,9 +732,9 @@ export async function suggestExperiment(
     );
     const parsed = parseExperimentJson(text);
     if (parsed) return parsed;
-    return pickLocalExperiment(trigger);
+    return pickLocalExperiment(trigger, settings);
   } catch {
-    return pickLocalExperiment(trigger);
+    return pickLocalExperiment(trigger, settings);
   }
 }
 

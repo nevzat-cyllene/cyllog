@@ -2,6 +2,7 @@ import type { JournalEntry, Settings } from "./types";
 import { suggestExperiment } from "./ai";
 import {
   createExperimentFromSuggestion,
+  dropStaleSuggestions,
   finalizeDueExperiments,
   findTrigger,
   shouldAttemptSuggestion,
@@ -11,23 +12,35 @@ export async function runExperimentLifecycle(
   settings: Settings,
   entries: JournalEntry[]
 ): Promise<Partial<Settings> | null> {
-  const finalizePatch = finalizeDueExperiments(settings, entries);
+  const withoutStale = dropStaleSuggestions(settings);
+  const staleDropped = withoutStale.length !== (settings.experiments ?? []).length;
+  const current: Settings = staleDropped ? { ...settings, experiments: withoutStale } : settings;
+
+  const finalizePatch = finalizeDueExperiments(current, entries);
   if (finalizePatch) {
     return finalizePatch;
   }
 
-  if (!shouldAttemptSuggestion(settings, entries)) return null;
+  if (!shouldAttemptSuggestion(current, entries)) {
+    return staleDropped ? { experiments: withoutStale } : null;
+  }
 
-  const trigger = findTrigger(entries, settings);
-  if (!trigger) return null;
+  const trigger = findTrigger(entries, current);
+  if (!trigger) {
+    return staleDropped ? { experiments: withoutStale } : null;
+  }
 
-  const suggestion = await suggestExperiment(settings, entries, trigger);
-  if (!suggestion) return null;
+  const suggestion = await suggestExperiment(current, entries, trigger);
+  if (!suggestion) {
+    return staleDropped ? { experiments: withoutStale } : null;
+  }
 
-  const experiment = createExperimentFromSuggestion(settings, trigger, suggestion, suggestion.source);
-  if (!experiment) return null;
+  const experiment = createExperimentFromSuggestion(current, trigger, suggestion, suggestion.source);
+  if (!experiment) {
+    return staleDropped ? { experiments: withoutStale } : null;
+  }
 
   return {
-    experiments: [...(settings.experiments ?? []), experiment],
+    experiments: [...(current.experiments ?? []), experiment],
   };
 }

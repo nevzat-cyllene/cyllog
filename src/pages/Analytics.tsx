@@ -111,7 +111,7 @@ export function Analytics() {
   const finishedExperiments = useMemo(() => completedExperiments(settings), [settings]);
 
   const experimentKey = useMemo(
-    () => (settings.experiments ?? []).map((e) => `${e.id}:${e.status}`).join("|"),
+    () => (settings.experiments ?? []).map((e) => `${e.id}:${e.status}:${e.language ?? ""}`).join("|"),
     [settings.experiments]
   );
 

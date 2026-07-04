@@ -44,6 +44,12 @@
   * {
     border-color: var(--color-line);
   }
+  :root {
+    color-scheme: dark;
+  }
+  :root.light {
+    color-scheme: light;
+  }
   html {
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -277,6 +283,18 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+  .animate-splash-in {
+    animation: splashIn 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .animate-splash-breathe {
+    animation: splashBreathe 2.8s ease-in-out infinite;
+  }
+  .animate-splash-glow {
+    animation: splashGlow 2.8s ease-in-out infinite;
+  }
+  .animate-splash-bar {
+    animation: splashBar 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
   .animate-rise {
     animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
@@ -300,6 +318,44 @@
   }
 }
 
+@keyframes splashIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes splashBreathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+@keyframes splashGlow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes splashBar {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
 @keyframes rise {
   from {
     opacity: 0;

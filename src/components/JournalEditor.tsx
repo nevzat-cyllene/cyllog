@@ -13,6 +13,7 @@ import {
   syncLegacyMentalFields,
 } from "../lib/journalCheckIns";
 import { cn } from "../utils/cn";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 const FOCUS_SCALE = [
   { value: 1, emoji: "🌫️", label: "Dağınık" },
@@ -190,6 +191,7 @@ export function JournalEditor({
   onDelete: (id: string) => void;
   onPersistRoutine?: (label: string, unit?: RoutineUnit) => void;
 }) {
+  const { language } = useI18n();
   const [draft, setDraft] = useState<JournalEntry | null>(entry);
   const [presetToAdd, setPresetToAdd] = useState("");
   const [customRoutine, setCustomRoutine] = useState("");
@@ -292,7 +294,9 @@ export function JournalEditor({
           <Moon size={18} className="text-accent" />
           <h2 className="text-lg font-semibold">Günlük kaydı</h2>
         </div>
-        <p className="mb-6 text-[13px] text-faint">{relativeDay(draft.date)} · {formatLong(draft.date)}</p>
+        <p className="mb-6 text-[13px] text-faint">
+          {relativeDay(draft.date, language)} · {formatLong(draft.date, language)}
+        </p>
 
         <Section title="Uyku" hint="dünün gecesi">
           <div className="grid grid-cols-2 gap-3">

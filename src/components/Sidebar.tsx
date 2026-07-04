@@ -7,6 +7,7 @@ import {
 import type { View } from "../lib/types";
 import { cn } from "../utils/cn";
 import { Brand } from "./Brand";
+import { BrandSignature } from "./AppSplash";
 import { CylleneTechLogo } from "./CylleneTechLogo";
 import { useI18n } from "../lib/i18n/I18nContext";
 import type { MessageKey } from "../lib/i18n/messages";
@@ -86,7 +87,8 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="mt-auto flex flex-col items-center gap-3 pb-2 pt-8 text-center">
+      <div className="mt-auto flex flex-col items-center gap-4 pb-2 pt-8 text-center">
+        <BrandSignature />
         <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-44 opacity-90 transition-opacity hover:opacity-100">
           <CylleneTechLogo />
         </a>

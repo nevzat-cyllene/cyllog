@@ -30,6 +30,7 @@ import {
   updateProject as updateProjectRow,
   upsertDailyLog,
 } from "./dataScope";
+import { AppSplash } from "../components/AppSplash";
 
 const STORAGE_KEY_PREFIX = "cyllog.v2";
 const DATA_VERSION = 2;
@@ -523,8 +524,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     ]
   );
 
-  // Show nothing or a loader until data is fetched from Supabase
-  if (!loaded) return null;
+  // Premium splash while projects/journal hydrate (avoids blank mobile flash)
+  if (!loaded) return <AppSplash />;
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
