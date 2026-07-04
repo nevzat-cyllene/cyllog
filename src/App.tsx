@@ -203,8 +203,11 @@ function Shell() {
         onSave={(entry) => upsertEntry(entry)}
         onDelete={(id) => deleteEntry(id)}
         onPersistRoutine={(label, unit) => {
-          const goal = nextPersonalRoutineGoal(settings, label, unit);
-          if (goal) updateSettings({ trackingGoals: [...settings.trackingGoals, goal] });
+          updateSettings((prev) => {
+            const goal = nextPersonalRoutineGoal(prev, label, unit);
+            if (!goal) return {};
+            return { trackingGoals: [...prev.trackingGoals, goal] };
+          });
         }}
       />
 

@@ -168,12 +168,25 @@ export function resolveRoutineUnit(label: string, explicit?: RoutineUnit): Routi
   return explicit ?? presetUnitForLabel(label) ?? inferRoutineUnit(label);
 }
 
+/** Aynı etiket (büyük/küçük harf duyarsız) bir kez kalsın. */
+export function dedupeTrackingGoals(goals: TrackingGoal[]): TrackingGoal[] {
+  const seen = new Set<string>();
+  const out: TrackingGoal[] = [];
+  for (const goal of goals) {
+    const key = goal.label.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(goal);
+  }
+  return out;
+}
+
 /** Günlükte manuel yazılan rutin hesaba kaydedilir; zaten varsa tekrar eklenmez. */
 export function nextPersonalRoutineGoal(settings: Settings, label: string, unit?: RoutineUnit): TrackingGoal | null {
   const clean = label.trim();
   if (!clean) return null;
   const lower = clean.toLowerCase();
-  if (settings.trackingGoals.some((g) => g.label.toLowerCase() === lower)) return null;
+  if (dedupeTrackingGoals(settings.trackingGoals).some((g) => g.label.toLowerCase() === lower)) return null;
   return {
     id: crypto.randomUUID(),
     label: clean,

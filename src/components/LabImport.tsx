@@ -13,15 +13,36 @@ import { Button, Field, Input, Modal, Segmented, Select, Spinner } from "./ui";
 import { extractTextFromFile, PROJECT_IMPORT_ACCEPT } from "../lib/extractDocumentText";
 import {
   MARKER_DICTIONARY,
+  bandLabel,
   defaultRefs,
+  evaluateBand,
   parseLabText,
+  type LabParseMethod,
 } from "../lib/labParse";
 import { dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
 
 type Tab = "guide" | "upload" | "manual";
+type Phase = "idle" | "reading" | "parsing" | "done" | "saved";
 
 const ENABIZ_URL = "https://enabiz.gov.tr";
+
+function bandTone(band: ReturnType<typeof evaluateBand>): string {
+  if (band === "low" || band === "high") return "text-red-400";
+  if (band === "lowNormal" || band === "highNormal") return "text-amber-400";
+  if (band === "normal") return "text-emerald-400";
+  return "text-faint";
+}
+
+function analysisLines(values: LabValue[]): string[] {
+  const lines: string[] = [];
+  for (const v of values) {
+    const band = evaluateBand(v);
+    if (!band || band === "normal") continue;
+    lines.push(`${v.name}: ${v.value} ${v.unit} (${bandLabel(band)})`);
+  }
+  return lines;
+}
 
 export function LabImport({
   open,
@@ -36,16 +57,27 @@ export function LabImport({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<Tab>("guide");
-  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
   const [reportDate, setReportDate] = useState(dateKey());
   const [draft, setDraft] = useState<LabValue[]>([]);
+  const [parseMethod, setParseMethod] = useState<LabParseMethod | null>(null);
+  const [textLength, setTextLength] = useState(0);
+  const [fileName, setFileName] = useState("");
   const [manualCode, setManualCode] = useState(MARKER_DICTIONARY[0]?.code ?? "b12");
   const [manualValue, setManualValue] = useState("");
+
+  const busy = phase === "reading" || phase === "parsing";
 
   const resetDraft = () => {
     setDraft([]);
     setError("");
+    setStatus("");
+    setPhase("idle");
+    setParseMethod(null);
+    setTextLength(0);
+    setFileName("");
     setReportDate(dateKey());
     setManualValue("");
   };
@@ -57,22 +89,49 @@ export function LabImport({
   };
 
   const processFile = async (file: File) => {
-    setBusy(true);
+    setPhase("reading");
     setError("");
+    setStatus(`PDF okunuyor: ${file.name}`);
+    setFileName(file.name);
+    setDraft([]);
+    setParseMethod(null);
+    setTab("upload");
+
     try {
       const text = await extractTextFromFile(file);
-      const values = await parseLabText(settings, text);
-      if (!values.length) {
-        setError("PDF'den tanınan tahlil değeri bulunamadı. Manuel giriş sekmesini kullanabilirsin.");
+      if (!text.trim()) {
+        setError("PDF'den metin çıkarılamadı (taranmış görüntü olabilir). Manuel giriş kullan.");
+        setPhase("idle");
+        setStatus("");
         setTab("manual");
         return;
       }
+
+      setPhase("parsing");
+      setStatus(`Metin çıkarıldı (${text.length.toLocaleString("tr-TR")} karakter). Değerler aranıyor…`);
+
+      const { values, method, textLength: len } = await parseLabText(settings, text);
+      setTextLength(len);
+      setParseMethod(method);
+
+      if (!values.length) {
+        setError(
+          `PDF metni okundu (${len.toLocaleString("tr-TR")} karakter) ama bilinen tahlil değeri bulunamadı. Manuel giriş sekmesini kullanabilirsin.`
+        );
+        setPhase("idle");
+        setStatus("");
+        setTab("manual");
+        return;
+      }
+
       setDraft(values);
-      setTab("upload");
+      setPhase("done");
+      const methodLabel = method === "ai" ? "AI ile" : "kalıp eşleştirme ile";
+      setStatus(`${values.length} değer okundu (${methodLabel}). Aşağıdan kontrol edip kaydet.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Dosya okunamadı.");
-    } finally {
-      setBusy(false);
+      setPhase("idle");
+      setStatus("");
     }
   };
 
@@ -102,6 +161,8 @@ export function LabImport({
     setDraft((prev) => [...prev.filter((v) => v.code !== def.code), row]);
     setManualValue("");
     setError("");
+    setPhase("done");
+    setStatus("Manuel değer eklendi — PDF / onay sekmesinden kaydet.");
     setTab("upload");
   };
 
@@ -117,13 +178,18 @@ export function LabImport({
     const report: LabReport = {
       id: crypto.randomUUID(),
       date: reportDate,
-      source: tab === "manual" && draft.length === 1 ? "manual" : draft.length ? "pdf" : "manual",
+      source: parseMethod || fileName ? "pdf" : "manual",
       values: draft,
       createdAt: new Date().toISOString(),
     };
     onSave(report);
-    close();
+    setPhase("saved");
+    setStatus(
+      `${draft.length} değer kaydedildi. Analiz → Sağlık panelinde bantlar ve günlük metriklerle örtüşme görünür.`
+    );
   };
+
+  const flags = analysisLines(draft);
 
   return (
     <Modal open={open} onClose={close} size="lg" className="max-h-[90vh] overflow-y-auto">
@@ -164,7 +230,7 @@ export function LabImport({
               </li>
               <li className="flex gap-3 rounded-xl border border-line bg-canvas2/40 p-3">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet/15 text-[12px] font-semibold text-violet">3</span>
-                <span>PDF&apos;i bu pencerede <strong className="text-ink">PDF / onay</strong> sekmesine sürükle veya dosya seç.</span>
+                <span>PDF&apos;i bu pencerede <strong className="text-ink">PDF / onay</strong> sekmesine sürükle veya dosya seç. Okunan değerler tabloda görünür.</span>
               </li>
             </ol>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -183,104 +249,182 @@ export function LabImport({
 
         {tab === "upload" && (
           <div className="space-y-4">
-            <div
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={onDrop}
-              className={cn(
-                "rounded-2xl border-2 border-dashed border-line bg-canvas2/30 p-6 text-center",
-                busy && "opacity-60"
-              )}
-            >
-              <FileUp size={28} className="mx-auto text-violet" />
-              <p className="mt-2 text-[13px] text-muted">Tahlil PDF&apos;ini buraya bırak veya dosya seç</p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                disabled={busy}
-                onClick={() => fileRef.current?.click()}
+            {phase !== "saved" && (
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={onDrop}
+                className={cn(
+                  "rounded-2xl border-2 border-dashed border-line bg-canvas2/30 p-6 text-center",
+                  busy && "opacity-60"
+                )}
               >
-                {busy ? <Spinner /> : <Upload size={15} />} Dosya seç
-              </Button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept={PROJECT_IMPORT_ACCEPT}
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void processFile(f);
-                  e.target.value = "";
-                }}
-              />
-            </div>
+                <FileUp size={28} className="mx-auto text-violet" />
+                <p className="mt-2 text-[13px] text-muted">Tahlil PDF&apos;ini buraya bırak veya dosya seç</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  disabled={busy}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {busy ? <Spinner /> : <Upload size={15} />} Dosya seç
+                </Button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept={PROJECT_IMPORT_ACCEPT}
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void processFile(f);
+                    e.target.value = "";
+                  }}
+                />
+              </div>
+            )}
 
-            {draft.length > 0 && (
+            {(status || busy) && (
+              <div
+                className={cn(
+                  "rounded-xl border px-3 py-2.5 text-[13px]",
+                  phase === "saved"
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    : phase === "done"
+                      ? "border-violet/30 bg-violet/10 text-ink"
+                      : "border-line bg-canvas2/40 text-muted"
+                )}
+              >
+                <div className="flex items-start gap-2">
+                  {busy && <Spinner className="mt-0.5 h-4 w-4 shrink-0" />}
+                  {phase === "saved" && <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-400" />}
+                  <div>
+                    <p>{status || "İşleniyor…"}</p>
+                    {fileName && phase !== "saved" && (
+                      <p className="mt-0.5 text-[11px] text-faint">
+                        Dosya: {fileName}
+                        {textLength > 0 ? ` · ${textLength.toLocaleString("tr-TR")} karakter metin` : ""}
+                        {parseMethod ? ` · yöntem: ${parseMethod === "ai" ? "AI" : "kalıp"}` : ""}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {draft.length > 0 && phase !== "saved" && (
               <>
                 <Field label="Tahlil tarihi">
                   <Input type="date" value={reportDate} onChange={(e) => setReportDate(e.target.value)} />
                 </Field>
+
+                {flags.length > 0 && (
+                  <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-[12px] text-amber-100">
+                    <p className="font-medium text-amber-200">Referans dışı / sınırda ({flags.length})</p>
+                    <ul className="mt-1 list-inside list-disc text-amber-100/90">
+                      {flags.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                    <p className="mt-1.5 text-[11px] text-amber-200/70">
+                      Kayıttan sonra Analiz sekmesinde bu değerler günlük enerji/odak/uyku ile eşleştirilir.
+                    </p>
+                  </div>
+                )}
+
+                {flags.length === 0 && (
+                  <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-200/90">
+                    Okunan değerler referans aralığında. Kaydettikten sonra günlük metriklerle örtüşme Analiz&apos;te izlenir.
+                  </div>
+                )}
+
                 <div className="overflow-x-auto rounded-xl border border-line">
-                  <table className="w-full min-w-[480px] text-left text-[12px]">
+                  <table className="w-full min-w-[520px] text-left text-[12px]">
                     <thead className="border-b border-line bg-canvas2/50 text-faint">
                       <tr>
                         <th className="px-3 py-2">Belirteç</th>
                         <th className="px-3 py-2">Değer</th>
                         <th className="px-3 py-2">Birim</th>
+                        <th className="px-3 py-2">Bant</th>
                         <th className="px-3 py-2">Ref. alt</th>
                         <th className="px-3 py-2">Ref. üst</th>
                         <th className="px-3 py-2" />
                       </tr>
                     </thead>
                     <tbody>
-                      {draft.map((row, i) => (
-                        <tr key={`${row.code}-${i}`} className="border-b border-line/60">
-                          <td className="px-3 py-2 font-medium text-ink">{row.name}</td>
-                          <td className="px-3 py-2">
-                            <Input
-                              className="h-8 text-[12px]"
-                              value={String(row.value)}
-                              onChange={(e) => {
-                                const v = parseFloat(e.target.value.replace(",", "."));
-                                if (Number.isFinite(v)) updateDraft(i, { value: v });
-                              }}
-                            />
-                          </td>
-                          <td className="px-3 py-2">
-                            <Input className="h-8 text-[12px]" value={row.unit} onChange={(e) => updateDraft(i, { unit: e.target.value })} />
-                          </td>
-                          <td className="px-3 py-2">
-                            <Input
-                              className="h-8 text-[12px]"
-                              value={row.refLow ?? ""}
-                              onChange={(e) => updateDraft(i, { refLow: e.target.value ? Number(e.target.value) : null })}
-                            />
-                          </td>
-                          <td className="px-3 py-2">
-                            <Input
-                              className="h-8 text-[12px]"
-                              value={row.refHigh ?? ""}
-                              onChange={(e) => updateDraft(i, { refHigh: e.target.value ? Number(e.target.value) : null })}
-                            />
-                          </td>
-                          <td className="px-3 py-2">
-                            <button
-                              type="button"
-                              className="text-faint hover:text-accent2"
-                              onClick={() => setDraft((prev) => prev.filter((_, j) => j !== i))}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
+                      {draft.map((row, i) => {
+                        const band = evaluateBand(row);
+                        return (
+                          <tr key={`${row.code}-${i}`} className="border-b border-line/60">
+                            <td className="px-3 py-2 font-medium text-ink">{row.name}</td>
+                            <td className="px-3 py-2">
+                              <Input
+                                className="h-8 text-[12px]"
+                                value={String(row.value)}
+                                onChange={(e) => {
+                                  const v = parseFloat(e.target.value.replace(",", "."));
+                                  if (Number.isFinite(v)) updateDraft(i, { value: v });
+                                }}
+                              />
+                            </td>
+                            <td className="px-3 py-2">
+                              <Input className="h-8 text-[12px]" value={row.unit} onChange={(e) => updateDraft(i, { unit: e.target.value })} />
+                            </td>
+                            <td className={cn("px-3 py-2 font-medium", bandTone(band))}>
+                              {band ? bandLabel(band) : "—"}
+                            </td>
+                            <td className="px-3 py-2">
+                              <Input
+                                className="h-8 text-[12px]"
+                                value={row.refLow ?? ""}
+                                onChange={(e) => updateDraft(i, { refLow: e.target.value ? Number(e.target.value) : null })}
+                              />
+                            </td>
+                            <td className="px-3 py-2">
+                              <Input
+                                className="h-8 text-[12px]"
+                                value={row.refHigh ?? ""}
+                                onChange={(e) => updateDraft(i, { refHigh: e.target.value ? Number(e.target.value) : null })}
+                              />
+                            </td>
+                            <td className="px-3 py-2">
+                              <button
+                                type="button"
+                                className="text-faint hover:text-accent2"
+                                onClick={() => setDraft((prev) => prev.filter((_, j) => j !== i))}
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
                 <Button variant="primary" onClick={saveReport}>
-                  <CheckCircle2 size={16} /> Tahlili kaydet
+                  <CheckCircle2 size={16} /> Tahlili kaydet ({draft.length} değer)
                 </Button>
               </>
+            )}
+
+            {phase === "saved" && (
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button variant="primary" onClick={close}>
+                  Tamam
+                </Button>
+                <Button
+                  variant="soft"
+                  onClick={() => {
+                    setPhase("idle");
+                    setDraft([]);
+                    setStatus("");
+                    setFileName("");
+                    setParseMethod(null);
+                  }}
+                >
+                  Başka tahlil yükle
+                </Button>
+              </div>
             )}
           </div>
         )}

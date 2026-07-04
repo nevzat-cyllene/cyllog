@@ -80,61 +80,129 @@ function parseNumber(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Reject unit tokens that are really the next marker name (PDF layout noise). */
+const UNIT_NOISE = /^(hemoglobin|ferritin|vitamin|glukoz|glucose|trombosit|lökosit|kolesterol|demir|tiroid|sonuç|birim|referans)$/i;
+
+/**
+ * After a marker name, pick the result value — not the reference range.
+ * Handles: "B12 245 pg/mL 197-771" and "B12 197 - 771 245 pg/mL".
+ */
+function extractValueAfterMarker(window: string): { value: number; unit?: string } | null {
+  let rest = window.replace(/^\s*[:(]?\s*/, "");
+  rest = rest.replace(/^\([^)]{0,40}\)\s*/, "");
+
+  const rangeAtStart = rest.match(/^(\d+[.,]?\d*)\s*[-–—]\s*(\d+[.,]?\d*)\s*/);
+  if (rangeAtStart) {
+    rest = rest.slice(rangeAtStart[0].length);
+  }
+
+  const withUnit = rest.match(/^(\d+[.,]?\d*)\s*([a-zA-Zµμ/%°³]{1,12})\b/);
+  if (withUnit) {
+    const value = parseNumber(withUnit[1]!);
+    const unit = withUnit[2]!.trim();
+    if (value != null && !UNIT_NOISE.test(unit)) {
+      return { value, unit };
+    }
+  }
+
+  const bare = rest.match(/^(\d+[.,]?\d*)\b/);
+  if (bare) {
+    const value = parseNumber(bare[1]!);
+    if (value != null) return { value };
+  }
+
+  // Fallback: first number+unit pair in the window (skip embedded ranges)
+  const pairs = [...rest.matchAll(/(\d+[.,]?\d*)\s*([a-zA-Zµμ/%°³]{1,12})\b/g)];
+  for (const pair of pairs) {
+    const value = parseNumber(pair[1]!);
+    const unit = pair[2]!.trim();
+    if (value != null && !UNIT_NOISE.test(unit)) return { value, unit };
+  }
+
+  return null;
+}
+
+function aliasPattern(alias: string): RegExp {
+  const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Short aliases ("fe", "hb") must be whole tokens — otherwise "fe" matches "ferritin".
+  if (alias.length <= 3) {
+    return new RegExp(`(?<![a-zA-Z0-9])${escaped}(?![a-zA-Z0-9])`, "gi");
+  }
+  return new RegExp(escaped, "gi");
+}
+
 export function regexParseLabText(text: string, settings: Settings): LabValue[] {
   const out: LabValue[] = [];
   const seen = new Set<string>();
   const normalized = text.replace(/\s+/g, " ");
 
-  for (const def of MARKER_DICTIONARY) {
+  // Longer aliases first so "vitamin b12" wins over "b12" inside the same span.
+  const defs = [...MARKER_DICTIONARY].map((def) => ({
+    ...def,
+    aliases: [...def.aliases].sort((a, b) => b.length - a.length),
+  }));
+
+  for (const def of defs) {
+    if (seen.has(def.code)) continue;
     for (const alias of def.aliases) {
-      const pattern = new RegExp(
-        `${alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^\\d]{0,40}(\\d+[.,]?\\d*)\\s*([a-zA-Zµ/%°³]+)?`,
-        "gi"
+      const pattern = aliasPattern(alias);
+      const match = pattern.exec(normalized);
+      if (!match || match.index == null) continue;
+
+      const window = normalized.slice(match.index + match[0].length, match.index + match[0].length + 80);
+      const extracted = extractValueAfterMarker(window);
+      if (!extracted) continue;
+
+      const refs = def.ref(sexOf(settings));
+      const lab = normalizeLabValue(
+        {
+          code: def.code,
+          name: def.name,
+          value: extracted.value,
+          unit: extracted.unit || def.unit,
+          refLow: refs.low,
+          refHigh: refs.high,
+        },
+        settings
       );
-      let match: RegExpExecArray | null;
-      while ((match = pattern.exec(normalized)) !== null) {
-        if (seen.has(def.code)) break;
-        const value = parseNumber(match[1]!);
-        if (value == null) continue;
-        const refs = def.ref(sexOf(settings));
-        const lab = normalizeLabValue(
-          {
-            code: def.code,
-            name: def.name,
-            value,
-            unit: match[2]?.trim() || def.unit,
-            refLow: refs.low,
-            refHigh: refs.high,
-          },
-          settings
-        );
-        if (lab) {
-          out.push(lab);
-          seen.add(def.code);
-        }
-        break;
+      if (lab) {
+        out.push(lab);
+        seen.add(def.code);
       }
+      break;
     }
   }
 
   return out;
 }
 
-export async function parseLabText(settings: Settings, text: string): Promise<LabValue[]> {
+export type LabParseMethod = "ai" | "regex";
+
+export async function parseLabText(
+  settings: Settings,
+  text: string
+): Promise<{ values: LabValue[]; method: LabParseMethod | null; textLength: number }> {
   const trimmed = text.trim();
-  if (!trimmed) return [];
+  if (!trimmed) return { values: [], method: null, textLength: 0 };
 
   try {
     const extracted = await extractLabValues(settings, trimmed);
     const normalized = extracted
       .map((v) => normalizeLabValue(v, settings))
       .filter((v): v is LabValue => v != null);
-    if (normalized.length > 0) return dedupeByCode(normalized);
+    if (normalized.length > 0) {
+      return { values: dedupeByCode(normalized), method: "ai", textLength: trimmed.length };
+    }
   } catch {
     /* fallback below */
   }
 
-  return dedupeByCode(regexParseLabText(trimmed, settings));
+  const regexValues = dedupeByCode(regexParseLabText(trimmed, settings));
+  return {
+    values: regexValues,
+    method: regexValues.length ? "regex" : null,
+    textLength: trimmed.length,
+  };
 }
 
 function dedupeByCode(values: LabValue[]): LabValue[] {

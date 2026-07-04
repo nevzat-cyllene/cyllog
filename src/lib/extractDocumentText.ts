@@ -49,12 +49,13 @@ export const PROJECT_IMPORT_ACCEPT =
 
 export async function extractTextFromFile(file: File): Promise<string> {
   const ext = extension(file.name);
+  const mime = (file.type || "").toLowerCase();
 
-  if (TEXT_EXTENSIONS.has(ext)) {
+  if (TEXT_EXTENSIONS.has(ext) || mime.startsWith("text/")) {
     return readPlainText(file);
   }
 
-  if (ext === "docx") {
+  if (ext === "docx" || mime.includes("wordprocessingml")) {
     return readDocx(file);
   }
 
@@ -66,7 +67,7 @@ export async function extractTextFromFile(file: File): Promise<string> {
     }
   }
 
-  if (ext === "pdf") {
+  if (ext === "pdf" || mime === "application/pdf") {
     return readPdf(file);
   }
 

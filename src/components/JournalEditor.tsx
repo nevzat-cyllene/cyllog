@@ -195,7 +195,20 @@ export function JournalEditor({
   const [customRoutine, setCustomRoutine] = useState("");
 
   useEffect(() => {
-    setDraft(entry);
+    if (!entry) {
+      setDraft(null);
+      setCustomRoutine("");
+      return;
+    }
+    // Eski kayıtlarda aynı etiket iki kez gelebilir; açılışta tekilleştir.
+    const seen = new Set<string>();
+    const routines = entry.routines.filter((r) => {
+      const key = r.label.trim().toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    setDraft(routines.length === entry.routines.length ? entry : { ...entry, routines });
     setCustomRoutine("");
   }, [entry, open]);
 
@@ -233,10 +246,16 @@ export function JournalEditor({
   };
   const addRoutine = (label: string, persist = false, unit?: RoutineUnit) => {
     const clean = label.trim();
-    if (!clean || routineNames.has(clean.toLowerCase())) return;
-    const saved = settings.trackingGoals.find((g) => g.label.toLowerCase() === clean.toLowerCase());
+    if (!clean) return;
+    const lower = clean.toLowerCase();
+    const saved = settings.trackingGoals.find((g) => g.label.toLowerCase() === lower);
     const resolved = resolveRoutineUnit(clean, unit ?? saved?.unit);
-    set("routines", [...draft.routines, makeMetric(clean, resolved)]);
+    setDraft((d) => {
+      if (!d) return d;
+      if (d.routines.some((r) => r.label.trim().toLowerCase() === lower)) return d;
+      return { ...d, routines: [...d.routines, makeMetric(clean, resolved)] };
+    });
+    // Hesaba yazma ayrı katmanda; aynı etiket varsa tekrar eklenmez.
     if (persist) onPersistRoutine?.(clean, resolved);
   };
 
@@ -353,17 +372,19 @@ export function JournalEditor({
 
           <div className="mt-4 rounded-2xl border border-dashed border-line2 bg-canvas2/35 p-3.5">
             <p className="mb-2 text-[11px] text-faint">
-              Önerilen rutin yalnızca bugüne eklenir. Kendi yazdığın rutin ayrıca hesabına kalıcı kaydedilir — günlük kaydı alttaki Kaydet ile tamamlanır.
+              İkisi de listeye rutin ekler; fark kalıcılıkta. Üstteki hazır listeden ekleme yalnızca bugüne yazılır. Alttaki kendi rutinin bugüne eklenir ve hesabına kaydedilir (sonraki günlerde de gelir).
             </p>
+            <p className="mb-1.5 text-[11px] font-medium text-muted">Hazır listeden (yalnızca bugün)</p>
             <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
               <Select value={presetToAdd} onChange={(e) => setPresetToAdd(e.target.value)} aria-label="Önerilen rutinler">
                 {presetOptions.length ? presetOptions.map((p) => <option key={p} value={p}>{p}</option>) : <option>Tüm rutinler eklendi</option>}
               </Select>
               <Button variant="outline" size="md" onClick={() => addRoutine(presetToAdd, false, presetUnitForLabel(presetToAdd))} disabled={!presetOptions.length}>
-                <Plus size={15} /> Ekle
+                <Plus size={15} /> Bugüne ekle
               </Button>
             </div>
-            <div className="mt-2 flex gap-2">
+            <p className="mb-1.5 mt-3 text-[11px] font-medium text-muted">Yeni rutin (hesaba kaydet)</p>
+            <div className="flex gap-2">
               <Input
                 value={customRoutine}
                 onChange={(e) => setCustomRoutine(e.target.value)}
@@ -374,7 +395,7 @@ export function JournalEditor({
                     setCustomRoutine("");
                   }
                 }}
-                placeholder="Kendi rutinini yaz… (örn. klavye çalışması)"
+                placeholder="Örn. aile akraba maruziyeti"
               />
               <Button
                 variant="soft"

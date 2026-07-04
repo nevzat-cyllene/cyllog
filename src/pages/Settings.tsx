@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useData } from "../lib/storage";
 import { Button, Card, Field, Input, Segmented, Select, Spinner } from "../components/ui";
-import { APP_NAME, APP_TAGLINE, resolveRoutineUnit } from "../lib/content";
+import { APP_NAME, APP_TAGLINE, dedupeTrackingGoals, resolveRoutineUnit } from "../lib/content";
 import { formatRoutineValue } from "../lib/routineUnits";
 import { supabase } from "../lib/supabase";
 import { parseUserProfile, syncOAuthProfileToSettings } from "../lib/userProfile";
@@ -130,7 +130,14 @@ export function Settings() {
     e.target.value = "";
   };
 
-  const removeGoal = (id: string) => updateSettings({ trackingGoals: settings.trackingGoals.filter((g) => g.id !== id) });
+  const removeGoal = (id: string) => {
+    const target = settings.trackingGoals.find((g) => g.id === id);
+    if (!target) return;
+    const lower = target.label.trim().toLowerCase();
+    updateSettings({
+      trackingGoals: settings.trackingGoals.filter((g) => g.label.trim().toLowerCase() !== lower),
+    });
+  };
 
   const yearOptions = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
   const monthEntries = filterJournalByMonth(data.journal, exportYear, exportMonth);
@@ -329,7 +336,7 @@ export function Settings() {
             Bunlar günlük kaydından hesabına eklediğin rutinler. Yeni rutin eklemek için günlüğü aç — önerilen listeden veya kendi yazdığın rutin otomatik kaydedilir.
           </p>
           <div className="flex flex-wrap gap-2">
-            {settings.trackingGoals.map((goal) => (
+            {dedupeTrackingGoals(settings.trackingGoals).map((goal) => (
               <GoalChip key={goal.id} goal={goal} onRemove={() => removeGoal(goal.id)} />
             ))}
           </div>

@@ -15,7 +15,7 @@ import type {
   RoutineUnit,
   Settings,
 } from "./types";
-import { DEFAULT_ROUTINES, DEFAULT_SETTINGS, resolveRoutineUnit } from "./content";
+import { DEFAULT_ROUTINES, DEFAULT_SETTINGS, dedupeTrackingGoals, resolveRoutineUnit } from "./content";
 import { dateKey } from "./date";
 import { supabase } from "./supabase";
 import { parseUserProfile } from "./userProfile";
@@ -95,16 +95,36 @@ function normalizeProject(raw: Partial<Project>): Project {
   };
 }
 
+function dedupeRoutines(routines: RoutineMetric[]): RoutineMetric[] {
+  const seen = new Set<string>();
+  const out: RoutineMetric[] = [];
+  for (const r of routines) {
+    const key = (r.label ?? "").trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      id: r.id ?? uid(),
+      label: r.label.trim(),
+      value: r.value ?? null,
+      unit: resolveRoutineUnit(r.label, r.unit),
+    });
+  }
+  return out;
+}
+
+function normalizeSettings(raw: Partial<Settings> | undefined): Settings {
+  const merged = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
+  return {
+    ...merged,
+    trackingGoals: dedupeTrackingGoals(merged.trackingGoals ?? []),
+  };
+}
+
 function normalizeEntry(raw: Partial<JournalEntry>): JournalEntry {
   const now = new Date().toISOString();
   const derivedRoutines =
     raw.routines && raw.routines.length
-      ? raw.routines.map((r) => ({
-          id: r.id ?? uid(),
-          label: r.label,
-          value: r.value ?? null,
-          unit: resolveRoutineUnit(r.label, r.unit),
-        }))
+      ? dedupeRoutines(raw.routines)
       : [
           makeRoutine("Spor / hareket", raw.sports ?? null, "score"),
           makeRoutine("Beslenme / diyet", raw.nutrition ?? null, "score"),
@@ -176,7 +196,7 @@ interface DataContextValue {
   upsertEntry: (entry: JournalEntry) => void;
   deleteEntry: (id: string) => void;
   getEntryByDate: (date: string) => JournalEntry | undefined;
-  updateSettings: (patch: Partial<Settings>) => void;
+  updateSettings: (patch: Partial<Settings> | ((prev: Settings) => Partial<Settings>)) => void;
   exportData: () => string;
   importData: (json: string) => boolean;
   seedDemo: () => void;
@@ -231,7 +251,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const raw = localStorage.getItem(settingsStorageKey(userId));
         if (raw) {
           const parsed = JSON.parse(raw) as Partial<AppData>;
-          if (parsed.settings) settings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+          if (parsed.settings) settings = normalizeSettings(parsed.settings);
         }
       } catch {
         /* ignore */
@@ -438,8 +458,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [data.journal]
   );
 
-  const updateSettings = useCallback((patch: Partial<Settings>) => {
-    setData((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
+  const updateSettings = useCallback((patch: Partial<Settings> | ((prev: Settings) => Partial<Settings>)) => {
+    setData((d) => {
+      const resolved = typeof patch === "function" ? patch(d.settings) : patch;
+      const next = { ...d.settings, ...resolved };
+      if (resolved.trackingGoals) {
+        next.trackingGoals = dedupeTrackingGoals(resolved.trackingGoals);
+      }
+      return { ...d, settings: next };
+    });
   }, []);
 
   const exportData = useCallback(() => JSON.stringify(data, null, 2), [data]);
