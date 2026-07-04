@@ -14,7 +14,7 @@ import type { ProjectStatus, View } from "../lib/types";
 import { useData } from "../lib/storage";
 import { Badge, Button, Card, EmptyState, ProgressBar, Stat } from "../components/ui";
 import { addDaysKey, dateKey, formatMedium, relativeDay } from "../lib/date";
-import { STATUS_META, scienceNoteOfDay } from "../lib/content";
+import { STATUS_META, scienceNoteIndex } from "../lib/content";
 import { computeStreak, periodStats, routineScore } from "../lib/insights";
 import {
   isSlotComplete,
@@ -60,7 +60,9 @@ export function Dashboard({
   const { journal, activeProjects, settings, updateSettings } = useData();
   const { t, language } = useI18n();
   const today = dateKey();
-  const note = scienceNoteOfDay();
+  const noteI = scienceNoteIndex();
+  const noteTitle = t(`science.${noteI}.title` as MessageKey);
+  const noteText = t(`science.${noteI}.text` as MessageKey);
 
   const byDate = useMemo(() => new Map(journal.map((e) => [e.date, e])), [journal]);
   const todayEntry = byDate.get(today);
@@ -196,9 +198,9 @@ export function Dashboard({
               <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
               <div className="min-w-0">
                 <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-faint sm:text-[11px] sm:tracking-[0.14em]">
-                  {note.title}
+                  {noteTitle}
                 </div>
-                <p className="mt-1 text-[12px] leading-relaxed text-muted sm:text-[12.5px]">{note.text}</p>
+                <p className="mt-1 text-[12px] leading-relaxed text-muted sm:text-[12.5px]">{noteText}</p>
               </div>
             </div>
           </div>

@@ -136,19 +136,19 @@ export function mergeAiPatchIntoProject(existing: Project, patch: Partial<Projec
   return out;
 }
 
-const UPDATE_SYSTEM = `Sen Cyllog için kıdemli proje editörüsün.
-Kullanıcının zaten dolu bir proje dosyası var; yeni bir SESLİ NOT aldın.
+const UPDATE_SYSTEM = `You are a senior project editor for Cyllog.
+The user already has a filled project file and sent a new VOICE NOTE (transcript may be in any language).
 
-Görev: Ses notundaki bilgiyi mevcut projenin DOĞRU alanlarına ekle veya güncelle.
-KURALLAR:
-- Mevcut değerli içeriği ASLA silme veya boşaltma.
-- Ses notunda geçmeyen alanları aynen koru (mevcut metni tekrar yaz).
-- Bir alan ses notuyla gelişiyorsa: okunaklı, birleşik, güncel metin yaz (gerekirse eski + yeni sentezle).
-- Yeni kilometre taşı, etiket, bütçe kalemi, exec-* (tasarım planı) veya sectionData alanı eklenebilir.
-- Yapıyı bozma; alan adlarını değiştirme.
-- importMeta / verdict KULLANMA.
-- updateMeta.summary: Türkçe 1 cümle — hangi alanların güncellendiğini söyle.
-- SADECE geçerli JSON döndür.`;
+Task: Map the voice note into the correct project fields.
+RULES:
+- NEVER delete or empty valuable existing content.
+- Fields not mentioned in the voice note: keep as-is (repeat existing text).
+- If a field evolves: write clear, merged, up-to-date text (synthesize old + new when needed).
+- You may add milestones, tags, budget items, exec-* fields, or sectionData keys.
+- Do not rename schema fields.
+- Do NOT use importMeta / verdict.
+- updateMeta.summary: one sentence in the OUTPUT LANGUAGE (see system language rules) describing what changed.
+- Return ONLY valid JSON.`;
 
 function buildUpdatePrompt(project: Project, voiceText: string): string {
   return `MEVCUT PROJE (koru + güncelle):

@@ -77,6 +77,7 @@ const CORE_METRICS = [
 
 export function Analytics() {
   const { journal, settings, updateSettings } = useData();
+  const { t } = useI18n();
   const [labImportOpen, setLabImportOpen] = useState(false);
   const [range, setRange] = useState<Range>(14);
   const [seriesMode, setSeriesMode] = useState<SeriesMode>("both");
@@ -88,10 +89,11 @@ export function Analytics() {
   const inRange = useMemo(() => journal.filter((e) => e.date >= from && e.date <= today), [journal, from, today]);
   const stats = useMemo(() => periodStats(inRange, settings), [inRange, settings]);
   const series = useMemo(() => dailySeries(journal, range), [journal, range]);
-  const insights = useMemo(() => buildInsights(inRange, settings, `Son ${range} gün`), [inRange, settings, range]);
+  const rangeLabel = t("analytics.daysN", { n: range });
+  const insights = useMemo(() => buildInsights(inRange, settings, rangeLabel), [inRange, settings, rangeLabel]);
   const healthInsights = useMemo(
-    () => buildHealthInsights(inRange, settings, `Son ${range} gün`),
-    [inRange, settings, range]
+    () => buildHealthInsights(inRange, settings, rangeLabel),
+    [inRange, settings, rangeLabel]
   );
   const allInsights = useMemo(() => [...healthInsights, ...insights], [healthInsights, insights]);
   const latestLab = useMemo(() => latestLabReport(settings), [settings]);
@@ -159,10 +161,24 @@ export function Analytics() {
   }, [journal, routineNames, series]);
 
   const activeMetrics = useMemo(() => {
-    if (seriesMode === "morning") return [{ key: "sleepNorm", label: "Uyku", color: "#93c5fd", rawKey: "sleep" as const }, ...MORNING_METRICS];
-    if (seriesMode === "evening") return CORE_METRICS;
-    return [{ key: "sleepNorm", label: "Uyku", color: "#93c5fd", rawKey: "sleep" as const }, ...MORNING_METRICS, ...EVENING_METRICS];
-  }, [seriesMode]);
+    const sleep = { key: "sleepNorm", label: t("dash.sleep"), color: "#93c5fd", rawKey: "sleep" as const };
+    const morning = MORNING_METRICS.map((m) => ({
+      ...m,
+      label: m.key === "morningEnergyNorm" ? t("dash.morningE") : m.label,
+    }));
+    const evening = EVENING_METRICS.map((m) => ({
+      ...m,
+      label:
+        m.key === "eveningMoodNorm"
+          ? t("dash.eveningMood")
+          : m.key === "eveningEnergyNorm"
+            ? t("dash.eveningE")
+            : m.label,
+    }));
+    if (seriesMode === "morning") return [sleep, ...morning];
+    if (seriesMode === "evening") return [sleep, ...evening];
+    return [sleep, ...morning, ...evening];
+  }, [seriesMode, t]);
 
   const driftData = useMemo(
     () => series.filter((s) => s.dayDrift != null).map((s) => ({ label: s.label, dayDrift: s.dayDrift, energyDrift: s.energyDrift })),
@@ -172,14 +188,14 @@ export function Analytics() {
   const radar = useMemo(() => {
     const v = (n: number | null, max: number) => (n == null ? 0 : Math.round((n / max) * 100));
     return [
-      { dim: "Uyku", value: v(stats.sleep, 9) },
-      { dim: "Kalite", value: v(stats.quality, 10) },
-      { dim: "Sabah E", value: v(stats.morningEnergy, 5) },
-      { dim: "Akşam Ruh", value: v(stats.eveningMood, 5) },
-      { dim: "Akşam E", value: v(stats.eveningEnergy, 5) },
-      { dim: "Rutin", value: v(stats.routine, 1) },
+      { dim: t("dash.sleep"), value: v(stats.sleep, 9) },
+      { dim: t("analytics.quality"), value: v(stats.quality, 10) },
+      { dim: t("dash.morningE"), value: v(stats.morningEnergy, 5) },
+      { dim: t("dash.eveningMood"), value: v(stats.eveningMood, 5) },
+      { dim: t("dash.eveningE"), value: v(stats.eveningEnergy, 5) },
+      { dim: t("dash.routine"), value: v(stats.routine, 1) },
     ];
-  }, [stats]);
+  }, [stats, t]);
 
   const extras = [extraA, extraB].filter(Boolean);
 
@@ -188,27 +204,29 @@ export function Analytics() {
       <Card className="p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">Cyllog inceleme</div>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight">Zaman içindeki değişim</h2>
-            <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted">
-              Tek tek günleri değil; birkaç haftalık kayıtlarındaki tekrarları ve kırılmaları gör.
-            </p>
+            <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">{t("analytics.title")}</div>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">{t("analytics.subtitle")}</h2>
+            <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-muted">{t("analytics.desc")}</p>
           </div>
           <Segmented<Range>
             value={range}
             onChange={setRange}
-            options={[{ value: 7, label: "7 gün" }, { value: 14, label: "14 gün" }, { value: 30, label: "30 gün" }]}
+            options={[
+              { value: 7, label: t("analytics.daysN", { n: 7 }) },
+              { value: 14, label: t("analytics.daysN", { n: 14 }) },
+              { value: 30, label: t("analytics.daysN", { n: 30 }) },
+            ]}
           />
         </div>
       </Card>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Uyku" value={stats.sleep != null ? `${stats.sleep}s` : "—"} sub={`eşik ${settings.goals.sleep}`} icon={<Moon size={16} />} accent="#93c5fd" />
-        <Stat label="Sabah E" value={fmt(stats.morningEnergy)} sub="/5" icon={<TrendingUp size={16} />} accent="#38bdf8" />
-        <Stat label="Akşam Ruh" value={fmt(stats.eveningMood)} sub="/5" icon={<TrendingUp size={16} />} accent="#60a5fa" />
-        <Stat label="Akşam E" value={fmt(stats.eveningEnergy)} sub="/5" icon={<Activity size={16} />} accent="#818cf8" />
-        <Stat label="Drift" value={stats.avgDayDrift != null ? `${stats.avgDayDrift > 0 ? "+" : ""}${stats.avgDayDrift}` : "—"} sub="sabah→akşam" icon={<Activity size={16} />} accent="#c084fc" />
-        <Stat label="Çıktı" value={stats.tangibleRate != null ? `%${stats.tangibleRate}` : "—"} sub="iz bırakan gün" icon={<CheckCircle2 size={16} />} accent="#60a5fa" />
+        <Stat label={t("dash.sleep")} value={stats.sleep != null ? `${stats.sleep}s` : "—"} sub={t("analytics.thresholdShort", { n: settings.goals.sleep })} icon={<Moon size={16} />} accent="#93c5fd" />
+        <Stat label={t("dash.morningE")} value={fmt(stats.morningEnergy)} sub="/5" icon={<TrendingUp size={16} />} accent="#38bdf8" />
+        <Stat label={t("dash.eveningMood")} value={fmt(stats.eveningMood)} sub="/5" icon={<TrendingUp size={16} />} accent="#60a5fa" />
+        <Stat label={t("dash.eveningE")} value={fmt(stats.eveningEnergy)} sub="/5" icon={<Activity size={16} />} accent="#818cf8" />
+        <Stat label={t("dash.drift")} value={stats.avgDayDrift != null ? `${stats.avgDayDrift > 0 ? "+" : ""}${stats.avgDayDrift}` : "—"} sub={t("analytics.driftSub")} icon={<Activity size={16} />} accent="#c084fc" />
+        <Stat label={t("dash.output")} value={stats.tangibleRate != null ? `%${stats.tangibleRate}` : "—"} sub={t("analytics.outputSub")} icon={<CheckCircle2 size={16} />} accent="#60a5fa" />
       </div>
 
       <HealthPanel
@@ -234,12 +252,12 @@ export function Analytics() {
           />
         ))}
         {allInsights.map((ins) => {
-          const t = TONE[ins.tone];
-          const Icon = t.icon;
+          const tone = TONE[ins.tone];
+          const Icon = tone.icon;
           return (
-            <Card key={ins.id} className={cn("border p-4", t.ring)}>
+            <Card key={ins.id} className={cn("border p-4", tone.ring)}>
               <div className="flex items-start gap-2.5">
-                <span className={t.cls}><Icon size={17} /></span>
+                <span className={tone.cls}><Icon size={17} /></span>
                 <div>
                   <h4 className="text-[13px] font-semibold text-ink">{ins.title}</h4>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{ins.text}</p>
@@ -254,27 +272,27 @@ export function Analytics() {
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
             <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-              <Moon size={16} className="text-accent" /> Normalize edilmiş çoklu çizelge
+              <Moon size={16} className="text-accent" /> {t("analytics.chartTitle")}
             </h3>
-            <p className="text-[12px] text-faint">Sabah ve akşam kotaları ayrı seriler. Uyku → sabah; rutin → akşam ilişkisi için bu ayrım gerekli.</p>
+            <p className="text-[12px] text-faint">{t("analytics.chartHint")}</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <Segmented<SeriesMode>
               value={seriesMode}
               onChange={setSeriesMode}
               options={[
-                { value: "both", label: "İkisi" },
-                { value: "morning", label: "Sabah" },
-                { value: "evening", label: "Akşam" },
+                { value: "both", label: t("analytics.both") },
+                { value: "morning", label: t("analytics.morning") },
+                { value: "evening", label: t("analytics.evening") },
               ]}
             />
             <div className="grid gap-2 sm:grid-cols-2">
             <Select value={extraA} onChange={(e) => setExtraA(e.target.value)}>
-              <option value="">Ek rutin 1</option>
+              <option value="">{t("analytics.extraRoutine1")}</option>
               {routineNames.map((name) => <option key={name} value={name}>{name}</option>)}
             </Select>
             <Select value={extraB} onChange={(e) => setExtraB(e.target.value)}>
-              <option value="">Ek rutin 2</option>
+              <option value="">{t("analytics.extraRoutine2")}</option>
               {routineNames.map((name) => <option key={name} value={name}>{name}</option>)}
             </Select>
             </div>
@@ -329,9 +347,9 @@ export function Analytics() {
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="p-5">
           <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-            <Activity size={16} className="text-accent" /> Profil
+            <Activity size={16} className="text-accent" /> {t("analytics.profile")}
           </h3>
-          <p className="mb-2 text-[12px] text-faint">Ortalama (0–100)</p>
+          <p className="mb-2 text-[12px] text-faint">{t("analytics.avg0100")}</p>
           <div className="h-[260px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={radar} outerRadius="72%">
@@ -346,14 +364,14 @@ export function Analytics() {
 
         <Card className="p-5 lg:col-span-2">
           <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-            <TrendingUp size={16} className="text-violet" /> Rutin yoğunluğu
+            <TrendingUp size={16} className="text-violet" /> {t("analytics.routineDensity")}
           </h3>
-          <p className="mb-3 text-[12px] text-faint">Seçtiğin rutinlerin ortalama yürütme skoru.</p>
+          <p className="mb-3 text-[12px] text-faint">{t("analytics.routineDensityHint")}</p>
           <div className="space-y-3">
-            <MetricRow label="Toplam rutin" value={stats.routine} max={1} normalized />
-            <MetricRow label="Hareket" value={stats.movement} max={1} normalized />
-            <MetricRow label="Beslenme" value={stats.nutrition} max={1} normalized />
-            <MetricRow label="Okuma" value={stats.reading} max={1} normalized />
+            <MetricRow label={t("analytics.totalRoutine")} value={stats.routine} max={1} normalized />
+            <MetricRow label={t("analytics.movement")} value={stats.movement} max={1} normalized />
+            <MetricRow label={t("analytics.nutrition")} value={stats.nutrition} max={1} normalized />
+            <MetricRow label={t("analytics.reading")} value={stats.reading} max={1} normalized />
           </div>
         </Card>
       </div>
@@ -377,20 +395,19 @@ function HealthPanel({
   report: ReturnType<typeof latestLabReport>;
   onUpload: () => void;
 }) {
+  const { t } = useI18n();
   if (!report?.values.length) {
     return (
       <Card className="border-violet/20 bg-violet/5 p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <HeartPulse size={16} className="text-violet" /> Sağlık paneli
+              <HeartPulse size={16} className="text-violet" /> {t("analytics.healthPanel")}
             </h3>
-            <p className="mt-1 text-[12px] text-muted">
-              e-Nabız&apos;dan son kan tahlilini yükle; Cyllog değerleri enerji, odak ve uyku metriklerinle ilişkilendirir.
-            </p>
+            <p className="mt-1 text-[12px] text-muted">{t("analytics.healthEmpty")}</p>
           </div>
           <Button variant="primary" size="sm" onClick={onUpload}>
-            <Upload size={15} /> Tahlil yükle
+            <Upload size={15} /> {t("analytics.uploadLab")}
           </Button>
         </div>
       </Card>
@@ -401,9 +418,9 @@ function HealthPanel({
     <Card className="p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <HeartPulse size={16} className="text-violet" /> Sağlık paneli
+          <HeartPulse size={16} className="text-violet" /> {t("analytics.healthPanel")}
         </h3>
-        <span className="text-[12px] text-faint">Tahlil: {report.date}</span>
+        <span className="text-[12px] text-faint">{t("analytics.labDate", { date: report.date })}</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {report.values.slice(0, 9).map((v) => (
@@ -411,13 +428,14 @@ function HealthPanel({
         ))}
       </div>
       <Button variant="soft" size="sm" className="mt-4" onClick={onUpload}>
-        <Upload size={15} /> Yeni tahlil yükle
+        <Upload size={15} /> {t("analytics.newLab")}
       </Button>
     </Card>
   );
 }
 
 function LabValueBar({ value }: { value: LabValue }) {
+  const { t } = useI18n();
   const band = evaluateBand(value);
   const { refLow, refHigh } = value;
   let pct = 50;
@@ -446,7 +464,7 @@ function LabValueBar({ value }: { value: LabValue }) {
         />
       </div>
       <p className="mt-1 text-[10px] text-faint">
-        {refLow != null && refHigh != null ? `${refLow}–${refHigh} ${value.unit}` : "ref yok"}
+        {refLow != null && refHigh != null ? `${refLow}–${refHigh} ${value.unit}` : t("analytics.noRef")}
         {band ? ` · ${bandLabel(band)}` : ""}
       </p>
     </div>
@@ -462,37 +480,34 @@ function AnalysisSummary({
   stats: ReturnType<typeof periodStats>;
   insights: Insight[];
 }) {
+  const { t } = useI18n();
   const enoughData = sampleSize >= 7;
   const primary = insights[0];
   const secondary = insights[1];
-  const tangible = stats.tangibleRate != null ? `%${stats.tangibleRate}` : "belirsiz";
+  const tangible = stats.tangibleRate != null ? `%${stats.tangibleRate}` : "—";
   const routine = displayNormalizedScore(stats.routine);
 
   return (
     <Card className="p-5">
       <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-        <Info size={16} className="text-accent" /> Özet
+        <Info size={16} className="text-accent" /> {t("analytics.summary")}
       </h3>
       <p className="text-[12px] text-faint">
-        {enoughData ? `${sampleSize} günlük kayıttan otomatik özet.` : `${sampleSize} kayıt var; sağlıklı özet için en az 7 kayıt gerekir.`}
+        {enoughData
+          ? t("analytics.summaryEnough", { n: sampleSize })
+          : t("analytics.summaryNeed", { n: sampleSize })}
       </p>
       <div className="mt-4 rounded-2xl border border-line bg-canvas2/45 p-4 text-[13px] leading-relaxed text-muted">
         {enoughData ? (
           <>
-            <p>
-              {primary
-                ? primary.text
-                : "Belirgin bir kırılma görünmüyor; kayıt akışı devam ettikçe sistem daha net örüntü çıkarır."}
-            </p>
+            <p>{primary ? primary.text : t("analytics.summaryNoBreak")}</p>
             {secondary && <p className="mt-2">{secondary.text}</p>}
             <p className="mt-2 text-ink/80">
-              Kısa sonuç: somut çıktı oranı {tangible}, rutin ortalaması {routine}. Yorum, kayıtlar değiştikçe kendiliğinden yenilenir.
+              {t("analytics.summaryShort", { tangible, routine })}
             </p>
           </>
         ) : (
-          <p>
-            Şimdilik kesin sonuç vermek yerine veri biriktirmek daha doğru. En az bir haftalık kayıt oluştuğunda ritim, çıktı ve rutin ilişkisi burada otomatik özetlenir.
-          </p>
+          <p>{t("analytics.summaryWait")}</p>
         )}
       </div>
     </Card>

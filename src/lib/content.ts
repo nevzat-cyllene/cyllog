@@ -123,6 +123,14 @@ export function scienceNoteOfDay(): { title: string; text: string } {
   return SCIENCE_NOTES[day % SCIENCE_NOTES.length];
 }
 
+/** i18n anahtarı için 0–5 indeks */
+export function scienceNoteIndex(): number {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 0);
+  const day = Math.floor((now.getTime() - start.getTime()) / 86400000);
+  return day % SCIENCE_NOTES.length;
+}
+
 export const GROK_MODELS = [
   { id: "grok-4.1-fast", label: "Grok 4.1 Fast · düşük maliyet / hızlı" },
   { id: "grok-4.3", label: "Grok 4.3 · daha derin yorum" },

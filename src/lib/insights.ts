@@ -1,5 +1,6 @@
 import type { JournalEntry, Settings } from "./types";
 import { addDaysKey, dateKey, diffDays, weekday } from "./date";
+import { translate } from "./i18n/messages";
 import {
   dayDrift,
   energyDrift,
@@ -261,6 +262,7 @@ export function buildInsights(
   rangeLabel: string
 ): Insight[] {
   const out: Insight[] = [];
+  const lang = settings.language ?? "tr";
   if (entries.length <= 3) {
     out.push({
       id: "need-data",
@@ -279,16 +281,16 @@ export function buildInsights(
       out.push({
         id: "sleep-good",
         tone: "good",
-        title: "Uyku tabanı yeterli görünüyor",
-        text: `Ortalama uyku ${stats.sleep} saat. Bu, tanımladığın ${goal} saat eşiğinin üstünde; bilişsel dayanıklılık için iyi bir baz oluşturuyor.`,
+        title: translate(lang, "insight.sleepOkTitle"),
+        text: translate(lang, "insight.sleepOkText", { sleep: stats.sleep, goal }),
       });
     } else {
       const gap = Math.round((goal - stats.sleep) * 10) / 10;
       out.push({
         id: "sleep-low",
         tone: "warn",
-        title: "Uyku tabanı zayıf",
-        text: `Ortalama uyku ${stats.sleep} saat; hedefin ${goal}. Yaklaşık ${gap} saatlik açık, odak ve duygu durum varyansını açıklayan ana sürücü olabilir.`,
+        title: translate(lang, "insight.sleepWeakTitle"),
+        text: translate(lang, "insight.sleepWeakText", { sleep: stats.sleep, goal, gap }),
       });
     }
   }
@@ -395,13 +397,13 @@ export function buildInsights(
     }
   }
 
-  const bestDay = bestWeekday(entries);
+  const bestDay = bestWeekday(entries, lang);
   if (bestDay) {
     out.push({
       id: "best-day",
       tone: "info",
-      title: "Zamanlama avantajı",
-      text: `${bestDay.day} günleri ortalama ruh+enerji skoru en yüksek (${bestDay.score}/10). Zor işleri bu pencereye yığmak rasyonel olur.`,
+      title: translate(lang, "insight.timingTitle"),
+      text: translate(lang, "insight.timingText", { day: bestDay.day, score: bestDay.score }),
     });
   }
 
@@ -439,7 +441,10 @@ function correlationPairs(
 
 export { correlationPairs };
 
-function bestWeekday(entries: JournalEntry[]): { day: string; score: number } | null {
+function bestWeekday(
+  entries: JournalEntry[],
+  lang: import("./types").AppLanguage = "tr"
+): { day: string; score: number } | null {
   const buckets: Record<number, number[]> = {};
   for (const e of entries) {
     const d = new Date(e.date + "T00:00:00").getDay();
@@ -449,12 +454,15 @@ function bestWeekday(entries: JournalEntry[]): { day: string; score: number } | 
     (buckets[d] ??= []).push(score);
   }
   let best: { day: string; score: number } | null = null;
-  const names = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+  const locale = lang === "en" || lang === "ku" ? "en-US" : "tr-TR";
   for (const [k, arr] of Object.entries(buckets)) {
     if (arr.length < 2) continue;
     const s = avg(arr)!;
     const score = Math.round(s * 10) / 10;
-    if (!best || score > best.score) best = { day: names[Number(k)], score };
+    const dayName = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(
+      new Date(2024, 0, 7 + Number(k))
+    );
+    if (!best || score > best.score) best = { day: dayName, score };
   }
   return best;
 }

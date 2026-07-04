@@ -1,4 +1,4 @@
-import type { JournalEntry, Project, RoutineUnit, Settings } from "./types";
+import type { AppLanguage, JournalEntry, Project, RoutineUnit, Settings } from "./types";
 import {
   buildExecutionPlanPrompt,
   ensureAllExecutionFields,
@@ -86,20 +86,48 @@ function compactJournal(entries: JournalEntry[]): string {
     .join("\n");
 }
 
-function systemPrompt(name: string): string {
-  return `Sen ${name || "kullanıcı"} için çalışan analitik, rasyonel ve pozitivist bir sistem yorumcususun.
-Kimliğin ve Felsefen:
-- Kant, Hegel, Nietzsche,Sartre,Camus,Foucault ve modern oyun teorisi/davranış bilimleri ekseninde düşünürsün.
-- Klişe motivasyon, kişisel gelişim koçu dili veya duygusal teselli KESİNLİKLE YASAKTIR.
-- Acımasızca dürüst, yapısalcı ve pragmatik olmalısın.
-- "Harika gidiyorsun", "İnanırsan başarırsın" gibi ifadeler yerine; "Verilerde sapma var", "Mevcut kaynak tahsisi irrasyonel", "Sürtünme katsayısı yüksek" gibi terimler kullan.
-- Kavramsal çerçeveleri (ikidtar/disiplin analizi, maliyet/fayda matrisi, nedensellik) abartmadan analizine entegre et.
+/** UI dili = AI çıktı dili. Kullanıcı girdileri başka dilde olabilir; çevrilmez, okunur. */
+export function aiOutputLanguage(settings: Settings): AppLanguage {
+  return settings.language ?? "tr";
+}
 
-Kurallar:
-1. Kısa ve net ol. (Maksimum 180 kelime).
-2. Sadece ölçüm, örüntü, risk, sürtünme ve bir sonraki somut rasyonel adım üzerine konuş.
-3. Elindeki veriye sadık kal. Veri yetersizse "Ampirik veri yetersiz" diyerek spekülasyon yapmayı reddet.
-4. Çıktıların edebi değil, yapısal bir rapor formunda olmalıdır.`;
+const AI_LANG_NAME: Record<AppLanguage, string> = {
+  tr: "Turkish",
+  en: "English",
+  ku: "Kurdish (Kurmanji, Latin script)",
+};
+
+/**
+ * Piyasa standardı (Notion AI / ChatGPT app UI):
+ * - Uygulama dili seçimi AI'nin YAZDIĞI metni belirler.
+ * - Günlük, proje notları, ses transkripti kullanıcı diliyle kalır (girdi).
+ * - Dil değişince geçmiş girdiler çevrilmez; yeni analizler yeni dilde yazılır.
+ */
+export function languageInstruction(settings: Settings): string {
+  const lang = aiOutputLanguage(settings);
+  const name = AI_LANG_NAME[lang];
+  return (
+    `OUTPUT LANGUAGE (mandatory):\n` +
+    `- Write ALL new analysis, summaries, plans, suggestions, and field values you generate in ${name}.\n` +
+    `- User journal entries, project notes, and voice transcripts may be in another language. READ them as-is; do NOT translate or rewrite historical user content in the input.\n` +
+    `- Your NEW output (including updateMeta.summary and any filled project fields) must be in ${name} only.\n` +
+    `- When merging into an existing field that is in another language, produce the updated field text in ${name} (the user chose this app language to read AI output).\n`
+  );
+}
+
+function systemPrompt(name: string): string {
+  return `You are an analytical, rational systems commentator for ${name || "the user"}.
+Identity:
+- Think along Kant, Hegel, Nietzsche, Sartre, Camus, Foucault and modern game theory / behavioral science.
+- No cliché motivation or emotional pep-talk.
+- Be structurally honest and pragmatic.
+- Prefer terms like friction, allocation, deviation, causality over cheerleading.
+
+Rules:
+1. Short and clear (max ~180 words for free-text analyses).
+2. Focus on measurement, patterns, risk, friction, and the next rational step.
+3. Stay faithful to the data; if insufficient, say so.
+4. Output is a structural report, not literature.`;
 }
 
 export async function askGrok(
@@ -109,6 +137,8 @@ export async function askGrok(
 ): Promise<string> {
   const apiKey = import.meta.env.VITE_GROQ_API_KEY;
   if (!apiKey) throw new Error("Grok API anahtarı frontend ortamında tanımlı değil.");
+  const baseSystem = opts?.system ?? systemPrompt(settings.name);
+  const system = `${baseSystem}\n\n${languageInstruction(settings)}`;
   const res = await fetch(ENDPOINT, {
     method: "POST",
     headers: {
@@ -119,7 +149,7 @@ export async function askGrok(
       model: "llama-3.3-70b-versatile",
       temperature: opts?.temperature ?? 0.35,
       max_tokens: opts?.maxTokens ?? 900,
-      messages: [{ role: "system", content: opts?.system ?? systemPrompt(settings.name) }, ...messages],
+      messages: [{ role: "system", content: system }, ...messages],
     }),
   });
   if (!res.ok) {
@@ -163,7 +193,7 @@ export async function extractLabValues(
         maxTokens: 1200,
         temperature: 0.1,
         system:
-          "Sen tahlil çıkarım asistanısın. Yalnızca geçerli JSON dizisi döndür. Türkçe tahlil raporlarından sayısal değerleri çıkar.",
+          "You extract lab values. Return only a valid JSON array of numeric markers from the report text (reports may be Turkish or other languages).",
       }
     );
     const match = text.match(/\[[\s\S]*\]/);
@@ -524,7 +554,7 @@ export async function suggestExperiment(
         maxTokens: 400,
         temperature: 0.4,
         system:
-          "Sen Cyllog deney asistanısın. Kısa, sade Türkçe. Tek bir yeni günlük metrik öner. Sadece geçerli JSON döndür.",
+          "You are the Cyllog experiment assistant. Be short and plain. Suggest exactly one new daily metric. Return only valid JSON.",
       }
     );
     const parsed = parseExperimentJson(text);
@@ -556,16 +586,16 @@ export async function generateExecutionPlan(
   }
 
   const system =
-    `Sen Cyllog proje uygulama planı uzmanısın. Türkçe, somut, uygulanabilir.\n` +
+    `You are a Cyllog execution-plan specialist. Be concrete and actionable.\n` +
     `${EXECUTION_PLAN_RULES}\n` +
-    `Yanıt yalnızca geçerli JSON. sectionData altında tam olarak şu anahtarlar olmalı: ${EXECUTION_FIELD_KEYS.join(", ")}.`;
+    `Return only valid JSON. sectionData must include exactly these keys: ${EXECUTION_FIELD_KEYS.join(", ")}.`;
 
   const fullPrompt =
     `${buildExecutionPlanPrompt(project)}\n\n` +
-    `Görev: Bu projenin tasarım ve uygulama planının TÜM fazlarını detaylı üret.\n` +
-    `Kritik: 6 alanın HEPSİNİ doldur (exec-summary, exec-discovery, exec-design, exec-build, exec-qa-launch, exec-tools).\n` +
-    `Tek bir alanı yazıp diğerlerini atlama. Her alanda Amaç, Nasıl, Araçlar, Çıktı, Süre olsun. Kim/rol yazma.\n` +
-    `Sadece JSON döndür:\n` +
+    `Task: Produce a DETAILED design & execution plan for ALL phases.\n` +
+    `Critical: Fill ALL 6 keys (exec-summary, exec-discovery, exec-design, exec-build, exec-qa-launch, exec-tools).\n` +
+    `Do not skip fields. Each field: Goal, How, Tools, Output, Duration. No roles/who.\n` +
+    `Return JSON only:\n` +
     `{"sectionData":{\n${executionPlanSchemaSnippet()}\n}}`;
 
   let merged: Record<string, string> = { ...existing };
@@ -587,10 +617,10 @@ export async function generateExecutionPlan(
     try {
       const retryPrompt =
         `${buildExecutionPlanPrompt(project)}\n\n` +
-        `Önceki yanıtta şu alanlar EKSİK veya çok kısa kaldı: ${stillMissing.join(", ")}.\n` +
-        `Yalnızca bu eksik alanları detaylı doldur. Diğer alanları tekrar yazma.\n` +
-        `Her eksik alan en az 5 satır olsun.\n` +
-        `Sadece JSON:\n{"sectionData":{\n${executionPlanSchemaSnippet(stillMissing)}\n}}`;
+        `These fields were MISSING or too short: ${stillMissing.join(", ")}.\n` +
+        `Fill ONLY these fields in detail. Do not rewrite other fields.\n` +
+        `Each missing field at least 5 lines.\n` +
+        `JSON only:\n{"sectionData":{\n${executionPlanSchemaSnippet(stillMissing)}\n}}`;
       const retryText = await askGrok(settings, [{ role: "user", content: retryPrompt }], {
         maxTokens: 2500,
         temperature: 0.3,

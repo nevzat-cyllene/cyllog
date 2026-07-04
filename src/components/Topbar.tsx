@@ -87,7 +87,7 @@ export function Topbar({
         <div className="min-w-0">
           <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">{title}</h1>
           <p className="hidden truncate text-[12px] text-faint sm:block">
-            {weekdayLong(dateKey())} · {formatLong(dateKey())}
+            {weekdayLong(dateKey(), language)} · {formatLong(dateKey(), language)}
           </p>
         </div>
       </div>

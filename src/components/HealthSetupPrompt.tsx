@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { HeartPulse, X } from "lucide-react";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 const DISMISS_KEY = "cyllog_health_prompt_dismissed";
 
@@ -26,6 +27,7 @@ export function HealthSetupPrompt({
   hasHealthProfile: boolean;
   onOpenSettings: () => void;
 }) {
+  const { t } = useI18n();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -47,22 +49,20 @@ export function HealthSetupPrompt({
       <div className="flex items-start gap-3">
         <HeartPulse size={18} className="mt-0.5 shrink-0 text-violet" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] font-medium text-ink">Sağlık profili eksik</p>
-          <p className="mt-1 text-[12px] leading-relaxed text-muted">
-            Boy, kilo ve yaşını ekle; son tahlilini yükle — enerji ve odak analizine biyolojik bağlam katar.
-          </p>
+          <p className="text-[13px] font-medium text-ink">{t("health.missingTitle")}</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-muted">{t("health.missingText")}</p>
           <button
             type="button"
             onClick={onOpenSettings}
             className="mt-2 text-[12px] font-semibold text-violet hover:underline"
           >
-            Sağlık profiline git
+            {t("health.goProfile")}
           </button>
         </div>
         <button
           type="button"
           className="shrink-0 text-faint hover:text-ink"
-          aria-label="Kapat"
+          aria-label={t("common.close")}
           onClick={() => {
             dismissHealthPrompt();
             setVisible(false);

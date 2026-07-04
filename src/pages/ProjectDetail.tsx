@@ -946,7 +946,7 @@ export function ProjectDetail({
               })}
               {editMode && (
                 <div className="mt-2 flex items-center gap-2 pt-2 border-t border-line">
-                  <Input value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustomSection()} placeholder="Yeni alan adı" className="flex-1 text-[13px] h-8" />
+                  <Input value={newSectionName} onChange={(e) => setNewSectionName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCustomSection()} placeholder={t("project.newFieldName")} className="flex-1 text-[13px] h-8" />
                   <Button variant="soft" size="icon" onClick={addCustomSection} className="h-8 w-8"><Plus size={14}/></Button>
                 </div>
               )}
@@ -975,10 +975,10 @@ export function ProjectDetail({
                     onClick={() => setProjectDeleteOpen(true)}
                     className="w-full rounded-xl border border-red-500/20 bg-red-500/[0.04] px-3 py-2.5 text-left text-[12px] font-medium text-red-500 transition-colors hover:border-red-500/35 hover:bg-red-500/10"
                   >
-                    Projeyi sil…
+                    {t("project.deleteProject")}
                   </button>
                   <p className="mt-2 px-1 text-[10px] leading-relaxed text-faint">
-                    Kalıcı silme — bölüm içeriğinde değil, burada.
+                    {t("project.deleteProjectHint")}
                   </p>
                 </div>
               )}
@@ -1033,7 +1033,7 @@ export function ProjectDetail({
         className="min-h-0 sm:min-h-0"
       >
         <div className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 sm:pb-5">
-          <h2 className="pr-8 text-lg font-semibold text-ink">Projeyi sil?</h2>
+          <h2 className="pr-8 text-lg font-semibold text-ink">{t("project.deleteProjectConfirm")}</h2>
           <p className="mt-2 text-[13px] leading-relaxed text-muted">
             Bu proje ve içindeki tüm veriler kalıcı olarak silinir. Bu işlem geri alınamaz.
           </p>
@@ -1092,9 +1092,9 @@ export function ProjectDetail({
       switch (activeSection) {
         case "vision":
           return [
-            { id: "description", label: "Uzun açıklama" },
-            { id: "successMetric", label: "Başarı ölçüsü" },
-            { id: "positioning", label: "Konumlandırma & alternatifler" },
+            { id: "description", label: t("field.description") },
+            { id: "successMetric", label: t("field.successMetric") },
+            { id: "positioning", label: t("field.positioning") },
           ];
         case "segment":
           return [
@@ -1200,7 +1200,7 @@ export function ProjectDetail({
                   addSectionCustomField();
                 }
               }}
-              placeholder="Bu sekmeye yeni bir alt başlık ekle (örn. Hedef Kitle, Notlar...)" 
+              placeholder={t("project.addSubsection")} 
               className="flex-1 text-[13px] h-9" 
             />
             <Button 
@@ -1240,32 +1240,32 @@ export function ProjectDetail({
             <EditableBlock
               editing={editMode}
               fieldId="description"
-              label="Uzun açıklama"
+              label={t("field.description")}
               value={p.description}
               placeholder={guide.descriptionPlaceholder}
               onChange={(v) => set("description", v)}
               hidden={hiddenFields.includes("description")}
-              onDelete={() => setConfirmFieldDelete({ id: "description", isCustom: false, label: "Uzun açıklama" })}
+              onDelete={() => setConfirmFieldDelete({ id: "description", isCustom: false, label: t("field.description") })}
             />
             <EditableBlock
               editing={editMode}
               fieldId="successMetric"
-              label="Başarı ölçüsü"
+              label={t("field.successMetric")}
               value={p.successMetric}
               placeholder={guide.successMetricPlaceholder}
               onChange={(v) => set("successMetric", v)}
               hidden={hiddenFields.includes("successMetric")}
-              onDelete={() => setConfirmFieldDelete({ id: "successMetric", isCustom: false, label: "Başarı ölçüsü" })}
+              onDelete={() => setConfirmFieldDelete({ id: "successMetric", isCustom: false, label: t("field.successMetric") })}
             />
             <EditableBlock
               editing={editMode}
               fieldId="positioning"
-              label="Konumlandırma & alternatifler"
+              label={t("field.positioning")}
               value={p.positioning}
-              placeholder="Kullanıcı bugün bunu neyle çözüyor? Senin yaklaşımın neden daha net / daha düşük sürtünmeli?"
+              placeholder={guide.descriptionPlaceholder}
               onChange={(v) => set("positioning", v)}
               hidden={hiddenFields.includes("positioning")}
-              onDelete={() => setConfirmFieldDelete({ id: "positioning", isCustom: false, label: "Konumlandırma & alternatifler" })}
+              onDelete={() => setConfirmFieldDelete({ id: "positioning", isCustom: false, label: t("field.positioning") })}
             />
           </div>
         );

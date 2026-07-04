@@ -3,6 +3,7 @@ import type { Insight } from "./insights";
 import { periodStats } from "./insights";
 import { addDaysKey, dateKey, diffDays } from "./date";
 import { bandLabel, evaluateBand, latestLabReport, markerByCode } from "./labParse";
+import { translate } from "./i18n/messages";
 
 const STALE_LAB_DAYS = 180;
 
@@ -24,13 +25,14 @@ export function buildHealthInsights(
   rangeLabel: string
 ): Insight[] {
   const out: Insight[] = [];
+  const lang = settings.language ?? "tr";
   const report = latestLabReport(settings);
   if (!report?.values.length) {
     out.push({
       id: "health-no-lab",
       tone: "info",
-      title: "Tahlil verisi yok",
-      text: "Son kan tahlilini yüklediğinde Cyllog, değerlerin enerji, odak ve uyku metriklerinle nasıl örtüştüğünü burada gösterir.",
+      title: translate(lang, "insight.noLabTitle"),
+      text: translate(lang, "insight.noLabText"),
     });
     return out;
   }

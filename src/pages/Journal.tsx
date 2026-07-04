@@ -6,14 +6,15 @@ import {
   addDaysKey,
   dateKey,
   formatLong,
+  formatMonthYear,
   keyToDate,
+  weekdayLabelsMonFirst,
 } from "../lib/date";
 import { routineScore } from "../lib/insights";
 import { displayNormalizedScore } from "../lib/routineUnits";
 import { getEveningMetrics, getMorningMetrics } from "../lib/journalCheckIns";
 import { cn } from "../utils/cn";
-
-const WD = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
+import { useI18n } from "../lib/i18n/I18nContext";
 
 function moodColor(m: number | null): string {
   if (m == null) return "var(--color-line2)";
@@ -26,7 +27,9 @@ export function Journal({
   onOpenEntry: (date: string) => void;
 }) {
   const { journal } = useData();
+  const { t, language } = useI18n();
   const today = dateKey();
+  const WD = weekdayLabelsMonFirst(language);
   const byDate = useMemo(() => new Map(journal.map((e) => [e.date, e])), [journal]);
 
   const [cursor, setCursor] = useState(() => {
@@ -76,10 +79,7 @@ export function Journal({
     };
   }, [last10]);
 
-  const monthName = new Date(cursor.y, cursor.m, 1).toLocaleDateString("tr-TR", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthName = formatMonthYear(cursor.y, cursor.m, language);
 
   // Build calendar grid (Mon-based)
   const firstDay = new Date(cursor.y, cursor.m, 1);
@@ -132,7 +132,7 @@ export function Journal({
                     isFuture && "opacity-35"
                   )}
                   style={entry ? { color: moodColor(getEveningMetrics(entry).mood) } : undefined}
-                  title={entry ? formatLong(key) : "Boş — tıkla ve ekle"}
+                  title={entry ? formatLong(key, language) : t("journal.add")}
                 >
                   {day}
                   {entry && (
@@ -146,10 +146,10 @@ export function Journal({
             })}
           </div>
           <Button variant="primary" size="md" className="mt-4 w-full" onClick={() => onOpenEntry(today)}>
-            <Plus size={16} /> {byDate.get(today) ? "Bugünü güncelle" : "Bugüne kayıt ekle"}
+            <Plus size={16} /> {byDate.get(today) ? t("dash.updateToday") : t("journal.add")}
           </Button>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-faint">
-            <span>RUH:</span>
+            <span>{t("journal.moodLegend")}</span>
             {[5, 4, 3, 2, 1].map((m) => (
               <span key={m} className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full" style={{ background: moodColor(m) }} />
@@ -168,12 +168,12 @@ export function Journal({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-faint">
-                    Son 10 gün · kısa dönem paneli
+                    {t("journal.last10Eyebrow")}
                   </p>
-                  <h3 className="mt-1 text-xl font-semibold tracking-tight">Ritim, çıktı ve değişkenlik</h3>
+                  <h3 className="mt-1 text-xl font-semibold tracking-tight">{t("journal.last10Title")}</h3>
                 </div>
                 <span className="rounded-full border border-line bg-panel/70 px-3 py-1 text-[12px] text-faint">
-                  {summary.count}/10 kayıt
+                  {t("journal.recordsCount", { n: summary.count })}
                 </span>
               </div>
             </div>
@@ -182,18 +182,18 @@ export function Journal({
               <div className="grid gap-3 xl:grid-cols-3">
                 <AnalysisTile
                   icon={<Moon size={17} />}
-                  label="Uyku eğrisi"
+                  label={t("journal.sleepCurve")}
                   value={summary.sleep != null ? `${summary.sleep}s` : "—"}
-                  sub={trendLabel(last10Series.map((row) => row.sleep), "s")}
+                  sub={trendLabel(last10Series.map((row) => row.sleep), "s", t)}
                   values={last10Series.map((row) => row.sleep)}
                   max={10}
                   accent="#2563eb"
                 />
                 <AnalysisTile
                   icon={<Target size={17} />}
-                  label="Çıktı yoğunluğu"
+                  label={t("journal.outputDensity")}
                   value={summary.outputRate != null ? `%${summary.outputRate}` : "—"}
-                  sub={`${last10Series.filter((row) => row.output === 1).length} gün çıktı izi`}
+                  sub={t("journal.outputDays", { n: last10Series.filter((row) => row.output === 1).length })}
                   values={last10Series.map((row) => row.output)}
                   max={1}
                   accent="#4f46e5"
@@ -201,18 +201,18 @@ export function Journal({
                 />
                 <AnalysisTile
                   icon={<Zap size={17} />}
-                  label="Rutin skoru"
+                  label={t("journal.routineScore")}
                   value={displayNormalizedScore(summary.routine)}
-                  sub={trendLabel(last10Series.map((row) => (row.routine != null ? row.routine * 10 : null)), "")}
+                  sub={trendLabel(last10Series.map((row) => (row.routine != null ? row.routine * 10 : null)), "", t)}
                   values={last10Series.map((row) => (row.routine != null ? row.routine * 10 : null))}
                   max={10}
                   accent="#0ea5e9"
                 />
                 <AnalysisTile
                   icon={<Activity size={17} />}
-                  label="Mood / enerji"
+                  label={t("journal.moodEnergy")}
                   value={`${summary.mood ?? "—"} / ${summary.energy ?? "—"}`}
-                  sub="iki seri birlikte"
+                  sub={t("journal.twoSeries")}
                   values={last10Series.map((row) => row.mood)}
                   secondValues={last10Series.map((row) => row.energy)}
                   max={5}
@@ -220,38 +220,39 @@ export function Journal({
                 />
                 <AnalysisTile
                   icon={<BarChart3 size={17} />}
-                  label="Odak bandı"
+                  label={t("journal.focusBand")}
                   value={summary.focus != null ? `${summary.focus}/5` : "—"}
-                  sub={volatilityLabel(last10Series.map((row) => row.focus))}
+                  sub={volatilityLabel(last10Series.map((row) => row.focus), t)}
                   values={last10Series.map((row) => row.focus)}
                   max={5}
                   accent="#334155"
                 />
                 <DistributionTile
-                  label="Kayıt dağılımı"
+                  label={t("journal.distribution")}
                   series={last10Series.map((row) => ({
                     hasEntry: Boolean(row.entry),
                     output: row.output === 1,
                     date: row.date,
                   }))}
+                  legendOutput={t("journal.distOutput")}
+                  legendEntry={t("journal.distEntry")}
+                  legendEmpty={t("journal.distEmpty")}
                 />
               </div>
 
               <div className="mt-4 rounded-2xl border border-line bg-canvas2/35 p-4">
-                <p className="text-[12.5px] leading-relaxed text-muted">
-                  Panel, tekil gün yorumu üretmez. Son 10 gün içinde eğri yönünü, kayıt yoğunluğunu ve çıktı izini hızlıca karşılaştırmak için tasarlandı.
-                </p>
+                <p className="text-[12.5px] leading-relaxed text-muted">{t("journal.panelNote")}</p>
               </div>
             </div>
           </Card>
         ) : (
           <EmptyState
             icon={<PenLine size={22} />}
-            title="Günlüğün boş"
-            text="Kayıt ekledikçe burada son 10 günün ortalamaları görünür."
+            title={t("journal.emptyTitle")}
+            text={t("journal.emptyHint")}
             action={
               <Button variant="primary" size="md" onClick={() => onOpenEntry(today)}>
-                <Plus size={16} /> İlk kaydı ekle
+                <Plus size={16} /> {t("journal.firstEntry")}
               </Button>
             }
           />
@@ -305,9 +306,15 @@ function AnalysisTile({
 function DistributionTile({
   label,
   series,
+  legendOutput,
+  legendEntry,
+  legendEmpty,
 }: {
   label: string;
   series: { hasEntry: boolean; output: boolean; date: string }[];
+  legendOutput: string;
+  legendEntry: string;
+  legendEmpty: string;
 }) {
   return (
     <div className="rounded-2xl border border-line bg-panel p-4 shadow-soft">
@@ -329,9 +336,9 @@ function DistributionTile({
         ))}
       </div>
       <div className="mt-3 flex items-center gap-3 text-[11px] text-faint">
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-accent/40" />çıktı</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-canvas2 ring-1 ring-line2" />kayıt</span>
-        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm border border-line" />boş</span>
+        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-accent/40" />{legendOutput}</span>
+        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-canvas2 ring-1 ring-line2" />{legendEntry}</span>
+        <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-sm border border-line" />{legendEmpty}</span>
       </div>
     </div>
   );
@@ -378,24 +385,32 @@ function MiniBars({ values, accent }: { values: (number | null)[]; accent: strin
   );
 }
 
-function trendLabel(values: (number | null)[], suffix: string): string {
+function trendLabel(
+  values: (number | null)[],
+  suffix: string,
+  t: (key: import("../lib/i18n/messages").MessageKey, params?: Record<string, string | number>) => string
+): string {
   const first = average(values.slice(0, 3));
   const last = average(values.slice(-3));
-  if (first == null || last == null) return "trend için veri az";
+  if (first == null || last == null) return t("journal.trendLowData");
   const diff = Math.round((last - first) * 10) / 10;
-  if (Math.abs(diff) < 0.2) return "stabil seyir";
-  return `${diff > 0 ? "+" : ""}${diff}${suffix} son 3 gün`;
+  if (Math.abs(diff) < 0.2) return t("journal.trendStable");
+  const signed = `${diff > 0 ? "+" : ""}${diff}${suffix}`;
+  return t("journal.trendLast3", { diff: signed });
 }
 
-function volatilityLabel(values: (number | null)[]): string {
+function volatilityLabel(
+  values: (number | null)[],
+  t: (key: import("../lib/i18n/messages").MessageKey, params?: Record<string, string | number>) => string
+): string {
   const clean = values.filter((value): value is number => value != null);
-  if (clean.length < 3) return "oynaklık için veri az";
+  if (clean.length < 3) return t("journal.volLowData");
   const mean = clean.reduce((a, b) => a + b, 0) / clean.length;
   const variance = clean.reduce((sum, value) => sum + Math.pow(value - mean, 2), 0) / clean.length;
   const sd = Math.round(Math.sqrt(variance) * 10) / 10;
-  if (sd < 0.6) return `düşük oynaklık · σ ${sd}`;
-  if (sd < 1.1) return `orta oynaklık · σ ${sd}`;
-  return `yüksek oynaklık · σ ${sd}`;
+  if (sd < 0.6) return t("journal.volLow", { sd });
+  if (sd < 1.1) return t("journal.volMid", { sd });
+  return t("journal.volHigh", { sd });
 }
 
 function average(values: (number | null)[]): number | null {

@@ -180,7 +180,7 @@ const GATEKEEPER_RULES = `ÖNCE CİDDİYET FİLTRESİ (zorunlu):
    - Fiziksel/operasyonel olarak imkânsız veya ciddi niyet taşımayan "proje" kisvesinde laf oyunu
    - Kurumsal/itibar riski çok yüksek, saçma-sapan girişim maskesi
 2. RED durumunda:
-   - importMeta.verdictSummary: Türkçe, 2-3 tam ve akıcı cümle (en fazla 300 karakter).
+   - importMeta.verdictSummary: 2–3 fluent sentences in the OUTPUT LANGUAGE (max 300 chars).
    - Ton: ince, nüktedan mizah — Borges/Calvino tadında zekice, kuru; sinema diyaloğu keskinliği; asla keko veya emoji yağmuru.
    - Mizah en fazla bir cümle; geri kalanı net ve soğukkanlı.
    - Kullanıcıya gösterilir; KABA, küfür veya aşağılayıcı dil YOK.

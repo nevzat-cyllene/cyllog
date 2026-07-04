@@ -1,3 +1,5 @@
+import type { AppLanguage } from "./types";
+
 export const MONTHS_TR = [
   "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
   "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
@@ -10,6 +12,16 @@ const MONTHS_SHORT_TR = [
 
 const WEEKDAYS_TR = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 const WEEKDAYS_LONG_TR = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+
+const DATE_LOCALE: Record<AppLanguage, string> = {
+  tr: "tr-TR",
+  en: "en-US",
+  ku: "en-US",
+};
+
+export function dateLocale(lang: AppLanguage = "tr"): string {
+  return DATE_LOCALE[lang] ?? "tr-TR";
+}
 
 /** Local YYYY-MM-DD key for a date (no timezone drift). */
 export function dateKey(d: Date = new Date()): string {
@@ -52,32 +64,68 @@ export function diffDays(aKey: string, bKey: string): number {
   return Math.round((b - a) / 86400000);
 }
 
-export function formatLong(key: string): string {
+export function formatLong(key: string, lang: AppLanguage = "tr"): string {
   const d = keyToDate(key);
-  return `${d.getDate()} ${MONTHS_TR[d.getMonth()]} ${d.getFullYear()}`;
+  if (lang === "tr") return `${d.getDate()} ${MONTHS_TR[d.getMonth()]} ${d.getFullYear()}`;
+  return new Intl.DateTimeFormat(dateLocale(lang), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(d);
 }
 
-export function formatMedium(key: string): string {
+export function formatMedium(key: string, lang: AppLanguage = "tr"): string {
   const d = keyToDate(key);
-  return `${d.getDate()} ${MONTHS_SHORT_TR[d.getMonth()]}`;
+  if (lang === "tr") return `${d.getDate()} ${MONTHS_SHORT_TR[d.getMonth()]}`;
+  return new Intl.DateTimeFormat(dateLocale(lang), { day: "numeric", month: "short" }).format(d);
 }
 
-export function weekday(key: string): string {
-  return WEEKDAYS_TR[keyToDate(key).getDay()];
+export function weekday(key: string, lang: AppLanguage = "tr"): string {
+  const d = keyToDate(key);
+  if (lang === "tr") return WEEKDAYS_TR[d.getDay()];
+  return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "short" }).format(d);
 }
 
-export function weekdayLong(key: string): string {
-  return WEEKDAYS_LONG_TR[keyToDate(key).getDay()];
+export function weekdayLong(key: string, lang: AppLanguage = "tr"): string {
+  const d = keyToDate(key);
+  if (lang === "tr") return WEEKDAYS_LONG_TR[d.getDay()];
+  return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "long" }).format(d);
 }
 
-export function relativeDay(key: string): string {
+export function formatMonthYear(year: number, monthIndex0: number, lang: AppLanguage = "tr"): string {
+  const d = new Date(year, monthIndex0, 1);
+  if (lang === "tr") return `${MONTHS_TR[monthIndex0]} ${year}`;
+  return new Intl.DateTimeFormat(dateLocale(lang), { month: "long", year: "numeric" }).format(d);
+}
+
+export function weekdayLabelsMonFirst(lang: AppLanguage = "tr"): string[] {
+  // Mon..Sun labels for calendars
+  const mon = keyToDate("2024-01-01"); // Monday
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(mon, i);
+    if (lang === "tr") return WEEKDAYS_TR[d.getDay()];
+    return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "short" }).format(d);
+  });
+}
+
+export function relativeDay(key: string, lang: AppLanguage = "tr"): string {
   const today = dateKey();
   const diff = diffDays(key, today);
-  if (diff === 0) return "Bugün";
-  if (diff === -1) return "Dün";
-  if (diff === 1) return "Yarın";
-  if (diff < 0 && diff >= -7) return `${Math.abs(diff)} gün önce`;
-  return formatLong(key);
+  if (lang === "tr") {
+    if (diff === 0) return "Bugün";
+    if (diff === -1) return "Dün";
+    if (diff === 1) return "Yarın";
+    if (diff < 0 && diff >= -7) return `${Math.abs(diff)} gün önce`;
+    return formatLong(key, lang);
+  }
+  if (diff === 0) return lang === "ku" ? "Îro" : "Today";
+  if (diff === -1) return lang === "ku" ? "Duh" : "Yesterday";
+  if (diff === 1) return lang === "ku" ? "Sibê" : "Tomorrow";
+  if (diff < 0 && diff >= -7) {
+    const n = Math.abs(diff);
+    return lang === "ku" ? `${n} roj berê` : `${n} days ago`;
+  }
+  return formatLong(key, lang);
 }
 
 export function greeting(): string {

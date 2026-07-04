@@ -24,7 +24,7 @@ export async function transcribeAudio(blob: Blob, filename?: string): Promise<st
   const form = new FormData();
   form.append("file", blob, filename ?? audioBlobFilename(blob));
   form.append("model", WHISPER_MODEL);
-  form.append("language", "tr");
+  // Dil zorlanmaz: konuşulan dil otomatik algılanır (UI dili ile karıştırılmaz).
   form.append("response_format", "json");
 
   const res = await fetch(WHISPER_ENDPOINT, {
