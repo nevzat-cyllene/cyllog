@@ -75,6 +75,30 @@ export function bandLabel(band: LabBand): string {
   }
 }
 
+/** Human-readable band meaning for lab review UI. */
+export function bandExplain(band: LabBand): string {
+  switch (band) {
+    case "low":
+      return "referans altı (düşük)";
+    case "lowNormal":
+      return "alt sınıra yakın (henüz normal aralıkta)";
+    case "normal":
+      return "referans aralığında";
+    case "highNormal":
+      return "üst sınıra yakın (henüz normal aralıkta)";
+    case "high":
+      return "referans üstü (yüksek)";
+  }
+}
+
+export function bandIsOutOfRange(band: LabBand | null): boolean {
+  return band === "low" || band === "high";
+}
+
+export function bandIsBorderline(band: LabBand | null): boolean {
+  return band === "lowNormal" || band === "highNormal";
+}
+
 function parseNumber(raw: string): number | null {
   const n = parseFloat(raw.replace(",", "."));
   return Number.isFinite(n) ? n : null;

@@ -13,6 +13,8 @@ import { Button, Field, Input, Modal, Segmented, Select, Spinner } from "./ui";
 import { extractTextFromFile } from "../lib/extractDocumentText";
 import {
   MARKER_DICTIONARY,
+  bandIsBorderline,
+  bandIsOutOfRange,
   bandLabel,
   defaultRefs,
   evaluateBand,
@@ -23,9 +25,19 @@ import { dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
 import { ENABIZ_LOGIN_URL } from "../lib/enabiz";
 import { useI18n } from "../lib/i18n/I18nContext";
+import type { MessageKey } from "../lib/i18n/messages";
+import { EnabizLogo } from "./EnabizLogo";
+import type { LabBand } from "../lib/types";
+
+function bandExplainKey(band: LabBand): MessageKey {
+  return `lab.band.${band}` as MessageKey;
+}
 
 type Tab = "guide" | "upload" | "manual";
 type Phase = "idle" | "reading" | "parsing" | "done" | "saved";
+
+const LAB_EXT = new Set(["pdf", "doc", "docx", "txt", "md", "rtf"]);
+const IMAGE_EXT = new Set(["jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "tif", "tiff"]);
 
 function bandTone(band: ReturnType<typeof evaluateBand>): string {
   if (band === "low" || band === "high") return "text-red-400";
@@ -34,14 +46,33 @@ function bandTone(band: ReturnType<typeof evaluateBand>): string {
   return "text-faint";
 }
 
-function analysisLines(values: LabValue[]): string[] {
-  const lines: string[] = [];
+function fileExt(name: string): string {
+  const parts = name.toLowerCase().split(".");
+  return parts.length > 1 ? parts[parts.length - 1]! : "";
+}
+
+function validateLabFile(file: File): { ok: true } | { ok: false; kind: "image" | "type"; ext: string; mime: string } {
+  const ext = fileExt(file.name);
+  const mime = (file.type || "").toLowerCase();
+  if (LAB_EXT.has(ext) || mime === "application/pdf" || mime.includes("word") || mime.startsWith("text/")) {
+    return { ok: true };
+  }
+  if (IMAGE_EXT.has(ext) || mime.startsWith("image/")) {
+    return { ok: false, kind: "image", ext, mime };
+  }
+  return { ok: false, kind: "type", ext, mime };
+}
+
+type FlagRow = { name: string; value: number; unit: string; band: LabBand };
+
+function flagRows(values: LabValue[]): FlagRow[] {
+  const rows: FlagRow[] = [];
   for (const v of values) {
     const band = evaluateBand(v);
     if (!band || band === "normal") continue;
-    lines.push(`${v.name}: ${v.value} ${v.unit} (${bandLabel(band)})`);
+    rows.push({ name: v.name, value: v.value, unit: v.unit, band });
   }
-  return lines;
+  return rows;
 }
 
 export function LabImport({
@@ -92,18 +123,33 @@ export function LabImport({
   };
 
   const processFile = async (file: File) => {
-    setPhase("reading");
-    setError("");
-    setStatus(`PDF okunuyor: ${file.name}`);
+    setTab("upload");
     setFileName(file.name);
     setDraft([]);
     setParseMethod(null);
-    setTab("upload");
+    setTextLength(0);
+
+    const check = validateLabFile(file);
+    if (!check.ok) {
+      setPhase("idle");
+      setStatus("");
+      const typeLabel = check.mime || check.ext || "?";
+      setError(
+        check.kind === "image"
+          ? t("lab.wrongTypeImage", { name: file.name, type: typeLabel })
+          : t("lab.wrongType", { name: file.name, type: typeLabel })
+      );
+      return;
+    }
+
+    setPhase("reading");
+    setError("");
+    setStatus(t("lab.readingFile", { name: file.name }));
 
     try {
       const text = await extractTextFromFile(file);
       if (!text.trim()) {
-        setError("PDF'den metin çıkarılamadı (taranmış görüntü olabilir). Manuel giriş kullan.");
+        setError(t("lab.noTextInFile", { name: file.name }));
         setPhase("idle");
         setStatus("");
         setTab("manual");
@@ -111,16 +157,14 @@ export function LabImport({
       }
 
       setPhase("parsing");
-      setStatus(`Metin çıkarıldı (${text.length.toLocaleString("tr-TR")} karakter). Değerler aranıyor…`);
+      setStatus(t("lab.scanningValues", { n: text.length.toLocaleString() }));
 
       const { values, method, textLength: len } = await parseLabText(settings, text);
       setTextLength(len);
       setParseMethod(method);
 
       if (!values.length) {
-        setError(
-          `PDF metni okundu (${len.toLocaleString("tr-TR")} karakter) ama bilinen tahlil değeri bulunamadı. Manuel giriş sekmesini kullanabilirsin.`
-        );
+        setError(t("lab.noMarkersFound", { name: file.name, n: len.toLocaleString() }));
         setPhase("idle");
         setStatus("");
         setTab("manual");
@@ -194,7 +238,9 @@ export function LabImport({
     window.setTimeout(() => successRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
 
-  const flags = analysisLines(draft);
+  const flags = flagRows(draft);
+  const outFlags = flags.filter((f) => bandIsOutOfRange(f.band));
+  const borderFlags = flags.filter((f) => bandIsBorderline(f.band));
 
   return (
     <Modal open={open} onClose={close} size="lg" className="max-h-[90vh] overflow-y-auto">
@@ -244,11 +290,13 @@ export function LabImport({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  "inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium",
-                  "grad-accent text-slate-950 shadow-glow hover:brightness-105"
+                  "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line2 bg-panel2 px-4 text-sm font-medium text-ink",
+                  "hover:border-accent/40 hover:bg-panel2/90"
                 )}
               >
-                <ExternalLink size={16} /> e-Nabız giriş sayfası
+                <EnabizLogo size={20} />
+                {t("settings.enabizOpen")}
+                <ExternalLink size={14} className="text-faint" />
               </a>
               <Button variant="soft" onClick={() => setTab("upload")}>
                 <Upload size={16} /> PDF yüklemeye geç
@@ -328,22 +376,60 @@ export function LabImport({
                 </Field>
 
                 {flags.length > 0 && (
-                  <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 px-3 py-2.5 text-[12px] text-amber-100">
-                    <p className="font-medium text-amber-200">Referans dışı / sınırda ({flags.length})</p>
-                    <ul className="mt-1 list-inside list-disc text-amber-100/90">
-                      {flags.map((line) => (
-                        <li key={line}>{line}</li>
-                      ))}
-                    </ul>
-                    <p className="mt-1.5 text-[11px] text-amber-200/70">
-                      Kayıttan sonra Analiz sekmesinde bu değerler günlük enerji/odak/uyku ile eşleştirilir.
-                    </p>
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-[12.5px] text-ink">
+                    <p className="font-semibold text-amber-100">{t("lab.flagsTitle", { n: flags.length })}</p>
+                    <p className="mt-1.5 leading-relaxed text-amber-100/85">{t("lab.flagsIntro")}</p>
+                    {outFlags.length > 0 && (
+                      <div className="mt-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-red-300/90">
+                          {t("lab.flagsOutTitle")}
+                        </p>
+                        <ul className="mt-1.5 space-y-1.5">
+                          {outFlags.map((row) => (
+                            <li
+                              key={`out-${row.name}`}
+                              className="rounded-lg border border-red-400/20 bg-red-500/10 px-2.5 py-1.5 text-[12px]"
+                            >
+                              <span className="font-medium text-ink">
+                                {row.name}: {row.value} {row.unit}
+                              </span>
+                              <span className="mt-0.5 block text-[11px] text-red-200/90">
+                                {t(bandExplainKey(row.band))}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {borderFlags.length > 0 && (
+                      <div className="mt-3">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-200/90">
+                          {t("lab.flagsBorderTitle")}
+                        </p>
+                        <ul className="mt-1.5 space-y-1.5">
+                          {borderFlags.map((row) => (
+                            <li
+                              key={`border-${row.name}`}
+                              className="rounded-lg border border-amber-400/20 bg-amber-500/10 px-2.5 py-1.5 text-[12px]"
+                            >
+                              <span className="font-medium text-ink">
+                                {row.name}: {row.value} {row.unit}
+                              </span>
+                              <span className="mt-0.5 block text-[11px] text-amber-100/85">
+                                {t(bandExplainKey(row.band))}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    <p className="mt-3 text-[11px] leading-relaxed text-amber-100/75">{t("lab.flagsFooter")}</p>
                   </div>
                 )}
 
                 {flags.length === 0 && (
                   <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-[12px] text-emerald-200/90">
-                    Okunan değerler referans aralığında. Kaydettikten sonra günlük metriklerle örtüşme Analiz&apos;te izlenir.
+                    {t("lab.allInRange")}
                   </div>
                 )}
 

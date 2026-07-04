@@ -28,6 +28,7 @@ import { computeBmi, isHealthProfileComplete } from "../lib/labParse";
 import { useI18n } from "../lib/i18n/I18nContext";
 import { displayRoutineLabel } from "../lib/routineLabels";
 import { ENABIZ_LOGIN_URL } from "../lib/enabiz";
+import { EnabizLogo } from "../components/EnabizLogo";
 
 const EMPTY_HEALTH: HealthProfile = {
   heightCm: null,
@@ -272,11 +273,13 @@ export function Settings() {
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line2 px-4 text-sm font-medium text-ink",
-                "transition-all duration-150 hover:border-accent/40 hover:bg-panel2/80 hover:-translate-y-[1px]"
+                "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line2 bg-panel2 px-4 text-sm font-medium text-ink",
+                "transition-all duration-150 hover:border-accent/40 hover:bg-panel2/90 hover:-translate-y-[1px]"
               )}
             >
-              <ExternalLink size={15} /> {t("settings.enabizOpen")}
+              <EnabizLogo size={18} />
+              {t("settings.enabizOpen")}
+              <ExternalLink size={14} className="text-faint" />
             </a>
             <Button variant="primary" size="md" onClick={() => setLabImportOpen(true)}>
               <Upload size={15} /> {t("settings.uploadLab")}

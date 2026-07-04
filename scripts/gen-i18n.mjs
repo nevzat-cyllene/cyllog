@@ -220,6 +220,30 @@ const tr = {
   "lab.savedWhere": "Sağlık profilindeki listede ve Analiz sekmesinin sağlık panelinde görünür.",
   "lab.done": "Tamam",
   "lab.uploadAnother": "Başka tahlil yükle",
+  "lab.readingFile": "Dosya okunuyor: {name}",
+  "lab.scanningValues": "Metin çıkarıldı ({n} karakter). Tahlil değerleri aranıyor…",
+  "lab.wrongTypeImage":
+    "\"{name}\" bir görüntü dosyası ({type}). Cyllog taranmış fotoğraf/ekran görüntüsü okuyamaz. e-Nabız'dan metin tabanlı PDF indir veya Manuel giriş kullan.",
+  "lab.wrongType":
+    "\"{name}\" desteklenmiyor (tür: {type}). Yalnızca PDF, Word (.docx) veya düz metin (.txt) yükle.",
+  "lab.noTextInFile":
+    "\"{name}\" okundu ama içinden metin çıkarılamadı (muhtemelen taranmış görüntü PDF). e-Nabız'dan metin PDF'i dene veya Manuel giriş kullan.",
+  "lab.noMarkersFound":
+    "\"{name}\" metin içeriyor ({n} karakter) ama bilinen kan/idrar belirteci bulunamadı. Yanlış belge olabilir (fatura, röntgen raporu vb.). Kan tahlili PDF'i yükle veya Manuel giriş kullan.",
+  "lab.flagsTitle": "Dikkat: referans aralığı dışında veya sınırda ({n})",
+  "lab.flagsIntro":
+    "Bu bir yükleme hatası değil. Laboratuvarın verdiği referans aralığına göre bazı değerler düşük, yüksek veya sınıra yakın. Aşağıdaki liste bunları açıklar.",
+  "lab.flagsOutTitle": "Referans dışı (düşük / yüksek)",
+  "lab.flagsBorderTitle": "Sınırda (henüz normal aralıkta)",
+  "lab.flagsFooter":
+    "Kaydettikten sonra Analiz → Sağlık panelinde bu değerler günlük enerji, odak ve uyku ile birlikte yorumlanır. Tıbbi teşhis yerine geçmez.",
+  "lab.allInRange":
+    "Okunan değerler referans aralığında. Kaydettikten sonra günlük metriklerle örtüşme Analiz sekmesinde izlenir.",
+  "lab.band.low": "Referans altı — laboratuvar aralığının altında",
+  "lab.band.lowNormal": "Alt sınıra yakın — hâlâ normal aralıkta, izlenebilir",
+  "lab.band.normal": "Referans aralığında",
+  "lab.band.highNormal": "Üst sınıra yakın — hâlâ normal aralıkta, izlenebilir",
+  "lab.band.high": "Referans üstü — laboratuvar aralığının üstünde",
   "settings.accountSecurity": "Hesap ve giriş",
   "account.intro": "Kimliğin ve giriş yöntemlerin burada. Şifre alanları yalnızca sen istediğinde açılır.",
   "account.unnamed": "Hesap sahibi",
@@ -725,6 +749,30 @@ const en = {
   "lab.savedWhere": "Visible in the health profile list and the Analytics health panel.",
   "lab.done": "Done",
   "lab.uploadAnother": "Upload another lab",
+  "lab.readingFile": "Reading file: {name}",
+  "lab.scanningValues": "Text extracted ({n} chars). Looking for lab markers…",
+  "lab.wrongTypeImage":
+    "\"{name}\" is an image ({type}). Cyllog cannot read photos or screenshots. Download a text-based PDF from e-Nabız or use Manual entry.",
+  "lab.wrongType":
+    "\"{name}\" is not supported (type: {type}). Upload PDF, Word (.docx), or plain text (.txt) only.",
+  "lab.noTextInFile":
+    "\"{name}\" was opened but no text could be extracted (likely a scanned image PDF). Try a text PDF from e-Nabız or Manual entry.",
+  "lab.noMarkersFound":
+    "\"{name}\" has text ({n} chars) but no known blood/urine markers. It may be the wrong document (invoice, imaging report, etc.). Upload a lab PDF or use Manual entry.",
+  "lab.flagsTitle": "Note: outside or near reference range ({n})",
+  "lab.flagsIntro":
+    "This is not an upload error. Some values are low, high, or near the lab reference limits. The list below explains each one.",
+  "lab.flagsOutTitle": "Outside range (low / high)",
+  "lab.flagsBorderTitle": "Borderline (still within normal)",
+  "lab.flagsFooter":
+    "After saving, Analytics → Health relates these values to energy, focus, and sleep. This is not a medical diagnosis.",
+  "lab.allInRange":
+    "Read values are within reference range. After saving, links to daily metrics appear in Analytics.",
+  "lab.band.low": "Below reference — under the lab range",
+  "lab.band.lowNormal": "Near the lower limit — still within normal, worth watching",
+  "lab.band.normal": "Within reference range",
+  "lab.band.highNormal": "Near the upper limit — still within normal, worth watching",
+  "lab.band.high": "Above reference — over the lab range",
   "settings.accountSecurity": "Account and sign-in",
   "account.intro": "Your identity and sign-in methods live here. Password fields only open when you choose.",
   "account.unnamed": "Account owner",
@@ -1221,6 +1269,30 @@ Object.assign(ku, {
   "lab.savedWhere": "Di lîsteya profîla tenduristiyê û panela tenduristiyê ya Analîzê de xuya dibe.",
   "lab.done": "Temam",
   "lab.uploadAnother": "Analîzeke din bar bike",
+  "lab.readingFile": "Pel tê xwendin: {name}",
+  "lab.scanningValues": "Nivîs hat derxistin ({n} tîp). Nirxên analîzê têne gerîn…",
+  "lab.wrongTypeImage":
+    "\"{name}\" pelekî wêneyê ye ({type}). Cyllog wêne/ekran-dîtinan naxwîne. Ji e-Nabız PDF-a nivîsê daxîne an têketina destî bikar bîne.",
+  "lab.wrongType":
+    "\"{name}\" nayê destek kirin (cure: {type}). Tenê PDF, Word (.docx) an nivîsa sade (.txt) bar bike.",
+  "lab.noTextInFile":
+    "\"{name}\" hate vekirin lê nivîs jê derneket (dibê PDF-a wêneyê ye). PDF-a nivîsê ji e-Nabız biceribîne an têketina destî bikar bîne.",
+  "lab.noMarkersFound":
+    "\"{name}\" nivîs heye ({n} tîp) lê nîşangerên xwîn/mîzê nehatin dîtin. Dibe belgeya çewt be. PDF-a analîza xwînê bar bike an têketina destî bikar bîne.",
+  "lab.flagsTitle": "Baldarî: derveyî an nêzî rêzika referansê ({n})",
+  "lab.flagsIntro":
+    "Ev çewtiya barkirinê nîne. Hin nirx li gorî rêzika laboratûarê nizm, bilind an nêzî sînor in. Lîsteya jêrîn her yekê rave dike.",
+  "lab.flagsOutTitle": "Derveyî rêzikê (nizm / bilind)",
+  "lab.flagsBorderTitle": "Li sînorê (hîn di navînê de)",
+  "lab.flagsFooter":
+    "Piştî tomarê, Analîz → Tenduristî van nirxan bi energî, fokus û xewê ve girê dide. Ev teşhîsa bijîşkî nîne.",
+  "lab.allInRange":
+    "Nirxên xwendî di rêzika referansê de ne. Piştî tomarê, girêdanên bi metrîkên rojane di Analîzê de xuya dibin.",
+  "lab.band.low": "Binê referansê — di binê rêzika laboratûarê de",
+  "lab.band.lowNormal": "Nêzî sînorê jêrîn — hîn normal e, dikare were şopandin",
+  "lab.band.normal": "Di rêzika referansê de",
+  "lab.band.highNormal": "Nêzî sînorê jorîn — hîn normal e, dikare were şopandin",
+  "lab.band.high": "Jorê referansê — li ser rêzika laboratûarê",
   "settings.accountSecurity": "Hesab û têketin",
   "account.intro": "Nasname û rêbazên têketinê li vir in. Qadên şîfreyê tenê gava tu bixwazî vedibin.",
   "account.unnamed": "Xwediyê hesabê",
