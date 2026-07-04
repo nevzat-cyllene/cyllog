@@ -4,6 +4,7 @@ import { authErrorMessage, authRedirectUrl, MIN_PASSWORD } from "../lib/authAcco
 import { Button, Input } from "./ui";
 import { ParticleField } from "./ParticleField";
 import { ArrowLeft, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 type AuthView = "providers" | "forgot-password" | "email-sent" | "reset-password";
 type EmailSentReason = "magic" | "signup" | "reset";
@@ -25,6 +26,7 @@ function AppleIcon({ className }: { className?: string }) {
 }
 
 export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
+  const { t } = useI18n();
   const [view, setView] = useState<AuthView>("providers");
   const [emailSentReason, setEmailSentReason] = useState<EmailSentReason>("magic");
   const [registering, setRegistering] = useState(false);
@@ -362,10 +364,8 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent/10 text-base font-bold text-accent">C</span>
                   <span className="font-display text-xl font-semibold">Cyllog</span>
                 </div>
-                <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">Hoş geldin</h2>
-                <p className="mt-2 text-[14px] leading-relaxed text-muted">
-                  Google ile tek tıkla veya e-posta + şifre ile giriş yap.
-                </p>
+                <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("auth.welcome")}</h2>
+                <p className="mt-2 text-[14px] leading-relaxed text-muted">{t("auth.subtitle")}</p>
               </div>
 
               <div className="space-y-3">
@@ -376,7 +376,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                   className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-line bg-panel px-4 text-[14px] font-medium text-ink transition-colors hover:bg-panel2 disabled:opacity-60"
                 >
                   <GoogleIcon className="h-5 w-5" />
-                  {oauthLoading === "google" ? "Google'a yönlendiriliyor…" : "Google ile devam et"}
+                  {oauthLoading === "google" ? t("common.loading") : t("auth.google")}
                 </button>
 
                 {showApple && (
@@ -387,32 +387,32 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                     className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-line bg-ink px-4 text-[14px] font-medium text-canvas transition-opacity hover:opacity-90 disabled:opacity-60"
                   >
                     <AppleIcon className="h-5 w-5" />
-                    {oauthLoading === "apple" ? "Apple'a yönlendiriliyor…" : "Apple ile devam et"}
+                    {oauthLoading === "apple" ? t("common.loading") : t("auth.apple")}
                   </button>
                 )}
               </div>
 
               <div className="relative py-5">
                 <div className="absolute inset-x-0 top-1/2 h-px bg-line" />
-                <p className="relative mx-auto w-fit bg-canvas px-3 text-[12px] text-faint">veya e-posta ile</p>
+                <p className="relative mx-auto w-fit bg-canvas px-3 text-[12px] text-faint">{t("auth.orEmail")}</p>
               </div>
 
               <form className="space-y-4" onSubmit={signInWithPassword}>
                 {registering && (
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="mb-1.5 block text-[13px] font-medium text-muted">Ad</label>
-                      <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Adın" disabled={loading} autoComplete="given-name" />
+                      <label className="mb-1.5 block text-[13px] font-medium text-muted">{t("auth.name")}</label>
+                      <Input value={name} onChange={(e) => setName(e.target.value)} disabled={loading} autoComplete="given-name" />
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-[13px] font-medium text-muted">Soyad</label>
-                      <Input value={surname} onChange={(e) => setSurname(e.target.value)} placeholder="Soyadın" disabled={loading} autoComplete="family-name" />
+                      <label className="mb-1.5 block text-[13px] font-medium text-muted">{t("auth.surname")}</label>
+                      <Input value={surname} onChange={(e) => setSurname(e.target.value)} disabled={loading} autoComplete="family-name" />
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label className="mb-1.5 block text-[13px] font-medium text-muted">E-posta</label>
+                  <label className="mb-1.5 block text-[13px] font-medium text-muted">{t("auth.email")}</label>
                   <Input
                     type="email"
                     value={email}
@@ -425,7 +425,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <label className="text-[13px] font-medium text-muted">Şifre</label>
+                    <label className="text-[13px] font-medium text-muted">{t("auth.password")}</label>
                     {!registering && (
                       <button
                         type="button"
@@ -435,7 +435,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                           setView("forgot-password");
                         }}
                       >
-                        Şifremi unuttum
+                        {t("auth.forgot")}
                       </button>
                     )}
                   </div>
@@ -481,7 +481,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                 )}
 
                 <Button type="submit" variant="primary" className="h-12 w-full text-[15px]" disabled={loading}>
-                  {loading ? "Bekle…" : registering ? "Hesap oluştur" : "Giriş yap"}
+                  {loading ? t("common.loading") : registering ? t("auth.signUp") : t("auth.signIn")}
                 </Button>
               </form>
 
@@ -495,7 +495,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                     setConfirmPassword("");
                   }}
                 >
-                  {registering ? "Zaten hesabın var mı? Giriş yap" : "Hesap oluştur"}
+                  {registering ? t("auth.haveAccount") : t("auth.noAccount")}
                 </button>
               </div>
 
@@ -505,7 +505,7 @@ export function Auth({ onAuthSuccess }: { onAuthSuccess: () => void }) {
                 onClick={() => void sendMagicLink()}
                 disabled={loading}
               >
-                Şifresiz giriş bağlantısı gönder
+                {t("auth.magicLink")}
               </button>
 
             </div>

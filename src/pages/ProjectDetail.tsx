@@ -69,6 +69,23 @@ import {
 } from "../lib/projectExecutionPlan";
 import { LogoMark } from "../components/Brand";
 import { useI18n } from "../lib/i18n/I18nContext";
+import type { MessageKey } from "../lib/i18n/messages";
+
+const SECTION_I18N: Record<string, MessageKey> = {
+  vision: "section.vision",
+  segment: "section.segment",
+  market: "section.market",
+  competitors: "section.competitors",
+  finance: "section.finance",
+  marketing: "section.marketing",
+  ops: "section.ops",
+  metrics: "section.metrics",
+  materials: "section.materials",
+  media: "section.media",
+  notes: "section.notes",
+  execution: "section.execution",
+  ai: "section.ai",
+};
 
 interface ProjectSectionItem {
   id: string;
@@ -373,9 +390,9 @@ export function ProjectDetail({
     return (
       <div className="flex min-h-screen items-center justify-center">
         <Card className="p-10 text-center">
-          <p className="text-muted">Proje bulunamadı.</p>
+          <p className="text-muted">{t("project.notFound")}</p>
           <Button className="mt-4" variant="soft" onClick={onBack}>
-            Projelere dön
+            {t("project.backToProjects")}
           </Button>
         </Card>
       </div>
@@ -430,11 +447,13 @@ export function ProjectDetail({
   };
   
   const allSections = [
-    ...baseSections.filter((s) => !hiddenSections.includes(s.id)).map(s => ({
+    ...baseSections.filter((s) => !hiddenSections.includes(s.id)).map((s) => ({
       ...s,
-      label: getExtra(`section-name-${s.id}`) || (s.id === "media" ? t("project.mediaTitle") : s.label)
+      label:
+        getExtra(`section-name-${s.id}`) ||
+        (SECTION_I18N[s.id] ? t(SECTION_I18N[s.id]!) : s.label),
     })),
-    ...customSections.map(s => ({ id: s.id, label: s.label, icon: FileText as any, isCustom: true }))
+    ...customSections.map((s) => ({ id: s.id, label: s.label, icon: FileText as any, isCustom: true })),
   ];
 
   const startRenameSection = (id: string, currentLabel: string) => {
@@ -1857,9 +1876,12 @@ function NotionContent({
   render: () => React.ReactNode;
 }) {
   const { t } = useI18n();
-  const label = section === "media" ? t("project.mediaTitle") : sectionLabel(section);
-  const title = section === "media" ? t("project.mediaTitle") : sectionTitle(section, guide);
-  const subtitle = section === "media" ? t("project.mediaSubtitle") : sectionSubtitle(section, guide);
+  const label = SECTION_I18N[section] ? t(SECTION_I18N[section]!) : sectionLabel(section);
+  const title = SECTION_I18N[section] ? t(SECTION_I18N[section]!) : sectionTitle(section, guide);
+  const subtitle =
+    section === "media"
+      ? t("project.mediaSubtitle")
+      : sectionSubtitle(section, guide);
   return (
     <article className="mx-auto w-full max-w-3xl animate-fade">
       <header className={cn("mb-8", compact && "mb-5 lg:mb-8")}>

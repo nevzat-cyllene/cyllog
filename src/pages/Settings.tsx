@@ -125,12 +125,10 @@ export function Settings() {
       </Card>
 
       <Card id="health-profile" className="p-5 scroll-mt-24">
-        <SectionTitle icon={<HeartPulse size={16} />} title="Sağlık profili" />
-        <p className="mb-4 text-[12.5px] leading-relaxed text-muted">
-          Boy, kilo ve yaş referans aralıklarını kişiselleştirir. Son kan tahlilini e-Nabız PDF&apos;i veya manuel girişle ekle — Cyllog değerleri enerji, odak ve uyku metriklerinle ilişkilendirir.
-        </p>
+        <SectionTitle icon={<HeartPulse size={16} />} title={t("settings.health")} />
+        <p className="mb-4 text-[12.5px] leading-relaxed text-muted">{t("settings.healthHint")}</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Boy (cm)">
+          <Field label={t("settings.height")}>
             <Input
               type="number"
               min={100}
@@ -140,7 +138,7 @@ export function Settings() {
               placeholder="175"
             />
           </Field>
-          <Field label="Kilo (kg)">
+          <Field label={t("settings.weight")}>
             <Input
               type="number"
               min={30}
@@ -150,7 +148,7 @@ export function Settings() {
               placeholder="72"
             />
           </Field>
-          <Field label="Doğum yılı">
+          <Field label={t("settings.birthYear")}>
             <Input
               type="number"
               min={1940}
@@ -160,30 +158,32 @@ export function Settings() {
               placeholder="1990"
             />
           </Field>
-          <Field label="Cinsiyet" hint="referans aralıkları için">
+          <Field label={t("settings.sex")}>
             <Select
               value={health.sex}
               onChange={(e) => patchHealth({ sex: e.target.value as HealthSex })}
             >
-              <option value="unspecified">Belirtmek istemiyorum</option>
-              <option value="female">Kadın</option>
-              <option value="male">Erkek</option>
+              <option value="unspecified">{t("settings.sexUnspecified")}</option>
+              <option value="female">{t("settings.sexFemale")}</option>
+              <option value="male">{t("settings.sexMale")}</option>
             </Select>
           </Field>
         </div>
         <div className="mt-3 flex flex-wrap gap-3 text-[12px] text-muted">
           {bmi != null && <span>BMI: <strong className="text-ink">{bmi}</strong></span>}
-          {age != null && <span>Yaş: <strong className="text-ink">{age}</strong></span>}
+          {age != null && <span>Age: <strong className="text-ink">{age}</strong></span>}
           {latestLab && (
-            <span>Son tahlil: <strong className="text-ink">{latestLab.date}</strong> ({latestLab.values.length} değer)</span>
+            <span>
+              <strong className="text-ink">{latestLab.date}</strong> ({latestLab.values.length})
+            </span>
           )}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="primary" size="md" onClick={() => setLabImportOpen(true)}>
-            <Upload size={15} /> Tahlil yükle
+            <Upload size={15} /> {t("settings.uploadLab")}
           </Button>
           {!isHealthProfileComplete(settings) && (
-            <span className="self-center text-[12px] text-faint">Profil tamamlanmadı</span>
+            <span className="self-center text-[12px] text-faint">{t("settings.profileIncomplete")}</span>
           )}
         </div>
       </Card>
@@ -196,16 +196,14 @@ export function Settings() {
       />
 
       <Card id="account-security" className="p-5 scroll-mt-24">
-        <SectionTitle icon={<Shield size={16} />} title="Hesap ve giriş" />
+        <SectionTitle icon={<Shield size={16} />} title={t("settings.accountSecurity")} />
         <AccountSecurity />
       </Card>
 
       {settings.trackingGoals.length > 0 && (
         <Card className="p-5">
-          <SectionTitle icon={<SlidersHorizontal size={16} />} title="Kayıtlı rutinler" />
-          <p className="mb-4 text-[12.5px] leading-relaxed text-muted">
-            Bunlar günlük kaydından hesabına eklediğin rutinler. Yeni rutin eklemek için günlüğü aç — önerilen listeden veya kendi yazdığın rutin otomatik kaydedilir.
-          </p>
+          <SectionTitle icon={<SlidersHorizontal size={16} />} title={t("settings.routines")} />
+          <p className="mb-4 text-[12.5px] leading-relaxed text-muted">{t("settings.routinesHint")}</p>
           <div className="flex flex-wrap gap-2">
             {dedupeTrackingGoals(settings.trackingGoals).map((goal) => (
               <GoalChip key={goal.id} goal={goal} onRemove={() => removeGoal(goal.id)} />
@@ -215,19 +213,19 @@ export function Settings() {
       )}
 
       <Card className="p-5">
-        <SectionTitle icon={<BookOpen size={16} />} title="Günlük dışa aktarma" />
+        <SectionTitle icon={<BookOpen size={16} />} title={t("settings.journalExport")} />
         <p className="mb-4 text-[12.5px] text-muted">
           Seçtiğiniz aya ait tüm günlük kayıtlarını (uyku, ruh hali, rutinler, kitap okuma, değerlendirme vb.) tek dosya olarak indirin.
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Yıl">
+          <Field label={t("settings.year")}>
             <Select value={exportYear} onChange={(e) => setExportYear(Number(e.target.value))}>
               {yearOptions.map((y) => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </Select>
           </Field>
-          <Field label="Ay">
+          <Field label={t("settings.month")}>
             <Select value={exportMonth} onChange={(e) => setExportMonth(Number(e.target.value))}>
               {MONTHS_TR.map((label, i) => (
                 <option key={label} value={i + 1}>{label}</option>
@@ -249,14 +247,12 @@ export function Settings() {
       </Card>
 
       <Card className="p-5">
-        <SectionTitle icon={<Database size={16} />} title="Veri & dışa aktarma" />
-        <p className="mb-4 text-[12.5px] text-muted">
-          Verilerini yedeklemek için JSON veya markdown indir. Tek bir projeyi silmek için proje sayfasındaki &quot;Projeyi sil&quot; seçeneğini kullan.
-        </p>
+        <SectionTitle icon={<Database size={16} />} title={t("settings.dataExport")} />
+        <p className="mb-4 text-[12.5px] text-muted">{t("settings.intro")}</p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          <Button variant="outline" size="md" onClick={download}><Download size={16} /> JSON yedeği indir</Button>
-          <Button variant="outline" size="md" onClick={downloadMarkdown}><Download size={16} /> AI için .md indir</Button>
-          <Button variant="outline" size="md" onClick={() => fileRef.current?.click()}><Upload size={16} /> Yedekten geri yükle</Button>
+          <Button variant="outline" size="md" onClick={download}><Download size={16} /> {t("settings.jsonBackup")}</Button>
+          <Button variant="outline" size="md" onClick={downloadMarkdown}><Download size={16} /> {t("settings.mdExport")}</Button>
+          <Button variant="outline" size="md" onClick={() => fileRef.current?.click()}><Upload size={16} /> {t("settings.restore")}</Button>
         </div>
         {importMsg && <p className="mt-3 text-[12px] text-info">{importMsg}</p>}
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />

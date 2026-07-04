@@ -4,27 +4,32 @@ import { LANG_HTML, translate, type MessageKey } from "./messages";
 
 type I18nContextValue = {
   language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => void;
   t: (key: MessageKey, params?: Record<string, string | number>) => string;
 };
 
 const I18nContext = createContext<I18nContextValue>({
   language: "tr",
+  setLanguage: () => {},
   t: (key, params) => translate("tr", key, params),
 });
 
 export function I18nProvider({
   language,
+  setLanguage,
   children,
 }: {
   language: AppLanguage;
+  setLanguage: (lang: AppLanguage) => void;
   children: ReactNode;
 }) {
   const value = useMemo<I18nContextValue>(
     () => ({
       language,
+      setLanguage,
       t: (key, params) => translate(language, key, params),
     }),
-    [language]
+    [language, setLanguage]
   );
 
   useEffect(() => {

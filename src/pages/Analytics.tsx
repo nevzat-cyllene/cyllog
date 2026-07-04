@@ -46,7 +46,8 @@ import {
 import { buildHealthInsights } from "../lib/healthInsights";
 import { bandLabel, evaluateBand, latestLabReport } from "../lib/labParse";
 import { LabImport } from "../components/LabImport";
-import type { LabReport, LabValue } from "../lib/types";
+import type { JournalEntry, LabReport, LabValue, Settings } from "../lib/types";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 type Range = 7 | 14 | 30;
 type SeriesMode = "evening" | "morning" | "both";
@@ -318,36 +319,11 @@ export function Analytics() {
         </Card>
       )}
 
-      <AIPanel
-        title="Haftalık inceleme"
-        description={
-          inRange.length >= 7
-            ? "Bu haftanın incelemesi zamanı gelince otomatik üretilir."
-            : "En az 7 günlük kayıt olunca inceleme otomatik yazılır."
-        }
-        autoRun={inRange.length >= 7 && settings.weeklyReview?.weekKey !== weekKey(today)}
-        runKey={weekKey(today)}
-        initialResult={
-          settings.weeklyReview?.weekKey === weekKey(today)
-            ? {
-                ok: true,
-                text: settings.weeklyReview.text,
-                source: settings.weeklyReview.source,
-              }
-            : null
-        }
-        idleMessage="En az 7 günlük kayıt gerekli — inceleme zamanı gelince otomatik yazılır."
-        onResult={(r) =>
-          updateSettings({
-            weeklyReview: {
-              weekKey: weekKey(today),
-              text: r.text,
-              source: r.source,
-              createdAt: new Date().toISOString(),
-            },
-          })
-        }
-        run={() => analyzeWeek(settings, inRange)}
+      <WeeklyReviewPanel
+        inRange={inRange}
+        settings={settings}
+        today={today}
+        updateSettings={updateSettings}
       />
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -572,5 +548,49 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
         </div>
       ))}
     </div>
+  );
+}
+
+function WeeklyReviewPanel({
+  inRange,
+  settings,
+  today,
+  updateSettings,
+}: {
+  inRange: JournalEntry[];
+  settings: Settings;
+  today: string;
+  updateSettings: (patch: Partial<Settings> | ((prev: Settings) => Partial<Settings>)) => void;
+}) {
+  const { t } = useI18n();
+  const wk = weekKey(today);
+  return (
+    <AIPanel
+      title={t("analytics.weeklyReview")}
+      description={inRange.length >= 7 ? t("analytics.weeklyAuto") : t("analytics.need7")}
+      autoRun={inRange.length >= 7 && settings.weeklyReview?.weekKey !== wk}
+      runKey={wk}
+      initialResult={
+        settings.weeklyReview?.weekKey === wk
+          ? {
+              ok: true,
+              text: settings.weeklyReview.text,
+              source: settings.weeklyReview.source,
+            }
+          : null
+      }
+      idleMessage={t("analytics.need7idle")}
+      onResult={(r) =>
+        updateSettings({
+          weeklyReview: {
+            weekKey: wk,
+            text: r.text,
+            source: r.source,
+            createdAt: new Date().toISOString(),
+          },
+        })
+      }
+      run={() => analyzeWeek(settings, inRange)}
+    />
   );
 }

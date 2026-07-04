@@ -8,6 +8,7 @@ import {
   Search,
 } from "lucide-react";
 import type { Project, ProjectStatus } from "../lib/types";
+import type { MessageKey } from "../lib/i18n/messages";
 import { useData } from "../lib/storage";
 import {
   Badge,
@@ -17,7 +18,7 @@ import {
   Input,
   ProgressBar,
 } from "../components/ui";
-import { STATUS_META, STATUS_ORDER, TYPE_META } from "../lib/content";
+import { STATUS_META, STATUS_ORDER } from "../lib/content";
 import { relativeDay } from "../lib/date";
 import { cn } from "../utils/cn";
 import { useI18n } from "../lib/i18n/I18nContext";
@@ -85,7 +86,7 @@ export function Projects({
             </Chip>
             {STATUS_ORDER.map((s) => (
               <Chip key={s} active={status === s} onClick={() => setStatus(s)}>
-                {STATUS_META[s].label} ({counts[s] ?? 0})
+                {t(`status.${s}` as MessageKey)} ({counts[s] ?? 0})
               </Chip>
             ))}
           </div>
@@ -138,9 +139,9 @@ function ProjectCard({ project: p, onOpen }: { project: Project; onOpen: () => v
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold leading-tight">{p.title || t("projects.untitled")}</h3>
-          <p className="mt-0.5 text-[12px] text-faint">{TYPE_META[p.type]}</p>
+          <p className="mt-0.5 text-[12px] text-faint">{t(`type.${p.type}` as MessageKey)}</p>
         </div>
-        <Badge dot={st.dot}>{st.label}</Badge>
+        <Badge dot={st.dot}>{t(`status.${p.status}` as MessageKey)}</Badge>
       </div>
 
       <p className="mt-3 line-clamp-2 min-h-[40px] text-[13px] leading-relaxed text-muted">

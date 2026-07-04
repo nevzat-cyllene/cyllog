@@ -25,17 +25,14 @@ import { InstallAppHint } from "./components/InstallAppHint";
 import { debugLog } from "./lib/debugLog";
 
 function Shell() {
-  const { settings } = useData();
-  return (
-    <I18nProvider language={settings.language ?? "tr"}>
-      <ShellInner />
-    </I18nProvider>
-  );
-}
-
-function ShellInner() {
   const { settings, updateSettings, addProject, updateProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
-  const { t } = useI18n();
+  const { t, language, setLanguage } = useI18n();
+
+  useEffect(() => {
+    if (settings.language && settings.language !== language) {
+      setLanguage(settings.language);
+    }
+  }, [settings.language, language, setLanguage]);
 
   const [nav, setNav] = useState<NavState>(() => {
     if (typeof window !== "undefined") {
@@ -171,11 +168,14 @@ function ShellInner() {
             <Topbar
               title={titles[nav.view]}
               theme={settings.theme}
-              language={settings.language ?? "tr"}
+              language={language}
               userName={settings.name}
               avatarUrl={settings.avatarUrl}
               onToggleTheme={toggleTheme}
-              onLanguageChange={(lang: AppLanguage) => updateSettings({ language: lang })}
+              onLanguageChange={(lang: AppLanguage) => {
+                setLanguage(lang);
+                updateSettings({ language: lang });
+              }}
               onHome={() => navigate("dashboard")}
               onProfile={() => navigate("profile")}
               onSettings={() => navigate("settings")}
@@ -264,11 +264,31 @@ function appPathname(): string {
   return path || "/";
 }
 
+function readStoredLanguage(): AppLanguage {
+  try {
+    const stored = localStorage.getItem("cyllog.language");
+    if (stored === "en" || stored === "ku" || stored === "tr") return stored;
+  } catch {
+    /* ignore */
+  }
+  return "tr";
+}
+
 export default function App() {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pathname, setPathname] = useState(appPathname);
   const [passwordRecovery, setPasswordRecovery] = useState(isRecoveryCallback);
+  const [uiLang, setUiLang] = useState<AppLanguage>(readStoredLanguage);
+
+  const setLanguage = useCallback((lang: AppLanguage) => {
+    setUiLang(lang);
+    try {
+      localStorage.setItem("cyllog.language", lang);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -316,44 +336,40 @@ export default function App() {
     return <div className="min-h-screen bg-canvas grid place-items-center"><div className="animate-spin h-8 w-8 border-2 border-line2 border-t-accent rounded-full" /></div>;
   }
 
-  if (session && passwordRecovery) {
-    return (
-      <PasswordRecovery
-        onComplete={() => {
-          setPasswordRecovery(false);
-        }}
-      />
-    );
-  }
-
-  if (!session) {
-    return (
-      <div className="relative">
-        <Auth
-          onAuthSuccess={() => {
-            window.history.replaceState({}, "", "/");
-            setPathname("/");
+  return (
+    <I18nProvider language={uiLang} setLanguage={setLanguage}>
+      {session && passwordRecovery ? (
+        <PasswordRecovery
+          onComplete={() => {
+            setPasswordRecovery(false);
           }}
         />
-        {import.meta.env.DEV && (
-          <button 
-            onClick={() => {
-              setSession({ user: { id: "dev-bypass" } });
+      ) : !session ? (
+        <div className="relative">
+          <Auth
+            onAuthSuccess={() => {
               window.history.replaceState({}, "", "/");
               setPathname("/");
             }}
-            className="absolute bottom-4 right-4 text-[11px] text-faint hover:text-ink px-3 py-1 border border-line rounded-md"
-          >
-            Bypass Auth (Dev)
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <DataProvider key={session.user.id}>
-      <Shell />
-    </DataProvider>
+          />
+          {import.meta.env.DEV && (
+            <button
+              onClick={() => {
+                setSession({ user: { id: "dev-bypass" } });
+                window.history.replaceState({}, "", "/");
+                setPathname("/");
+              }}
+              className="absolute bottom-4 right-4 rounded-md border border-line px-3 py-1 text-[11px] text-faint hover:text-ink"
+            >
+              Bypass Auth (Dev)
+            </button>
+          )}
+        </div>
+      ) : (
+        <DataProvider key={session.user.id}>
+          <Shell />
+        </DataProvider>
+      )}
+    </I18nProvider>
   );
 }
