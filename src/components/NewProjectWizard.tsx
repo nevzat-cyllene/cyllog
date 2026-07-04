@@ -289,17 +289,12 @@ export function NewProjectWizard({
       className={cn(
         "!min-h-0 overflow-hidden p-0",
         isVoiceForm
-          ? "!h-[min(88vh,820px)] !max-h-[min(88vh,820px)] sm:!h-[min(86vh,780px)] sm:!max-h-[min(86vh,780px)]"
+          ? "!max-h-[min(90dvh,820px)] !min-h-[min(72vh,620px)]"
           : "!max-h-[min(90dvh,820px)]"
       )}
     >
       <div className="flex h-full min-h-0 flex-col">
-        <div
-          className={cn(
-            "shrink-0 border-b border-line/50 px-6 sm:px-7",
-            isVoiceForm ? "pb-2.5 pt-2.5 sm:pt-3" : "pb-4 pt-3 sm:pt-5"
-          )}
-        >
+        <div className="shrink-0 border-b border-line/50 px-6 pb-4 pt-3 sm:px-7 sm:pt-5">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line2 sm:hidden" aria-hidden />
           {step === "form" && (
             <button
@@ -375,6 +370,7 @@ export function NewProjectWizard({
             onToggleVoice={toggleVoice}
             busy={busy}
             hasRecording={hasRecording}
+            intro="Kayıt proje eklerine saklanır; AI türü ve bölümleri doldurur."
           />
         ) : method === "classic" ? (
           <>

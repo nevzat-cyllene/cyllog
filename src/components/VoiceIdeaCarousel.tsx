@@ -57,7 +57,7 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
   }, [paused]);
 
   return (
-    <div className={cn("flex w-full flex-col items-center px-2 sm:px-4", hero ? "h-full justify-center gap-4 py-2" : "gap-4 py-2")}>
+    <div className={cn("flex w-full flex-col items-center gap-4 px-1 py-2", hero && "h-full justify-center px-2")}>
       <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-400/80">
         <Sparkles size={12} className="shrink-0" />
         <span>Örnek fikir</span>
@@ -69,18 +69,15 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
       <div
         className={cn(
           "voice-idea-text relative w-full text-center transition-all duration-500 ease-out",
-          hero ? "min-h-[14rem] max-w-none sm:min-h-[16rem]" : "max-w-[min(100%,36rem)] min-h-[5.5rem] sm:min-h-[6rem]",
+          hero
+            ? "min-h-[10rem] max-w-none sm:min-h-[11rem]"
+            : "min-h-[5.5rem] max-w-[min(100%,34rem)] sm:min-h-[6rem]",
           visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
         )}
         aria-live="polite"
         aria-atomic="true"
       >
-        <p
-          className={cn(
-            "font-medium tracking-[0.01em]",
-            hero ? "text-[15px] leading-[1.8] sm:text-[16px] sm:leading-[1.85]" : "text-[15px] leading-[1.72] sm:text-[16px] sm:leading-[1.78]"
-          )}
-        >
+        <p className="text-[15px] font-medium leading-[1.72] tracking-[0.01em] sm:text-[16px] sm:leading-[1.78]">
           <span className="text-faint">“</span>
           <span className="voice-idea-gradient">{displayed}</span>
           {phase === "typing" && (
@@ -90,11 +87,9 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
         </p>
       </div>
 
-      {!hero && (
-        <p className="max-w-[280px] text-center text-[11px] leading-relaxed text-faint">
-          Cyllog bunu proje dosyasına dönüştürür — amaç, ölçüm ve yapı birlikte kurulur.
-        </p>
-      )}
+      <p className={cn("max-w-[280px] text-center text-[11px] leading-relaxed text-faint", hero && "max-w-[min(100%,32rem)]")}>
+        Cyllog bunu proje dosyasına dönüştürür — amaç, ölçüm ve yapı birlikte kurulur.
+      </p>
 
       <div className="flex shrink-0 gap-1" aria-hidden>
         {VOICE_PROMPT_IDEAS.map((item, i) => (

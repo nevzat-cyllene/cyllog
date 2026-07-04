@@ -41,7 +41,9 @@ function PremiumTranscriptShell({
     <div
       className={cn(
         "flex flex-col overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-b from-canvas2/80 via-panel/60 to-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]",
-        fillHeight && "min-h-0 flex-1 basis-0",
+        fillHeight && "min-h-0 flex-1",
+        hero && fillHeight && "min-h-[300px] sm:min-h-[340px]",
+        !hero && fillHeight && "min-h-[220px]",
         className
       )}
     >
@@ -109,10 +111,10 @@ export function LiveTranscript({
   const displayValue = [value, showLive ? interim : ""].filter(Boolean).join(" ").trim();
   const hasContent = Boolean(value.trim());
   const bodyHeight = fillHeight
-    ? cn("flex min-h-0 flex-1 flex-col px-4 py-3 sm:px-5 sm:py-4")
+    ? cn("flex min-h-0 flex-1 flex-col px-4 py-4 sm:px-5 sm:py-5")
     : cn(
         "px-4 py-4 sm:px-5 sm:py-5",
-        hero ? "min-h-[min(44dvh,400px)]" : "max-h-[min(32dvh,260px)] sm:max-h-[min(36dvh,300px)]"
+        hero ? "min-h-[min(40dvh,360px)]" : "max-h-[min(32dvh,260px)] sm:max-h-[min(36dvh,300px)]"
       );
 
   useEffect(() => {
@@ -153,7 +155,12 @@ export function LiveTranscript({
   if (premium && !hasContent) {
     return (
       <PremiumTranscriptShell mode="idle" fillHeight={fillHeight} hero={hero} className={className} bodyClassName={bodyHeight}>
-        <div className="flex min-h-[280px] flex-1 flex-col items-stretch justify-center sm:min-h-[340px]">
+        <div
+          className={cn(
+            "flex min-h-0 flex-1 flex-col items-center justify-center py-4 sm:py-5",
+            hero ? "min-h-[300px] sm:min-h-[340px]" : "min-h-[160px]"
+          )}
+        >
           <VoiceIdeaCarousel paused={showLive} hero={hero} />
         </div>
       </PremiumTranscriptShell>
