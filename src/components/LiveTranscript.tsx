@@ -42,11 +42,8 @@ function PremiumTranscriptShell({
   return (
     <div
       className={cn(
-        "flex flex-col overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-b from-canvas2/80 via-panel/60 to-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]",
+        "flex min-h-0 flex-col overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-b from-canvas2/80 via-panel/60 to-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]",
         fillHeight && "min-h-0 flex-1",
-        hero && fillHeight && "min-h-[300px] sm:min-h-[340px]",
-        transcriptLarge && fillHeight && "min-h-[320px] sm:min-h-[380px]",
-        !hero && !transcriptLarge && fillHeight && "min-h-[220px]",
         className
       )}
     >
@@ -174,14 +171,7 @@ export function LiveTranscript({
         className={className}
         bodyClassName={bodyHeight}
       >
-        <div
-          className={cn(
-            "flex min-h-0 flex-1 flex-col items-center justify-center py-4 sm:py-5",
-            hero && "min-h-[300px] sm:min-h-[340px]",
-            transcriptLarge && "min-h-[280px] sm:min-h-[320px]",
-            !hero && !transcriptLarge && "min-h-[160px]"
-          )}
-        >
+        <div className="flex min-h-0 flex-1 flex-col py-3 sm:py-4">
           <VoiceIdeaCarousel paused={showLive} hero={hero || transcriptLarge} />
         </div>
       </PremiumTranscriptShell>
@@ -206,9 +196,8 @@ export function LiveTranscript({
           disabled={disabled}
           aria-label="Kayıt metni"
           className={cn(
-            "min-h-[140px] w-full resize-none border-0 bg-transparent px-4 py-4 text-[15px] leading-[1.7] text-ink focus:outline-none focus:ring-0 sm:px-5 sm:py-5 sm:text-[16px]",
-            fillHeight && transcriptLarge && "min-h-[280px] flex-1",
-            fillHeight && !transcriptLarge && "min-h-[180px] flex-1",
+            "min-h-[120px] w-full resize-none border-0 bg-transparent px-4 py-4 text-[15px] leading-[1.7] text-ink focus:outline-none focus:ring-0 sm:px-5 sm:py-5 sm:text-[16px]",
+            fillHeight && "min-h-0 flex-1",
             disabled && "opacity-60"
           )}
         />

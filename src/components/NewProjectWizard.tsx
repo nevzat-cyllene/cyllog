@@ -287,10 +287,8 @@ export function NewProjectWizard({
       onClose={close}
       size="lg"
       className={cn(
-        "!min-h-0 overflow-hidden p-0",
-        isVoiceForm
-          ? "!max-h-[min(90dvh,820px)] !min-h-[min(72vh,620px)]"
-          : "!max-h-[min(90dvh,820px)]"
+        "!min-h-0 overflow-hidden p-0 !max-h-[min(90dvh,820px)]",
+        isVoiceForm && "!h-[min(90dvh,820px)]"
       )}
     >
       <div className="flex h-full min-h-0 flex-col">

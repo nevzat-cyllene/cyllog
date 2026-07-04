@@ -3,9 +3,11 @@ import { Sparkles } from "lucide-react";
 import { VOICE_PROMPT_IDEAS } from "../lib/voicePromptIdeas";
 import { cn } from "../utils/cn";
 
-const CHAR_MS = 28;
-const HOLD_MS = 2800;
-const FADE_MS = 520;
+const SPEED = 0.6;
+const CHAR_MS = Math.round(28 / SPEED);
+const HOLD_MS = Math.round(2800 / SPEED);
+const FADE_MS = Math.round(520 / SPEED);
+const FADE_CLASS = "duration-[867ms]";
 
 type Phase = "typing" | "hold" | "out";
 
@@ -57,8 +59,8 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
   }, [paused]);
 
   return (
-    <div className={cn("flex w-full flex-col items-center gap-4 px-1 py-2", hero && "h-full justify-center px-2")}>
-      <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-400/80">
+    <div className={cn("flex w-full min-h-0 flex-1 flex-col gap-3 px-1 py-1", hero && "px-2")}>
+      <div className="flex shrink-0 items-center justify-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-400/80">
         <Sparkles size={12} className="shrink-0" />
         <span>Örnek fikir</span>
         <span className="rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium normal-case tracking-normal text-blue-300">
@@ -68,16 +70,20 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
 
       <div
         className={cn(
-          "voice-idea-text relative w-full text-center transition-all duration-500 ease-out",
-          hero
-            ? "min-h-[10rem] max-w-none sm:min-h-[11rem]"
-            : "min-h-[5.5rem] max-w-[min(100%,34rem)] sm:min-h-[6rem]",
-          visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+          "voice-idea-text relative flex min-h-0 flex-1 items-center justify-center",
+          hero ? "max-w-none" : "max-w-[min(100%,34rem)]"
         )}
         aria-live="polite"
         aria-atomic="true"
       >
-        <p className="text-[15px] font-medium leading-[1.72] tracking-[0.01em] sm:text-[16px] sm:leading-[1.78]">
+        <p
+          className={cn(
+            "w-full text-center text-[15px] font-medium leading-[1.72] tracking-[0.01em] sm:text-[16px] sm:leading-[1.78]",
+            FADE_CLASS,
+            "transition-all ease-out",
+            visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+          )}
+        >
           <span className="text-faint">“</span>
           <span className="voice-idea-gradient">{displayed}</span>
           {phase === "typing" && (
@@ -87,11 +93,11 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
         </p>
       </div>
 
-      <p className={cn("max-w-[280px] text-center text-[11px] leading-relaxed text-faint", hero && "max-w-[min(100%,32rem)]")}>
+      <p className="shrink-0 mx-auto max-w-[min(100%,32rem)] text-center text-[11px] leading-relaxed text-faint">
         Cyllog bunu proje dosyasına dönüştürür — amaç, ölçüm ve yapı birlikte kurulur.
       </p>
 
-      <div className="flex shrink-0 gap-1" aria-hidden>
+      <div className="flex shrink-0 justify-center gap-1 pb-0.5" aria-hidden>
         {VOICE_PROMPT_IDEAS.map((item, i) => (
           <span
             key={item.id}

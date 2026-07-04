@@ -10,28 +10,25 @@ type VoiceLayout = "create" | "update" | "default";
 
 const LAYOUT_MIC: Record<
   VoiceLayout,
-  { button: string; pad: string; micIcon: number; squareIcon: number; gridMin: number }
+  { button: string; pad: string; micIcon: number; squareIcon: number }
 > = {
   create: {
-    button: "h-[58px] w-[58px] sm:h-16 sm:w-16",
-    pad: "px-4 py-3.5 sm:px-5 sm:py-4",
-    micIcon: 26,
-    squareIcon: 22,
-    gridMin: 300,
+    button: "h-14 w-14 sm:h-[60px] sm:w-[60px]",
+    pad: "px-4 py-3 sm:px-5 sm:py-3.5",
+    micIcon: 24,
+    squareIcon: 20,
   },
   update: {
-    button: "h-12 w-12 sm:h-14 sm:w-14",
+    button: "h-12 w-12 sm:h-[52px] sm:w-[52px]",
     pad: "px-4 py-2.5 sm:px-4 sm:py-3",
     micIcon: 22,
     squareIcon: 18,
-    gridMin: 340,
   },
   default: {
     button: "h-[76px] w-[76px] sm:h-[84px] sm:w-[84px]",
     pad: "px-5 py-8 sm:px-6 sm:py-9",
     micIcon: 32,
     squareIcon: 28,
-    gridMin: 220,
   },
 };
 
@@ -192,10 +189,7 @@ export function VoiceCapturePanel({
       )}
 
       {useGrid ? (
-        <div
-          className="grid min-h-0 flex-1 gap-2"
-          style={{ gridTemplateRows: `auto minmax(${micStyle.gridMin}px, 1fr)` }}
-        >
+        <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-2">
           {micBlock}
           {transcriptBlock}
         </div>

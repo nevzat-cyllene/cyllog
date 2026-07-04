@@ -132,7 +132,7 @@ export function ProjectVoiceUpdateModal({
           : "";
 
   return (
-    <Modal open={open} onClose={() => !busy && onClose()} size="lg" className="!max-h-[min(90dvh,820px)] !min-h-[min(72vh,620px)] overflow-hidden p-0">
+    <Modal open={open} onClose={() => !busy && onClose()} size="lg" className="!h-[min(90dvh,820px)] !max-h-[min(90dvh,820px)] overflow-hidden p-0">
       <div className="flex h-full min-h-0 flex-col">
         <div className="shrink-0 border-b border-line/50 px-6 pb-4 pt-3 sm:px-7 sm:pt-5">
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line2 sm:hidden" aria-hidden />
