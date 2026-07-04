@@ -200,32 +200,83 @@ export function regexParseLabText(text: string, settings: Settings): LabValue[] 
   return out;
 }
 
-export type LabParseMethod = "ai" | "regex";
+export type LabParseMethod = "ai" | "regex" | "mixed";
+
+/** Pull report date from e-Nabız / lab PDF headers (DD.MM.YYYY). */
+export function extractLabReportDate(text: string): string | null {
+  const normalized = text.replace(/\s+/g, " ");
+  const labeled = [
+    /(?:tahlil|sonuç|rapor|numune|örnek|kan\s*alma|işlem|kabul)\s*tarihi\s*[:\-]?\s*(\d{1,2})[./\-](\d{1,2})[./\-](\d{2,4})/i,
+    /(?:sample|report|result|collection|specimen)\s*date\s*[:\-]?\s*(\d{1,2})[./\-](\d{1,2})[./\-](\d{2,4})/i,
+    /(?:dîrok|tarix)\s*[:\-]?\s*(\d{1,2})[./\-](\d{1,2})[./\-](\d{2,4})/i,
+    /tarih(?:i)?\s*[:\-]?\s*(\d{1,2})[./\-](\d{1,2})[./\-](\d{2,4})/i,
+  ];
+  for (const re of labeled) {
+    const m = normalized.match(re);
+    if (m) {
+      const iso = toIsoDate(m[1]!, m[2]!, m[3]!);
+      if (iso) return iso;
+    }
+  }
+  // Header area fallback (first date with a 20xx year)
+  const header = normalized.slice(0, 1200);
+  const loose = header.match(/(\d{1,2})[./\-](\d{1,2})[./\-](20\d{2})/);
+  if (loose) return toIsoDate(loose[1]!, loose[2]!, loose[3]!);
+  return null;
+}
+
+function toIsoDate(dayRaw: string, monthRaw: string, yearRaw: string): string | null {
+  let year = Number(yearRaw);
+  const month = Number(monthRaw);
+  const day = Number(dayRaw);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) return null;
+  if (year < 100) year += 2000;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  if (year < 1990 || year > new Date().getFullYear() + 1) return null;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
 
 export async function parseLabText(
   settings: Settings,
   text: string
-): Promise<{ values: LabValue[]; method: LabParseMethod | null; textLength: number }> {
+): Promise<{
+  values: LabValue[];
+  method: LabParseMethod | null;
+  textLength: number;
+  reportDate: string | null;
+}> {
   const trimmed = text.trim();
-  if (!trimmed) return { values: [], method: null, textLength: 0 };
+  if (!trimmed) return { values: [], method: null, textLength: 0, reportDate: null };
 
+  const reportDate = extractLabReportDate(trimmed);
+  const regexValues = regexParseLabText(trimmed, settings);
+
+  let aiValues: LabValue[] = [];
   try {
     const extracted = await extractLabValues(settings, trimmed);
-    const normalized = extracted
+    aiValues = extracted
       .map((v) => normalizeLabValue(v, settings))
       .filter((v): v is LabValue => v != null);
-    if (normalized.length > 0) {
-      return { values: dedupeByCode(normalized), method: "ai", textLength: trimmed.length };
-    }
   } catch {
-    /* fallback below */
+    /* regex-only */
   }
 
-  const regexValues = dedupeByCode(regexParseLabText(trimmed, settings));
+  // Union: regex fills gaps, AI adds extra markers and preferred refs (later wins per code).
+  const merged = dedupeByCode([...regexValues, ...aiValues]);
+  const method: LabParseMethod | null =
+    aiValues.length && regexValues.length
+      ? "mixed"
+      : aiValues.length
+        ? "ai"
+        : regexValues.length
+          ? "regex"
+          : null;
+
   return {
-    values: regexValues,
-    method: regexValues.length ? "regex" : null,
+    values: merged,
+    method,
     textLength: trimmed.length,
+    reportDate,
   };
 }
 

@@ -20,7 +20,7 @@ import { APP_NAME, APP_TAGLINE, dedupeTrackingGoals, resolveRoutineUnit } from "
 import { formatRoutineValue } from "../lib/routineUnits";
 import type { HealthProfile, HealthSex, LabReport, TrackingGoal } from "../lib/types";
 import { cn } from "../utils/cn";
-import { monthNames } from "../lib/date";
+import { dateKey, diffDays, monthNames } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 import { AccountSecurity } from "../components/AccountSecurity";
 import { LabImport } from "../components/LabImport";
@@ -301,40 +301,55 @@ export function Settings() {
               <p className="mt-2 text-[12.5px] text-muted">{t("settings.labReportsEmpty")}</p>
             ) : (
               <ul className="mt-2 space-y-2">
-                {labReports.map((report) => (
-                  <li
-                    key={report.id}
-                    className="flex items-start justify-between gap-3 rounded-xl border border-line/70 bg-panel2/40 px-3.5 py-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-semibold text-ink">
-                        {t("settings.labReportItem", {
-                          date: report.date,
-                          n: report.values.length,
-                        })}
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-muted">
-                        {report.source === "pdf" ? t("settings.labSourcePdf") : t("settings.labSourceManual")}
-                        {report.fileName ? ` · ${report.fileName}` : ""}
-                      </p>
-                      <p className="mt-1 truncate text-[11px] text-faint">
-                        {report.values
-                          .slice(0, 4)
-                          .map((v) => `${v.name} ${v.value}`)
-                          .join(" · ")}
-                        {report.values.length > 4 ? "…" : ""}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeLabReport(report.id)}
-                      className="shrink-0 rounded-lg p-1.5 text-faint hover:bg-panel2 hover:text-accent2"
-                      aria-label={t("settings.labRemove")}
+                {labReports.map((report) => {
+                  const ageDays = Math.max(0, diffDays(report.date, dateKey()));
+                  const isOld = ageDays > 90;
+                  return (
+                    <li
+                      key={report.id}
+                      className={cn(
+                        "flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3",
+                        isOld ? "border-amber-500/30 bg-amber-500/5" : "border-line/70 bg-panel2/40"
+                      )}
                     >
-                      <Trash2 size={15} />
-                    </button>
-                  </li>
-                ))}
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-[13px] font-semibold text-ink">
+                            {t("settings.labDateLabel")}: {report.date}
+                          </p>
+                          {isOld && (
+                            <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-100">
+                              {t("settings.labOld")}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[12px] text-muted">
+                          {t("settings.labReportItem", {
+                            date: report.date,
+                            n: report.values.length,
+                          })}
+                          {" · "}
+                          {t("settings.labOldDays", { n: ageDays })}
+                        </p>
+                        <p className="mt-0.5 text-[12px] text-muted">
+                          {report.source === "pdf" ? t("settings.labSourcePdf") : t("settings.labSourceManual")}
+                          {report.fileName ? ` · ${report.fileName}` : ""}
+                        </p>
+                        <p className="mt-1 text-[11px] leading-relaxed text-faint">
+                          {report.values.map((v) => `${v.name} ${v.value}`).join(" · ")}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeLabReport(report.id)}
+                        className="shrink-0 rounded-lg p-1.5 text-faint hover:bg-panel2 hover:text-accent2"
+                        aria-label={t("settings.labRemove")}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

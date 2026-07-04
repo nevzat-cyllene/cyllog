@@ -180,9 +180,12 @@ export async function extractLabValues(
   }
 
   const prompt =
-    `Kan tahlili ham metni:\n${rawText.slice(0, 12000)}\n\n` +
-    `Bilinen belirteçler:\n${markerDictionaryPrompt()}\n\n` +
-    `Görev: Metindeki laboratuvar değerlerini çıkar. Sadece JSON dizisi döndür:\n` +
+    `Kan / idrar tahlili ham metni:\n${rawText.slice(0, 20000)}\n\n` +
+    `Bilinen belirteç kodları (eşleşirse code alanına yaz):\n${markerDictionaryPrompt()}\n\n` +
+    `Görev: Metindeki TÜM sayısal laboratuvar sonuçlarını çıkar. Sadece bilinen kodlarla sınırlama; ` +
+    `raporda geçen her belirteci ekle (üre, kreatinin, sodyum, potasyum, MCV, MCH, nötrofil vb.).\n` +
+    `PDF'deki referans aralığını refLow/refHigh olarak yaz (varsa).\n` +
+    `Yalnızca JSON dizisi döndür:\n` +
     `[{"code":"b12","name":"B12","value":350,"unit":"pg/mL","refLow":200,"refHigh":900}]`;
 
   try {
@@ -190,10 +193,12 @@ export async function extractLabValues(
       settings,
       [{ role: "user", content: prompt }],
       {
-        maxTokens: 1200,
+        maxTokens: 4000,
         temperature: 0.1,
         system:
-          "You extract lab values. Return only a valid JSON array of numeric markers from the report text (reports may be Turkish or other languages).",
+          "You extract ALL numeric lab markers from the report. Do not stop at 10 items. " +
+          "Include every blood/urine result present. Return only a valid JSON array. " +
+          "Reports may be Turkish or other languages. Prefer PDF reference ranges when printed.",
       }
     );
     const match = text.match(/\[[\s\S]*\]/);

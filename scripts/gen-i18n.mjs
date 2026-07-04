@@ -203,6 +203,9 @@ const tr = {
   "settings.labReportItem": "{date} · {n} değer",
   "settings.labSourcePdf": "PDF",
   "settings.labSourceManual": "Manuel",
+  "settings.labOld": "Eski tahlil",
+  "settings.labOldDays": "{n} gün önce",
+  "settings.labDateLabel": "Tahlil tarihi",
   "settings.labRemove": "Tahlili kaldır",
   "settings.labSavedFlash": "Tahlil başarıyla kaydedildi: {date}, {n} değer. Aşağıdaki listede ve Analiz → Sağlık panelinde görünür.",
   "settings.profileIncomplete": "Profil tamamlanmadı",
@@ -232,7 +235,7 @@ const tr = {
     "\"{name}\" metin içeriyor ({n} karakter) ama bilinen kan/idrar belirteci bulunamadı. Yanlış belge olabilir (fatura, röntgen raporu vb.). Kan tahlili PDF'i yükle veya Manuel giriş kullan.",
   "lab.flagsTitle": "Dikkat: referans aralığı dışında veya sınırda ({n})",
   "lab.flagsIntro":
-    "Bu bir yükleme hatası değil. Laboratuvarın verdiği referans aralığına göre bazı değerler düşük, yüksek veya sınıra yakın. Aşağıdaki liste bunları açıklar.",
+    "Laboratuvarın verdiği referans aralığına göre bazı değerler düşük, yüksek veya sınıra yakın. Aşağıdaki liste bunları açıklar.",
   "lab.flagsOutTitle": "Referans dışı (düşük / yüksek)",
   "lab.flagsBorderTitle": "Sınırda (henüz normal aralıkta)",
   "lab.flagsFooter":
@@ -732,6 +735,9 @@ const en = {
   "settings.labReportItem": "{date} · {n} values",
   "settings.labSourcePdf": "PDF",
   "settings.labSourceManual": "Manual",
+  "settings.labOld": "Old lab",
+  "settings.labOldDays": "{n} days ago",
+  "settings.labDateLabel": "Lab date",
   "settings.labRemove": "Remove lab",
   "settings.labSavedFlash": "Lab saved successfully: {date}, {n} values. Shown in the list below and Analytics → Health.",
   "settings.profileIncomplete": "Profile incomplete",
@@ -761,7 +767,7 @@ const en = {
     "\"{name}\" has text ({n} chars) but no known blood/urine markers. It may be the wrong document (invoice, imaging report, etc.). Upload a lab PDF or use Manual entry.",
   "lab.flagsTitle": "Note: outside or near reference range ({n})",
   "lab.flagsIntro":
-    "This is not an upload error. Some values are low, high, or near the lab reference limits. The list below explains each one.",
+    "Some values are low, high, or near the lab reference limits. The list below explains each one.",
   "lab.flagsOutTitle": "Outside range (low / high)",
   "lab.flagsBorderTitle": "Borderline (still within normal)",
   "lab.flagsFooter":
@@ -1252,6 +1258,9 @@ Object.assign(ku, {
   "settings.labReportItem": "{date} · {n} nirx",
   "settings.labSourcePdf": "PDF",
   "settings.labSourceManual": "Destî",
+  "settings.labOld": "Analîza kevn",
+  "settings.labOldDays": "{n} roj berê",
+  "settings.labDateLabel": "Dîroka analîzê",
   "settings.labRemove": "Analîzê rake",
   "settings.labSavedFlash": "Analîz bi serkeftî hate tomar kirin: {date}, {n} nirx. Di lîsteya jêrîn û Analîz → Tenduristî de xuya dibe.",
   "settings.profileIncomplete": "Profîl ne temam e",
@@ -1281,7 +1290,7 @@ Object.assign(ku, {
     "\"{name}\" nivîs heye ({n} tîp) lê nîşangerên xwîn/mîzê nehatin dîtin. Dibe belgeya çewt be. PDF-a analîza xwînê bar bike an têketina destî bikar bîne.",
   "lab.flagsTitle": "Baldarî: derveyî an nêzî rêzika referansê ({n})",
   "lab.flagsIntro":
-    "Ev çewtiya barkirinê nîne. Hin nirx li gorî rêzika laboratûarê nizm, bilind an nêzî sînor in. Lîsteya jêrîn her yekê rave dike.",
+    "Hin nirx li gorî rêzika laboratûarê nizm, bilind an nêzî sînor in. Lîsteya jêrîn her yekê rave dike.",
   "lab.flagsOutTitle": "Derveyî rêzikê (nizm / bilind)",
   "lab.flagsBorderTitle": "Li sînorê (hîn di navînê de)",
   "lab.flagsFooter":

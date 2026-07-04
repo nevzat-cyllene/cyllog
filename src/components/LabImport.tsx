@@ -159,9 +159,10 @@ export function LabImport({
       setPhase("parsing");
       setStatus(t("lab.scanningValues", { n: text.length.toLocaleString() }));
 
-      const { values, method, textLength: len } = await parseLabText(settings, text);
+      const { values, method, textLength: len, reportDate: pdfDate } = await parseLabText(settings, text);
       setTextLength(len);
       setParseMethod(method);
+      if (pdfDate) setReportDate(pdfDate);
 
       if (!values.length) {
         setError(t("lab.noMarkersFound", { name: file.name, n: len.toLocaleString() }));
@@ -173,8 +174,12 @@ export function LabImport({
 
       setDraft(values);
       setPhase("done");
-      const methodLabel = method === "ai" ? t("lab.methodAi") : t("lab.methodPattern");
-      setStatus(t("lab.parsedReady", { n: values.length, method: methodLabel }));
+      const methodLabel =
+        method === "ai" || method === "mixed" ? t("lab.methodAi") : t("lab.methodPattern");
+      setStatus(
+        t("lab.parsedReady", { n: values.length, method: methodLabel }) +
+          (pdfDate ? ` · ${t("settings.labDateLabel")}: ${pdfDate}` : "")
+      );
       window.setTimeout(() => saveAreaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("lab.readFailed"));
