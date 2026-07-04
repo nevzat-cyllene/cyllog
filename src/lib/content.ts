@@ -205,6 +205,7 @@ export const DEFAULT_SETTINGS: Settings = {
   name: "",
   avatarUrl: "",
   theme: "light",
+  language: "tr",
   grokApiKey: "",
   grokModel: "grok-4.1-fast",
   goals: { sleep: 7.5, journalDaysPerWeek: 7, moveDaysPerWeek: 4 },

@@ -61,7 +61,11 @@ import {
 } from "../components/ui";
 import { cn } from "../utils/cn";
 import { projectGuide } from "../lib/projectGuides";
-import { executionFieldDefs, isExecutionPlanEmpty } from "../lib/projectExecutionPlan";
+import {
+  executionFieldDefs,
+  isExecutionPlanComplete,
+  isExecutionPlanEmpty,
+} from "../lib/projectExecutionPlan";
 import { LogoMark } from "../components/Brand";
 
 interface ProjectSectionItem {
@@ -295,17 +299,29 @@ export function ProjectDetail({
 
   useEffect(() => {
     if (!project) return;
-    if (!isExecutionPlanEmpty(project.sectionData)) return;
-    if (autoPlanRef.current === project.id) return;
-    autoPlanRef.current = project.id;
+    // Kısmi plan (yalnızca özet vb.) de tamamlanır — tüm fazlar zorunlu
+    if (isExecutionPlanComplete(project.sectionData)) return;
+    const attemptKey = `${project.id}:complete-plan`;
+    if (autoPlanRef.current === attemptKey) return;
+    autoPlanRef.current = attemptKey;
     let cancelled = false;
     setExecPlanBusy(true);
     void generateExecutionPlan(settings, project)
       .then((patch) => {
-        if (cancelled || !patch.sectionData) return;
+        if (cancelled) {
+          autoPlanRef.current = null;
+          return;
+        }
+        if (!patch.sectionData) {
+          autoPlanRef.current = null;
+          return;
+        }
         updateProject(project.id, {
           sectionData: { ...(project.sectionData ?? {}), ...patch.sectionData },
         });
+      })
+      .catch(() => {
+        autoPlanRef.current = null;
       })
       .finally(() => {
         if (!cancelled) setExecPlanBusy(false);
@@ -1474,6 +1490,7 @@ export function ProjectDetail({
       case "execution": {
         const execFields = executionFieldDefs(p.type);
         const planEmpty = isExecutionPlanEmpty(p.sectionData);
+        const planComplete = isExecutionPlanComplete(p.sectionData);
         return (
           <div className="space-y-7">
             <div className="rounded-xl border border-line bg-panel2/40 px-4 py-3">
@@ -1487,16 +1504,20 @@ export function ProjectDetail({
                   Yol haritası
                 </button>
                 {" "}
-                sekmesinde; burada nasıl yapılacağı (araçlar, yöntem, çıktılar) planlanır. Plan boşsa AI otomatik doldurur.
+                sekmesinde; burada nasıl yapılacağı (araçlar, yöntem, çıktılar) planlanır. Altı fazın tamamı AI ile otomatik doldurulur.
               </p>
               {execPlanBusy && (
                 <p className="mt-2 inline-flex items-center gap-2 text-[13px] text-muted">
                   <Spinner className="h-4 w-4" />
-                  Tasarım planı otomatik hazırlanıyor…
+                  Tüm fazlar otomatik hazırlanıyor…
                 </p>
               )}
-              {!execPlanBusy && planEmpty && (
-                <p className="mt-2 text-[12px] text-faint">Plan henüz oluşmadı; birkaç saniye içinde otomatik yazılır.</p>
+              {!execPlanBusy && !planComplete && (
+                <p className="mt-2 text-[12px] text-faint">
+                  {planEmpty
+                    ? "Plan henüz oluşmadı; tüm başlıklar birkaç saniye içinde yazılır."
+                    : "Eksik fazlar tamamlanıyor…"}
+                </p>
               )}
             </div>
             {execFields.map((f) => (

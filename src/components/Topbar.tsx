@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { BookPlus, ChevronDown, FolderPlus, Moon, Sun } from "lucide-react";
+import {
+  Check,
+  Globe,
+  LogOut,
+  Menu,
+  Moon,
+  Settings as SettingsIcon,
+  Shield,
+  Sun,
+  User,
+  X,
+} from "lucide-react";
+import type { AppLanguage } from "../lib/types";
 import { Button } from "./ui";
 import { formatLong, weekdayLong, dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
@@ -7,18 +19,30 @@ import { LogoMark } from "./Brand";
 
 export function Topbar({
   title,
-  onNewProject,
-  onNewEntry,
   theme,
+  language = "tr",
+  userName,
+  avatarUrl,
   onToggleTheme,
+  onLanguageChange,
   onHome,
+  onProfile,
+  onSettings,
+  onAccount,
+  onSignOut,
 }: {
   title: string;
-  onNewProject: () => void;
-  onNewEntry: () => void;
   theme: "dark" | "light";
+  language?: AppLanguage;
+  userName?: string;
+  avatarUrl?: string;
   onToggleTheme: () => void;
+  onLanguageChange: (lang: AppLanguage) => void;
   onHome: () => void;
+  onProfile: () => void;
+  onSettings: () => void;
+  onAccount: () => void;
+  onSignOut: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -40,15 +64,12 @@ export function Topbar({
     };
   }, [menu]);
 
-  const pickEntry = () => {
+  const go = (fn: () => void) => {
     setMenu(false);
-    onNewEntry();
+    fn();
   };
 
-  const pickProject = () => {
-    setMenu(false);
-    onNewProject();
-  };
+  const displayName = userName?.trim() || "Hesabım";
 
   return (
     <header className="sticky top-0 z-50 -mx-4 mb-2 flex items-center justify-between gap-2 border-b border-line bg-canvas/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:gap-3 sm:px-6 sm:py-3">
@@ -69,66 +90,143 @@ export function Topbar({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div ref={ref} className="relative shrink-0">
         <Button
-          variant="ghost"
+          type="button"
+          variant="soft"
           size="icon"
-          onClick={onToggleTheme}
-          aria-label="Tema değiştir"
-          className="hidden sm:inline-flex"
+          aria-expanded={menu}
+          aria-haspopup="menu"
+          aria-label="Menü"
+          onClick={() => setMenu((open) => !open)}
+          className={cn(
+            "h-10 w-10 rounded-xl border border-line/80",
+            menu && "border-accent/30 bg-accent/10 text-accent"
+          )}
         >
-          {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+          {menu ? <X size={18} strokeWidth={2} /> : <Menu size={18} strokeWidth={2} />}
         </Button>
 
-        <div ref={ref} className="relative">
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            aria-expanded={menu}
-            aria-haspopup="menu"
-            aria-label="Hızlı ekle"
-            onClick={() => setMenu((open) => !open)}
-            className="shrink-0 gap-1.5 px-3.5 sm:px-4"
+        {menu && (
+          <div
+            role="menu"
+            className="absolute right-0 top-[calc(100%+8px)] z-[60] w-[min(100vw-2rem,288px)] overflow-hidden rounded-2xl border border-line bg-panel p-1.5 shadow-[0_24px_80px_-28px_rgba(2,8,23,.75)] animate-pop"
           >
-            <span className="text-[14px] font-semibold text-slate-950 sm:hidden">Ekle</span>
-            <span className="hidden text-[15px] font-semibold text-slate-950 sm:inline">Hızlı Ekle</span>
-            <ChevronDown size={14} className={cn("shrink-0 transition-transform", menu && "rotate-180")} />
-          </Button>
+            <div className="mb-1 flex items-center gap-3 rounded-xl bg-canvas2/50 px-3 py-3">
+              <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-panel2">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+                ) : (
+                  <User size={18} className="text-faint" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-semibold text-ink">{displayName}</p>
+                <p className="text-[11px] text-faint">Hesap menüsü</p>
+              </div>
+            </div>
 
-          {menu && (
-            <div
-              role="menu"
-              className="absolute right-0 top-[calc(100%+6px)] z-[60] w-56 overflow-hidden rounded-xl border border-line bg-panel p-1.5 shadow-soft animate-pop"
-            >
+            <MenuItem icon={<User size={16} />} label="Profil" hint="ad, fotoğraf" onClick={() => go(onProfile)} />
+            <MenuItem icon={<Shield size={16} />} label="Hesap" hint="giriş ve güvenlik" onClick={() => go(onAccount)} />
+            <MenuItem icon={<SettingsIcon size={16} />} label="Ayarlar" hint="sağlık, veri, yedek" onClick={() => go(onSettings)} />
+
+            <div className="my-1.5 border-t border-line/70" />
+
+            <div className="px-3 py-2">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">
+                <Globe size={12} /> Dil
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                <LangChip active={language === "tr"} label="Türkçe" onClick={() => onLanguageChange("tr")} />
+                <LangChip active={language === "en"} label="English" onClick={() => onLanguageChange("en")} />
+                <LangChip active={language === "ku"} label="Kurdî" onClick={() => onLanguageChange("ku")} />
+              </div>
+            </div>
+
+            <div className="px-3 py-2">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">
+                {theme === "dark" ? <Moon size={12} /> : <Sun size={12} />} Tema
+              </div>
               <button
                 type="button"
                 role="menuitem"
-                onClick={pickEntry}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink active:bg-panel2 sm:hover:bg-panel2"
+                onClick={() => onToggleTheme()}
+                className="flex w-full items-center justify-between rounded-xl border border-line bg-canvas2/40 px-3 py-2.5 text-[13px] text-ink transition-colors hover:border-accent/25 hover:bg-panel2"
               >
-                <BookPlus size={17} className="shrink-0 text-accent" />
-                <span className="text-left leading-tight">
-                  Bugünün günlüğü
-                  <span className="block text-[11px] text-faint">uyku · rutin · plan</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={pickProject}
-                className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-ink active:bg-panel2 sm:hover:bg-panel2"
-              >
-                <FolderPlus size={17} className="shrink-0 text-accent2" />
-                <span className="text-left leading-tight">
-                  Yeni proje
-                  <span className="block text-[11px] text-faint">fikir → plan → lansman</span>
-                </span>
+                <span>{theme === "dark" ? "Koyu" : "Açık"}</span>
+                <span className="text-faint">{theme === "dark" ? "Açık moda geç" : "Koyu moda geç"}</span>
               </button>
             </div>
-          )}
-        </div>
+
+            <div className="my-1.5 border-t border-line/70" />
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => go(onSignOut)}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium text-accent2 transition-colors hover:bg-accent2/10"
+            >
+              <LogOut size={16} />
+              Çıkış yap
+            </button>
+          </div>
+        )}
       </div>
     </header>
+  );
+}
+
+function MenuItem({
+  icon,
+  label,
+  hint,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  hint: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-panel2"
+    >
+      <span className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-canvas2/60 text-accent">
+        {icon}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[13px] font-medium text-ink">{label}</span>
+        <span className="block text-[11px] text-faint">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+function LangChip({
+  active,
+  label,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center justify-center gap-0.5 rounded-lg border px-1.5 py-2 text-[11px] font-medium transition-colors sm:text-[12px]",
+        active
+          ? "border-accent/30 bg-accent/12 text-accent"
+          : "border-line bg-canvas2/40 text-muted hover:border-accent/20 hover:text-ink"
+      )}
+    >
+      {active && <Check size={12} />}
+      {label}
+    </button>
   );
 }

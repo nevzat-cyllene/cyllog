@@ -16,13 +16,10 @@ import {
   EmptyState,
   Input,
   ProgressBar,
-  Select,
 } from "../components/ui";
 import { STATUS_META, STATUS_ORDER, TYPE_META } from "../lib/content";
 import { relativeDay } from "../lib/date";
 import { cn } from "../utils/cn";
-
-type Sort = "recent" | "progress" | "deadline";
 
 export function Projects({
   onOpenProject,
@@ -34,10 +31,9 @@ export function Projects({
   const { activeProjects } = useData();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<ProjectStatus | "all">("all");
-  const [sort, setSort] = useState<Sort>("recent");
 
   const filtered = useMemo(() => {
-    let list = activeProjects.filter((p) => {
+    const list = activeProjects.filter((p) => {
       const matchesQ =
         !q ||
         `${p.title} ${p.pitch} ${p.description} ${p.tags.join(" ")}`
@@ -46,16 +42,8 @@ export function Projects({
       const matchesS = status === "all" || p.status === status;
       return matchesQ && matchesS;
     });
-    list = [...list].sort((a, b) => {
-      if (sort === "recent") return b.updatedAt.localeCompare(a.updatedAt);
-      if (sort === "progress") return b.progress - a.progress;
-      // deadline: soonest first, nulls last
-      const ad = a.deadline ?? "9999";
-      const bd = b.deadline ?? "9999";
-      return ad.localeCompare(bd);
-    });
-    return list;
-  }, [activeProjects, q, status, sort]);
+    return [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [activeProjects, q, status]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: activeProjects.length };
@@ -79,16 +67,14 @@ export function Projects({
                 className="pl-9"
               />
             </div>
-            <Select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as Sort)}
-              aria-label="Sırala"
-              className="w-full shrink-0 sm:w-[140px]"
+            <Button
+              variant="primary"
+              size="md"
+              onClick={onNewProject}
+              className="w-full shrink-0 sm:w-auto"
             >
-              <option value="recent">En yeni</option>
-              <option value="progress">İlerleme</option>
-              <option value="deadline">Tarih</option>
-            </Select>
+              <Plus size={16} /> Yeni proje
+            </Button>
           </div>
 
           <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
@@ -104,7 +90,6 @@ export function Projects({
         </>
       )}
 
-      {/* Grid */}
       {filtered.length ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((p) => (

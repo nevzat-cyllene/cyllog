@@ -3,7 +3,6 @@ import {
   BookOpen,
   FolderKanban,
   LayoutDashboard,
-  Settings as SettingsIcon,
 } from "lucide-react";
 import type { View } from "../lib/types";
 import { cn } from "../utils/cn";
@@ -21,7 +20,6 @@ const ITEMS: { view: View; label: string; icon: typeof Activity }[] = [
   { view: "projects", label: "Projeler", icon: FolderKanban },
   { view: "journal", label: "Günlük", icon: BookOpen },
   { view: "analytics", label: "İnceleme", icon: Activity },
-  { view: "settings", label: "Ayarlar", icon: SettingsIcon },
 ];
 
 const MOBILE_NAV_ITEMS = ITEMS;
@@ -75,7 +73,6 @@ export function Sidebar({
                   {it.view === "projects" && "ürün, ders, etkinlik, plan"}
                   {it.view === "journal" && "uyku, rutin, değerlendirme"}
                   {it.view === "analytics" && "örüntü, korelasyon, trend"}
-                  {it.view === "settings" && "yedek, AI, tema, cloud"}
                 </div>
               </div>
               {active && <span className="h-2 w-2 rounded-full bg-accent shadow-[0_0_14px_rgba(96,165,250,.8)]" />}

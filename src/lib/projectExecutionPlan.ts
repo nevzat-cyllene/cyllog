@@ -11,6 +11,9 @@ export const EXECUTION_FIELD_KEYS = [
 
 export type ExecutionFieldKey = (typeof EXECUTION_FIELD_KEYS)[number];
 
+/** Alan dolu sayılması için minimum karakter (kısa başlık yeterli değil). */
+export const EXECUTION_FIELD_MIN_LEN = 48;
+
 export interface ExecutionFieldDef {
   key: ExecutionFieldKey;
   label: string;
@@ -116,9 +119,27 @@ export function executionFieldDefs(type: ProjectType): ExecutionFieldDef[] {
   }));
 }
 
+export function fieldIsFilled(value: string | undefined): boolean {
+  return (value ?? "").trim().length >= EXECUTION_FIELD_MIN_LEN;
+}
+
+/** Hiçbir faz alanı dolu değil. */
 export function isExecutionPlanEmpty(sectionData: Record<string, string> | undefined): boolean {
   const data = sectionData ?? {};
-  return !EXECUTION_FIELD_KEYS.some((key) => (data[key] ?? "").trim().length > 20);
+  return EXECUTION_FIELD_KEYS.every((key) => !(data[key] ?? "").trim());
+}
+
+/** Eksik veya çok kısa faz alanları. */
+export function missingExecutionFields(
+  sectionData: Record<string, string> | undefined
+): ExecutionFieldKey[] {
+  const data = sectionData ?? {};
+  return EXECUTION_FIELD_KEYS.filter((key) => !fieldIsFilled(data[key]));
+}
+
+/** Altı fazın tamamı yeterli detayda dolu mu? */
+export function isExecutionPlanComplete(sectionData: Record<string, string> | undefined): boolean {
+  return missingExecutionFields(sectionData).length === 0;
 }
 
 export function mergeTechIntoExecBuild(sectionData: Record<string, string>): Record<string, string> {
@@ -130,24 +151,33 @@ export function mergeTechIntoExecBuild(sectionData: Record<string, string>): Rec
   return out;
 }
 
-export const EXECUTION_PLAN_RULES = `TASARIM & UYGULAMA PLANI (exec-* alanları — accept durumunda ZORUNLU):
-- sectionData["exec-summary"]: 3–5 fazlı yürütme özeti (keşif → tasarım → üretim → lansman).
-- sectionData["exec-discovery"]: Amaç, Nasıl (adım adım), Araçlar (en az 3 somut araç), Çıktılar, Tahmini süre. "Kim" yazma.
-- sectionData["exec-design"]: UX/UI veya proje tipine uygun tasarım fazı — wireframe, Figma, tasarım sistemi, referans uygulamalar.
-- sectionData["exec-build"]: Platform (web/iOS/Android), dil, framework, repo yapısı, mimari, CI/CD — somut stack öner.
-- sectionData["exec-qa-launch"]: Test planı, deploy, izleme (analytics), geri bildirim döngüsü.
-- sectionData["exec-tools"]: Araç envanteri — kategori → araç → amaç (Notion, Figma, GitHub, Vercel, Typeform vb.).
-- Rol / kim / sorumluluk alanları YAZMA.
-- Her exec-* alanı en az 4 madde içermeli; varsayımlar "Varsayım:" ile işaretlensin.
-- milestones: ilk 2 adım discovery/design fazına denk gelsin.
-- tech alanı kullanılıyorsa exec-build ile uyumlu olsun.`;
+export const EXECUTION_PLAN_RULES = `TASARIM & UYGULAMA PLANI — ZORUNLU TAM PLAN:
+sectionData içinde AŞAĞIDAKİ 6 ANAHTARIN HEPSİ dolu olmalı; hiçbiri boş veya tek cümle olamaz:
+1. "exec-summary" — 3–5 fazlı yürütme özeti (keşif → tasarım → üretim → lansman), her faz bir satır.
+2. "exec-discovery" — Amaç, Nasıl (adım adım), Araçlar (en az 3 somut araç), Çıktılar, Tahmini süre.
+3. "exec-design" — UX/UI veya tipe uygun tasarım: wireframe, Figma, tasarım sistemi, referans uygulamalar.
+4. "exec-build" — Platform, dil, framework, repo, mimari, CI/CD — somut stack.
+5. "exec-qa-launch" — Test, deploy, izleme, geri bildirim döngüsü.
+6. "exec-tools" — Araç envanteri: kategori → araç → amaç (en az 5 satır).
 
-export function executionPlanSchemaSnippet(): string {
-  return EXECUTION_FIELD_KEYS.map((k) => `    "${k}": ""`).join(",\n");
+KURALLAR:
+- Eksik anahtar YASAK. Yalnızca summary yazıp diğerlerini atlama.
+- Her alan en az 5 satır / 80 karakter; madde madde yaz.
+- "Kim" / rol / sorumluluk yazma.
+- Varsayımlar "Varsayım:" ile işaretlensin.
+- milestones ile uyum: ilk adımlar discovery/design.`;
+
+export function executionPlanSchemaSnippet(keys: readonly ExecutionFieldKey[] = EXECUTION_FIELD_KEYS): string {
+  return keys.map((k) => `    "${k}": ""`).join(",\n");
 }
 
 export function buildExecutionPlanPrompt(project: Project): string {
   const sd = project.sectionData ?? {};
+  const defs = executionFieldDefs(project.type);
+  const fieldGuide = defs
+    .map((d) => `- "${d.key}" (${d.label}): ${d.placeholder}`)
+    .join("\n");
+
   return (
     `Proje: ${project.title}\n` +
     `Tür: ${project.type}\n` +
@@ -159,7 +189,8 @@ export function buildExecutionPlanPrompt(project: Project): string {
     `Rakipler: ${sd["direct-competitors"] ?? ""}\n` +
     `Kilometre taşları: ${project.milestones.map((m) => m.title).join("; ")}\n` +
     `Bütçe kalemleri: ${project.budgetItems.map((b) => b.label).join("; ")}\n` +
-    `Mevcut tech notu: ${sd.tech ?? ""}`
+    `Mevcut tech notu: ${sd.tech ?? ""}\n\n` +
+    `ZORUNLU alanlar (hepsi detaylı doldurulacak):\n${fieldGuide}`
   );
 }
 
@@ -177,6 +208,7 @@ export function parseExecutionPlanJson(raw: string): Record<string, string> | nu
     for (const key of EXECUTION_FIELD_KEYS) {
       const val = sectionData[key];
       if (typeof val === "string" && val.trim()) out[key] = val.trim();
+      else if (Array.isArray(val)) out[key] = val.map(String).join("\n");
     }
     return Object.keys(out).length ? out : null;
   } catch {
@@ -188,11 +220,26 @@ export function localExecutionPlanFallback(project: Project): Record<string, str
   const type = project.type;
   const title = project.title;
   return {
-    "exec-summary": `1) Keşif — ${title} için pazar ve kullanıcı ihtiyacını doğrula.\n2) Tasarım — akış, arayüz veya deneyim taslağını netleştir.\n3) Üretim — MVP veya ilk sürümü inşa et.\n4) Lansman — test et, yayınla, geri bildirim topla.`,
-    "exec-discovery": `Amaç: Problem ve hedef kitlenin doğrulanması.\nNasıl: 5 hedef kullanıcı görüşmesi, rakip inceleme, kısa anket.\nAraçlar: Google Forms, LinkedIn, Notion.\nÇıktı: Görüşme notları + öncelik listesi.\nSüre: Varsayım: 1–2 hafta.`,
-    "exec-design": `Amaç: Kullanıcı deneyimi ve görsel dil.\nNasıl: Wireframe → mockup → prototip.\nAraçlar: Figma, referans uygulama incelemesi.\nÇıktı: Tıklanabilir prototip veya sayfa haritası.\nSüre: Varsayım: 1 hafta.`,
-    "exec-build": `Amaç: ${type === "saas" || type === "app" ? "Çalışan MVP" : "İlk teslim sürümü"}.\nNasıl: Repo kur → temel modüller → test.\nAraçlar: GitHub, Vercel/Netlify, ${type === "app" ? "Flutter veya React Native" : "React + Vite"}.\nÇıktı: Deploy edilmiş demo.\nSüre: Varsayım: 2–4 hafta.`,
-    "exec-qa-launch": `Amaç: Kalite kontrolü ve ilk kullanıcıya ulaşma.\nNasıl: Manuel test → beta kullanıcı → düzeltme → yayın.\nAraçlar: TestFlight/Play Console veya staging URL, basit analytics.\nÇıktı: Lansman + ilk metrikler.\nSüre: Varsayım: 3–5 gün.`,
-    "exec-tools": `Planlama: Notion veya Cyllog\nTasarım: Figma\nKod: GitHub + VS Code/Cursor\nDeploy: Vercel\nİletişim: Google Meet, WhatsApp`,
+    "exec-summary": `1) Keşif — ${title} için pazar ve kullanıcı ihtiyacını doğrula.\n2) Tasarım — akış, arayüz veya deneyim taslağını netleştir.\n3) Üretim — MVP veya ilk sürümü inşa et.\n4) Lansman — test et, yayınla, geri bildirim topla.\n5) Ölçüm — ilk metrikleri oku ve bir sonraki iterasyonu planla.`,
+    "exec-discovery": `Amaç: Problem ve hedef kitlenin doğrulanması.\nNasıl:\n• 5 hedef kullanıcı görüşmesi\n• Rakip ürün incelemesi (en az 3)\n• Kısa anket (10–15 soru)\nAraçlar: Google Forms, LinkedIn, Notion, benzer uygulama mağazası yorumları.\nÇıktı: Görüşme notları + öncelik listesi + varsayım haritası.\nSüre: Varsayım: 1–2 hafta.`,
+    "exec-design": `Amaç: Kullanıcı deneyimi ve görsel dil.\nNasıl:\n• Kullanıcı akışı / sayfa haritası\n• Wireframe → yüksek sadakat mockup\n• Tıklanabilir prototip\n• 2–3 kullanıcı ile hızlı test\nAraçlar: Figma, referans uygulama incelemesi, basit kullanılabilirlik notları.\nÇıktı: Onaylı prototip veya sayfa haritası + temel tasarım token’ları.\nSüre: Varsayım: 1 hafta.`,
+    "exec-build": `Amaç: ${type === "saas" || type === "app" ? "Çalışan MVP" : "İlk teslim sürümü"}.\nNasıl:\n• Repo ve ortam kurulumu\n• Temel modüller (auth, ana akış, veri modeli)\n• Staging deploy\n• Duman testi\nAraçlar: GitHub, Vercel/Netlify, ${type === "app" ? "Flutter veya React Native" : "React + Vite"}, Cursor/VS Code.\nÇıktı: Deploy edilmiş demo URL’si.\nSüre: Varsayım: 2–4 hafta.`,
+    "exec-qa-launch": `Amaç: Kalite kontrolü ve ilk kullanıcıya ulaşma.\nNasıl:\n• Manuel test senaryoları\n• Beta kullanıcı grubu (3–10 kişi)\n• Hata düzeltme turu\n• Yayın ve duyuru\nAraçlar: Staging URL, basit analytics, geri bildirim formu.\nÇıktı: Canlı sürüm + ilk metrikler + geri bildirim özeti.\nSüre: Varsayım: 3–5 gün.`,
+    "exec-tools": `Planlama: Cyllog / Notion — yol haritası ve notlar\nTasarım: Figma — UI ve prototip\nKod: GitHub + VS Code/Cursor — kaynak kontrolü\nDeploy: Vercel veya benzeri — önizleme ve prod\nAnalitik: Basit event / pageview aracı\nİletişim: Google Meet, e-posta, WhatsApp`,
   };
+}
+
+/** Eksik fazları yerel şablonla tamamla — hiçbir başlık boş kalmasın. */
+export function ensureAllExecutionFields(
+  partial: Record<string, string>,
+  project: Project
+): Record<string, string> {
+  const fallback = localExecutionPlanFallback(project);
+  const out = { ...partial };
+  for (const key of EXECUTION_FIELD_KEYS) {
+    if (!fieldIsFilled(out[key])) {
+      out[key] = fallback[key]!;
+    }
+  }
+  return out;
 }

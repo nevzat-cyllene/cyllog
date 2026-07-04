@@ -1,10 +1,14 @@
 import type { JournalEntry, Project, RoutineUnit, Settings } from "./types";
 import {
   buildExecutionPlanPrompt,
+  ensureAllExecutionFields,
+  EXECUTION_FIELD_KEYS,
   EXECUTION_PLAN_RULES,
   executionPlanSchemaSnippet,
+  isExecutionPlanComplete,
   localExecutionPlanFallback,
   mergeTechIntoExecBuild,
+  missingExecutionFields,
   parseExecutionPlanJson,
 } from "./projectExecutionPlan";
 import type { ExperimentTrigger } from "./experiments";
@@ -535,50 +539,77 @@ export async function generateExecutionPlan(
   settings: Settings,
   project: Project
 ): Promise<Partial<Project>> {
-  const prompt =
-    `${buildExecutionPlanPrompt(project)}\n\n` +
-    `Görev: Bu proje için tasarım ve uygulama planı üret. Her fazda Amaç, Nasıl, Araçlar, Çıktı, Süre olsun. Kim/rol yazma.\n` +
-    `Sadece JSON döndür:\n` +
-    `{"sectionData":{${executionPlanSchemaSnippet()}}}`;
+  const existing = project.sectionData ?? {};
+  if (isExecutionPlanComplete(existing)) {
+    return { sectionData: existing };
+  }
+
+  const finish = (partial: Record<string, string>) => ({
+    sectionData: mergeTechIntoExecBuild(
+      ensureAllExecutionFields({ ...existing, ...partial }, project)
+    ),
+  });
 
   if (!hasGrok(settings)) {
     await new Promise((r) => setTimeout(r, 300));
-    return {
-      sectionData: mergeTechIntoExecBuild({
-        ...(project.sectionData ?? {}),
-        ...localExecutionPlanFallback(project),
-      }),
-    };
+    return finish(localExecutionPlanFallback(project));
   }
+
+  const system =
+    `Sen Cyllog proje uygulama planı uzmanısın. Türkçe, somut, uygulanabilir.\n` +
+    `${EXECUTION_PLAN_RULES}\n` +
+    `Yanıt yalnızca geçerli JSON. sectionData altında tam olarak şu anahtarlar olmalı: ${EXECUTION_FIELD_KEYS.join(", ")}.`;
+
+  const fullPrompt =
+    `${buildExecutionPlanPrompt(project)}\n\n` +
+    `Görev: Bu projenin tasarım ve uygulama planının TÜM fazlarını detaylı üret.\n` +
+    `Kritik: 6 alanın HEPSİNİ doldur (exec-summary, exec-discovery, exec-design, exec-build, exec-qa-launch, exec-tools).\n` +
+    `Tek bir alanı yazıp diğerlerini atlama. Her alanda Amaç, Nasıl, Araçlar, Çıktı, Süre olsun. Kim/rol yazma.\n` +
+    `Sadece JSON döndür:\n` +
+    `{"sectionData":{\n${executionPlanSchemaSnippet()}\n}}`;
+
+  let merged: Record<string, string> = { ...existing };
 
   try {
-    const text = await askGrok(
-      settings,
-      [{ role: "user", content: prompt }],
-      {
-        maxTokens: 3500,
-        temperature: 0.4,
-        system:
-          `Sen Cyllog proje uygulama planı uzmanısın. Türkçe, somut, uygulanabilir.\n${EXECUTION_PLAN_RULES}\nSadece geçerli JSON döndür.`,
-      }
-    );
+    const text = await askGrok(settings, [{ role: "user", content: fullPrompt }], {
+      maxTokens: 4500,
+      temperature: 0.35,
+      system,
+    });
     const parsed = parseExecutionPlanJson(text);
-    if (parsed) {
-      return {
-        sectionData: mergeTechIntoExecBuild({
-          ...(project.sectionData ?? {}),
-          ...parsed,
-        }),
-      };
-    }
+    if (parsed) merged = { ...merged, ...parsed };
   } catch {
-    /* fallback */
+    /* retry / fallback below */
   }
 
-  return {
-    sectionData: mergeTechIntoExecBuild({
-      ...(project.sectionData ?? {}),
-      ...localExecutionPlanFallback(project),
-    }),
-  };
+  let stillMissing = missingExecutionFields(merged);
+  if (stillMissing.length > 0 && stillMissing.length < EXECUTION_FIELD_KEYS.length) {
+    try {
+      const retryPrompt =
+        `${buildExecutionPlanPrompt(project)}\n\n` +
+        `Önceki yanıtta şu alanlar EKSİK veya çok kısa kaldı: ${stillMissing.join(", ")}.\n` +
+        `Yalnızca bu eksik alanları detaylı doldur. Diğer alanları tekrar yazma.\n` +
+        `Her eksik alan en az 5 satır olsun.\n` +
+        `Sadece JSON:\n{"sectionData":{\n${executionPlanSchemaSnippet(stillMissing)}\n}}`;
+      const retryText = await askGrok(settings, [{ role: "user", content: retryPrompt }], {
+        maxTokens: 2500,
+        temperature: 0.3,
+        system,
+      });
+      const retryParsed = parseExecutionPlanJson(retryText);
+      if (retryParsed) {
+        for (const key of stillMissing) {
+          if (retryParsed[key]) merged[key] = retryParsed[key]!;
+        }
+      }
+    } catch {
+      /* ensureAllExecutionFields fills the rest */
+    }
+  }
+
+  if (missingExecutionFields(merged).length === EXECUTION_FIELD_KEYS.length) {
+    merged = { ...merged, ...localExecutionPlanFallback(project) };
+  }
+
+  return finish(merged);
 }

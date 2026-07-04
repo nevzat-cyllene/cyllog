@@ -4,7 +4,10 @@ export type View =
   | "project"
   | "journal"
   | "analytics"
-  | "settings";
+  | "settings"
+  | "profile";
+
+export type AppLanguage = "tr" | "en" | "ku";
 
 export type ProjectStatus =
   | "idea"
@@ -259,6 +262,7 @@ export interface Settings {
   name: string;
   avatarUrl?: string;
   theme: "dark" | "light";
+  language?: AppLanguage;
   grokApiKey: string;
   grokModel: string;
   goals: {

@@ -5,19 +5,15 @@ import {
   Download,
   FileText,
   HeartPulse,
-  LogOut,
   Shield,
   SlidersHorizontal,
   Upload,
-  User,
   X,
 } from "lucide-react";
 import { useData } from "../lib/storage";
-import { Button, Card, Field, Input, Segmented, Select, Spinner } from "../components/ui";
+import { Button, Card, Field, Input, Select, Spinner } from "../components/ui";
 import { APP_NAME, APP_TAGLINE, dedupeTrackingGoals, resolveRoutineUnit } from "../lib/content";
 import { formatRoutineValue } from "../lib/routineUnits";
-import { supabase } from "../lib/supabase";
-import { parseUserProfile, syncOAuthProfileToSettings } from "../lib/userProfile";
 import type { HealthSex, LabReport, TrackingGoal } from "../lib/types";
 import { MONTHS_TR } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
@@ -34,18 +30,6 @@ export function Settings() {
   const [exportMonth, setExportMonth] = useState(now.getMonth() + 1);
   const [exportBusy, setExportBusy] = useState<"pdf" | "word" | null>(null);
   const [labImportOpen, setLabImportOpen] = useState(false);
-  const [profile, setProfile] = useState({
-    email: "",
-    firstName: "",
-    lastName: "",
-    avatarUrl: "",
-    loading: true,
-    saving: false,
-    msg: "",
-  });
-
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -60,41 +44,6 @@ export function Settings() {
       });
     }
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const applyUser = (user: Parameters<typeof parseUserProfile>[0]) => {
-      if (cancelled) return;
-      const parsed = parseUserProfile(user);
-
-      setProfile((prev) => ({
-        ...prev,
-        email: parsed.email,
-        firstName: parsed.firstName,
-        lastName: parsed.lastName,
-        avatarUrl: parsed.avatarUrl,
-        loading: false,
-      }));
-
-      if (user) {
-        syncOAuthProfileToSettings(parsed, settingsRef.current, updateSettings);
-      }
-    };
-
-    void supabase.auth.getUser().then(({ data: { user } }) => applyUser(user));
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      applyUser(session?.user ?? null);
-    });
-
-    return () => {
-      cancelled = true;
-      subscription.unsubscribe();
-    };
-  }, [updateSettings]);
 
   const download = () => {
     const blob = new Blob([exportData()], { type: "application/json" });
@@ -151,30 +100,6 @@ export function Settings() {
     }
   };
 
-  const saveProfile = async () => {
-    const firstName = profile.firstName.trim();
-    const lastName = profile.lastName.trim();
-    setProfile((p) => ({ ...p, saving: true, msg: "" }));
-
-    const { error } = await supabase.auth.updateUser({
-      data: {
-        first_name: firstName,
-        last_name: lastName,
-      },
-    });
-
-    if (error) {
-      setProfile((p) => ({ ...p, saving: false, msg: error.message }));
-      return;
-    }
-
-    updateSettings({
-      name: [firstName, lastName].filter(Boolean).join(" "),
-      avatarUrl: profile.avatarUrl || settings.avatarUrl,
-    });
-    setProfile((p) => ({ ...p, saving: false, msg: "Profil güncellendi." }));
-  };
-
   const health = settings.health ?? { heightCm: null, weightKg: null, birthYear: null, sex: "unspecified" as HealthSex };
   const bmi = computeBmi(health);
   const latestLab = latestLabReport(settings);
@@ -195,62 +120,8 @@ export function Settings() {
         <div className="text-[12px] font-semibold uppercase tracking-[0.16em] text-faint">{APP_NAME}</div>
         <h2 className="mt-1 text-2xl font-semibold tracking-tight">{APP_TAGLINE}</h2>
         <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted">
-          Yerel kayıt, karşılaştırılabilir çizelge ve dışa taşınabilir veri. İstersen AI yorum eklenir; istemezsen sistem yalnızca kayıt ve inceleme aracı olarak kalır.
+          Sağlık, güvenlik, rutinler ve veri yedekleme. Profil ve dil için sağ üst menüyü kullan.
         </p>
-      </Card>
-
-      <Card className="p-5">
-        <SectionTitle icon={<User size={16} />} title="Profil" />
-        <div className="mb-4 flex items-center gap-4">
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-line bg-canvas2">
-            {profile.avatarUrl ? (
-              <img
-                src={profile.avatarUrl}
-                alt=""
-                className="h-full w-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="grid h-full w-full place-items-center text-faint">
-                <User size={28} strokeWidth={1.5} />
-              </div>
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="text-[13px] font-medium text-ink">
-              {[profile.firstName, profile.lastName].filter(Boolean).join(" ") || "Ad soyad"}
-            </p>
-            <p className="truncate text-[12px] text-muted">{profile.loading ? "Yükleniyor..." : profile.email}</p>
-          </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="E-posta" hint="giriş hesabı">
-            <Input value={profile.loading ? "Yükleniyor..." : profile.email} readOnly className="text-muted" />
-          </Field>
-          <Field label="Ad">
-            <Input
-              value={profile.firstName}
-              onChange={(e) => setProfile((p) => ({ ...p, firstName: e.target.value }))}
-              placeholder="Örn. Ali"
-            />
-          </Field>
-          <Field label="Soyad">
-            <Input
-              value={profile.lastName}
-              onChange={(e) => setProfile((p) => ({ ...p, lastName: e.target.value }))}
-              placeholder="Örn. Yılmaz"
-            />
-          </Field>
-          <Field label="Tema">
-            <Segmented<"dark" | "light"> value={settings.theme} onChange={(v) => updateSettings({ theme: v })} options={[{ value: "light", label: "Açık" }, { value: "dark", label: "Koyu" }]} className="w-full" />
-          </Field>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button variant="soft" size="md" onClick={saveProfile} disabled={profile.loading || profile.saving}>
-            {profile.saving ? <Spinner /> : <User size={15} />} Profili kaydet
-          </Button>
-          {profile.msg && <span className="text-[12px] text-muted">{profile.msg}</span>}
-        </div>
       </Card>
 
       <Card id="health-profile" className="p-5 scroll-mt-24">
@@ -390,18 +261,6 @@ export function Settings() {
         {importMsg && <p className="mt-3 text-[12px] text-info">{importMsg}</p>}
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onFile} />
       </Card>
-
-      <div className="border-t border-line/60 pt-4">
-        <Button
-          variant="ghost"
-          size="md"
-          className="w-full justify-center text-muted hover:text-accent2 sm:w-auto"
-          onClick={async () => { await supabase.auth.signOut(); }}
-          disabled={profile.loading}
-        >
-          <LogOut size={16} /> Çıkış yap
-        </Button>
-      </div>
 
       <p className="px-1 pb-2 text-center text-[11px] text-faint">{APP_NAME} · {APP_TAGLINE} · local-first / portable data</p>
     </div>

@@ -321,11 +321,11 @@ export function Analytics() {
       <AIPanel
         title="Haftalık inceleme"
         description={
-          inRange.length >= 3
+          inRange.length >= 7
             ? "Bu haftanın incelemesi zamanı gelince otomatik üretilir."
-            : "En az 3 günlük kayıt olunca inceleme otomatik yazılır."
+            : "En az 7 günlük kayıt olunca inceleme otomatik yazılır."
         }
-        autoRun={inRange.length >= 3 && settings.weeklyReview?.weekKey !== weekKey(today)}
+        autoRun={inRange.length >= 7 && settings.weeklyReview?.weekKey !== weekKey(today)}
         runKey={weekKey(today)}
         initialResult={
           settings.weeklyReview?.weekKey === weekKey(today)
@@ -336,7 +336,7 @@ export function Analytics() {
               }
             : null
         }
-        idleMessage="En az 3 günlük kayıt gerekli — inceleme zamanı gelince otomatik yazılır."
+        idleMessage="En az 7 günlük kayıt gerekli — inceleme zamanı gelince otomatik yazılır."
         onResult={(r) =>
           updateSettings({
             weeklyReview: {

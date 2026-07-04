@@ -5,7 +5,7 @@ import { PasswordRecovery } from "./components/PasswordRecovery";
 import { isRecoveryCallback } from "./lib/authAccounts";
 import { nextPersonalRoutineGoal } from "./lib/content";
 import { DataProvider, newEntry, useData } from "./lib/storage";
-import type { JournalEntry, Project, ProjectCreateMeta, View } from "./lib/types";
+import type { AppLanguage, JournalEntry, Project, ProjectCreateMeta, View } from "./lib/types";
 import { Sidebar, MobileNav, type NavState } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { JournalEditor } from "./components/JournalEditor";
@@ -17,6 +17,7 @@ import { ProjectDetail } from "./pages/ProjectDetail";
 import { Journal } from "./pages/Journal";
 import { Analytics } from "./pages/Analytics";
 import { Settings } from "./pages/Settings";
+import { Profile } from "./pages/Profile";
 import { cn } from "./utils/cn";
 import { CylleneTechLogo } from "./components/CylleneTechLogo";
 import { InstallAppHint } from "./components/InstallAppHint";
@@ -127,6 +128,16 @@ function Shell() {
 
   const openShare = useCallback((id: string) => setShare({ open: true, project: getProject(id) ?? null }), [getProject]);
 
+  const openAccount = useCallback(() => {
+    navigate("settings");
+    window.setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("security", "1");
+      window.history.replaceState(window.history.state, "", url.toString());
+      document.getElementById("account-security")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }, [navigate]);
+
   const titles: Record<View, string> = {
     dashboard: "Ana sayfa",
     projects: "Projeler",
@@ -134,6 +145,7 @@ function Shell() {
     journal: "Günlük",
     analytics: "İnceleme",
     settings: "Ayarlar",
+    profile: "Profil",
   };
 
   const isProjectView = nav.view === "project";
@@ -147,11 +159,17 @@ function Shell() {
           {!isProjectView && (
             <Topbar
               title={titles[nav.view]}
-              onNewProject={startProject}
-              onNewEntry={() => openEntry(getToday())}
               theme={settings.theme}
+              language={settings.language ?? "tr"}
+              userName={settings.name}
+              avatarUrl={settings.avatarUrl}
               onToggleTheme={toggleTheme}
+              onLanguageChange={(lang: AppLanguage) => updateSettings({ language: lang })}
               onHome={() => navigate("dashboard")}
+              onProfile={() => navigate("profile")}
+              onSettings={() => navigate("settings")}
+              onAccount={openAccount}
+              onSignOut={() => void supabase.auth.signOut()}
             />
           )}
 
@@ -171,6 +189,7 @@ function Shell() {
             {nav.view === "journal" && <Journal onOpenEntry={openEntry} />}
             {nav.view === "analytics" && <Analytics />}
             {nav.view === "settings" && <Settings />}
+            {nav.view === "profile" && <Profile onOpenAccount={openAccount} />}
           </div>
 
           {!isProjectView && (
