@@ -172,6 +172,8 @@ export interface TrackingGoal {
   cadence: GoalCadence;
   mode: GoalMode;
   unit?: RoutineUnit;
+  /** Custom routine display names per UI language (built-ins use i18n keys). */
+  labels?: Partial<Record<AppLanguage, string>>;
 }
 
 export type ExperimentTargetMetric = "morningEnergy" | "eveningMood" | "eveningFocus" | "dayDrift";

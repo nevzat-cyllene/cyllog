@@ -18,20 +18,21 @@ import { APP_NAME, APP_TAGLINE, dedupeTrackingGoals, resolveRoutineUnit } from "
 import { formatRoutineValue } from "../lib/routineUnits";
 import type { HealthProfile, HealthSex, LabReport, TrackingGoal } from "../lib/types";
 import { cn } from "../utils/cn";
-
-const ENABIZ_URL = "https://enabiz.gov.tr/";
-const EMPTY_HEALTH: HealthProfile = {
-  heightCm: null,
-  weightKg: null,
-  birthYear: null,
-  sex: "unspecified",
-};
 import { MONTHS_TR } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 import { AccountSecurity } from "../components/AccountSecurity";
 import { LabImport } from "../components/LabImport";
 import { computeBmi, isHealthProfileComplete, latestLabReport } from "../lib/labParse";
 import { useI18n } from "../lib/i18n/I18nContext";
+import { displayRoutineLabel } from "../lib/routineLabels";
+import { ENABIZ_LOGIN_URL } from "../lib/enabiz";
+
+const EMPTY_HEALTH: HealthProfile = {
+  heightCm: null,
+  weightKg: null,
+  birthYear: null,
+  sex: "unspecified",
+};
 
 export function Settings() {
   const { data, settings, updateSettings, exportData, importData } = useData();
@@ -238,32 +239,36 @@ export function Settings() {
             </span>
           )}
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            size="md"
-            onClick={saveHealthProfile}
-            disabled={!healthDirty && !healthSavedFlash}
-          >
-            {healthSavedFlash ? <Check size={15} /> : null}
-            {healthSavedFlash ? t("settings.healthSaved") : t("settings.saveHealth")}
-          </Button>
-          {!isHealthProfileComplete({ ...settings, health: healthDraft }) && (
-            <span className="text-[12px] text-faint">{t("settings.profileIncomplete")}</span>
-          )}
-        </div>
+        {(healthDirty || healthSavedFlash) && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 animate-rise">
+            <Button variant="primary" size="md" onClick={saveHealthProfile}>
+              {healthSavedFlash ? <Check size={15} /> : null}
+              {healthSavedFlash ? t("settings.healthSaved") : t("settings.saveHealth")}
+            </Button>
+            {healthDirty && (
+              <span className="text-[12px] text-faint">{t("settings.unsavedChanges")}</span>
+            )}
+          </div>
+        )}
+        {!healthDirty && !healthSavedFlash && !isHealthProfileComplete({ ...settings, health: healthDraft }) && (
+          <p className="mt-3 text-[12px] text-faint">{t("settings.profileIncomplete")}</p>
+        )}
 
         <div className="mt-6 border-t border-line/60 pt-5">
           <div className="text-[13px] font-semibold text-ink">{t("settings.enabizTitle")}</div>
           <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{t("settings.enabizGuide")}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              size="md"
-              onClick={() => window.open(ENABIZ_URL, "_blank", "noopener,noreferrer")}
+            <a
+              href={ENABIZ_LOGIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(
+                "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-line2 px-4 text-sm font-medium text-ink",
+                "transition-all duration-150 hover:border-accent/40 hover:bg-panel2/80 hover:-translate-y-[1px]"
+              )}
             >
               <ExternalLink size={15} /> {t("settings.enabizOpen")}
-            </Button>
+            </a>
             <Button variant="primary" size="md" onClick={() => setLabImportOpen(true)}>
               <Upload size={15} /> {t("settings.uploadLab")}
             </Button>
@@ -347,13 +352,17 @@ export function Settings() {
 }
 
 function GoalChip({ goal, onRemove }: { goal: TrackingGoal; onRemove: () => void }) {
-  const unitLabel = goal.unit === "minutes" ? "dk" : "puan";
+  const { t, language } = useI18n();
+  const unitLabel = goal.unit === "minutes" ? t("unit.min") : t("unit.score");
+  const name = displayRoutineLabel(goal.label, language, t, [goal]);
   return (
     <div className="inline-flex items-center gap-2 rounded-full border border-line bg-panel2 px-3 py-1.5 text-[12px]">
-      <span className="font-medium text-ink">{goal.label}</span>
+      <span className="font-medium text-ink">{name}</span>
       <span className="text-faint">· {unitLabel}</span>
       {goal.target && goal.target !== "günlük takip" && <span className="text-faint">· {goal.target}</span>}
-      <button onClick={onRemove} className="text-faint hover:text-accent2" aria-label="Rutini kaldır"><X size={12} /></button>
+      <button onClick={onRemove} className="text-faint hover:text-accent2" aria-label={t("journal.removeRoutine")}>
+        <X size={12} />
+      </button>
     </div>
   );
 }

@@ -190,7 +190,12 @@ export function dedupeTrackingGoals(goals: TrackingGoal[]): TrackingGoal[] {
 }
 
 /** Günlükte manuel yazılan rutin hesaba kaydedilir; zaten varsa tekrar eklenmez. */
-export function nextPersonalRoutineGoal(settings: Settings, label: string, unit?: RoutineUnit): TrackingGoal | null {
+export function nextPersonalRoutineGoal(
+  settings: Settings,
+  label: string,
+  unit?: RoutineUnit,
+  labels?: TrackingGoal["labels"]
+): TrackingGoal | null {
   const clean = label.trim();
   if (!clean) return null;
   const lower = clean.toLowerCase();
@@ -202,6 +207,7 @@ export function nextPersonalRoutineGoal(settings: Settings, label: string, unit?
     cadence: "day",
     mode: "maintain",
     unit: resolveRoutineUnit(clean, unit),
+    ...(labels && Object.keys(labels).length ? { labels } : {}),
   };
 }
 

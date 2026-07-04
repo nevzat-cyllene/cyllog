@@ -22,11 +22,13 @@ async function readDocx(file: File): Promise<string> {
 
 async function readPdf(file: File): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
-  const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  // vite-plugin-singlefile breaks `?url` worker assets; pin CDN worker to package version.
+  const version = (pdfjs as { version?: string }).version || "4.10.38";
+  pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${version}/build/pdf.worker.min.mjs`;
 
   const buffer = await file.arrayBuffer();
-  const doc = await pdfjs.getDocument({ data: buffer }).promise;
+  const data = new Uint8Array(buffer);
+  const doc = await pdfjs.getDocument({ data }).promise;
   const parts: string[] = [];
 
   for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
@@ -40,7 +42,11 @@ async function readPdf(file: File): Promise<string> {
   }
 
   const text = parts.join("\n\n").trim();
-  if (!text) throw new Error("PDF dosyasından metin çıkarılamadı (taranmış görüntü olabilir).");
+  if (!text) {
+    throw new Error(
+      "PDF dosyasından metin çıkarılamadı (taranmış görüntü olabilir). e-Nabız'dan metin tabanlı PDF indir veya Manuel giriş kullan."
+    );
+  }
   return text;
 }
 

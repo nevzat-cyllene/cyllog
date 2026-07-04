@@ -21,11 +21,10 @@ import {
 } from "../lib/labParse";
 import { dateKey } from "../lib/date";
 import { cn } from "../utils/cn";
+import { ENABIZ_LOGIN_URL } from "../lib/enabiz";
 
 type Tab = "guide" | "upload" | "manual";
 type Phase = "idle" | "reading" | "parsing" | "done" | "saved";
-
-const ENABIZ_URL = "https://enabiz.gov.tr";
 
 function bandTone(band: ReturnType<typeof evaluateBand>): string {
   if (band === "low" || band === "high") return "text-red-400";
@@ -56,7 +55,7 @@ export function LabImport({
   onSave: (report: LabReport) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState<Tab>("guide");
+  const [tab, setTab] = useState<Tab>("upload");
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -84,7 +83,7 @@ export function LabImport({
 
   const close = () => {
     resetDraft();
-    setTab("guide");
+    setTab("upload");
     onClose();
   };
 
@@ -234,12 +233,17 @@ export function LabImport({
               </li>
             </ol>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Button
-                variant="primary"
-                onClick={() => window.open(ENABIZ_URL, "_blank", "noopener,noreferrer")}
+              <a
+                href={ENABIZ_LOGIN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  "inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium",
+                  "grad-accent text-slate-950 shadow-glow hover:brightness-105"
+                )}
               >
-                <ExternalLink size={16} /> e-Nabız&apos;ı aç
-              </Button>
+                <ExternalLink size={16} /> e-Nabız giriş sayfası
+              </a>
               <Button variant="soft" onClick={() => setTab("upload")}>
                 <Upload size={16} /> PDF yüklemeye geç
               </Button>
@@ -452,7 +456,11 @@ export function LabImport({
           </div>
         )}
 
-        {error && <p className="mt-3 text-[12px] text-accent2">{error}</p>}
+        {error && (
+          <div className="mt-3 rounded-xl border border-accent2/25 bg-accent2/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-accent2">
+            {error}
+          </div>
+        )}
       </div>
     </Modal>
   );

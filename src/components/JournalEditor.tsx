@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Clock, Moon, Plus, Trash2, X } from "lucide-react";
 import type { JournalEntry, RoutineMetric, RoutineUnit, Settings } from "../lib/types";
 import { Button, Field, Input, Modal, Select, Slider, Textarea } from "./ui";
-import { ENERGY_SCALE, MOOD_SCALE, ROUTINE_PRESETS, presetUnitForLabel, resolveRoutineUnit, routineAccent } from "../lib/content";
+import { ROUTINE_PRESETS, presetUnitForLabel, resolveRoutineUnit, routineAccent } from "../lib/content";
 import { estimateSleep, formatLong, relativeDay } from "../lib/date";
 import { namedRoutineValue } from "../lib/insights";
 import { clampRoutineValue, formatRoutineValue, routineSliderConfig } from "../lib/routineUnits";
@@ -14,14 +14,36 @@ import {
 } from "../lib/journalCheckIns";
 import { cn } from "../utils/cn";
 import { useI18n } from "../lib/i18n/I18nContext";
+import type { MessageKey } from "../lib/i18n/messages";
+import { displayRoutineLabel } from "../lib/routineLabels";
 
-const FOCUS_SCALE = [
-  { value: 1, emoji: "🌫️", label: "Dağınık" },
-  { value: 2, emoji: "↔️", label: "Zor" },
-  { value: 3, emoji: "🙂", label: "Orta" },
-  { value: 4, emoji: "🎯", label: "Net" },
-  { value: 5, emoji: "🧲", label: "Akış" },
-];
+function useScale(prefix: "mood" | "energy" | "focus") {
+  const { t } = useI18n();
+  const mood = [
+    { value: 1, emoji: "🫥", label: t("scale.mood1") },
+    { value: 2, emoji: "😕", label: t("scale.mood2") },
+    { value: 3, emoji: "😐", label: t("scale.mood3") },
+    { value: 4, emoji: "🙂", label: t("scale.mood4") },
+    { value: 5, emoji: "🧠", label: t("scale.mood5") },
+  ];
+  const energy = [
+    { value: 1, emoji: "🔋", label: t("scale.energy1") },
+    { value: 2, emoji: "😮‍💨", label: t("scale.energy2") },
+    { value: 3, emoji: "😌", label: t("scale.energy3") },
+    { value: 4, emoji: "⚙️", label: t("scale.energy4") },
+    { value: 5, emoji: "⚡", label: t("scale.energy5") },
+  ];
+  const focus = [
+    { value: 1, emoji: "🌫️", label: t("scale.focus1") },
+    { value: 2, emoji: "↔️", label: t("scale.focus2") },
+    { value: 3, emoji: "🙂", label: t("scale.focus3") },
+    { value: 4, emoji: "🎯", label: t("scale.focus4") },
+    { value: 5, emoji: "🧲", label: t("scale.focus5") },
+  ];
+  if (prefix === "mood") return mood;
+  if (prefix === "energy") return energy;
+  return focus;
+}
 
 function ScalePicker({
   scale,
@@ -41,7 +63,9 @@ function ScalePicker({
           title={s.label}
           className={cn(
             "flex flex-1 flex-col items-center gap-1 rounded-[20px] border py-2.5 transition-all duration-200 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[0.985]",
-            value === s.value ? "border-accent/55 bg-accent/12 shadow-[0_14px_44px_-28px_rgba(96,165,250,.55)] ring-1 ring-accent/20" : "border-line bg-canvas2 hover:border-accent/22 hover:bg-panel2/75"
+            value === s.value
+              ? "border-accent/55 bg-accent/12 shadow-[0_14px_44px_-28px_rgba(96,165,250,.55)] ring-1 ring-accent/20"
+              : "border-line bg-canvas2 hover:border-accent/22 hover:bg-panel2/75"
           )}
         >
           <span className="text-lg">{s.emoji}</span>
@@ -65,11 +89,13 @@ function RoutineValueBadge({
   accent: string;
   onChange: (v: number) => void;
 }) {
+  const { t } = useI18n();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value));
   const inputRef = useRef<HTMLInputElement>(null);
   const config = routineSliderConfig(label, unit);
   const isMinutes = unit === "minutes";
+  const unitLabels = { min: t("unit.min"), hour: t("unit.hour"), hourShort: t("unit.hourShort") };
 
   useEffect(() => {
     if (editing) inputRef.current?.focus();
@@ -103,7 +129,7 @@ function RoutineValueBadge({
           }
         }}
         className="w-[4.5rem] rounded-full border border-accent/40 bg-panel2 px-2 py-0.5 text-center text-[12px] font-semibold text-ink outline-none ring-1 ring-accent/25"
-        aria-label={isMinutes ? "Dakika gir" : "Puan gir"}
+        aria-label={isMinutes ? t("journal.enterMinutes") : t("journal.enterScore")}
       />
     );
   }
@@ -117,15 +143,16 @@ function RoutineValueBadge({
       }}
       className="rounded-full border border-line bg-panel2 px-2 py-0.5 text-[12px] font-semibold transition-colors hover:border-accent/35 hover:bg-panel"
       style={{ color: accent }}
-      title="Net değer girmek için tıkla"
+      title={t("journal.tapExact")}
     >
-      {formatRoutineValue(value, unit)}
+      {formatRoutineValue(value, unit, unitLabels)}
     </button>
   );
 }
 
 function RoutineSlider({
   label,
+  displayLabel,
   value,
   index,
   unit = "score",
@@ -133,26 +160,32 @@ function RoutineSlider({
   onRemove,
 }: {
   label: string;
+  displayLabel: string;
   value: number;
   index: number;
   unit?: RoutineUnit;
   onChange: (v: number) => void;
   onRemove?: () => void;
 }) {
+  const { t } = useI18n();
   const accent = routineAccent(index);
   const resolved = resolveRoutineUnit(label, unit);
-  const { min, max, step, hint } = routineSliderConfig(label, resolved);
+  const { min, max, step, hintKey } = routineSliderConfig(label, resolved);
   return (
     <div className="rounded-2xl border border-line bg-canvas2/55 p-3.5 shadow-soft">
       <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
         <div className="min-w-0">
-          <div className="truncate font-medium text-ink">{label}</div>
-          <div className="text-[11px] text-faint">{hint}</div>
+          <div className="truncate font-medium text-ink">{displayLabel}</div>
+          <div className="text-[11px] text-faint">{t(hintKey)}</div>
         </div>
         <div className="flex items-center gap-2">
           <RoutineValueBadge label={label} value={value} unit={resolved} accent={accent} onChange={onChange} />
           {onRemove && (
-            <button onClick={onRemove} className="rounded-lg p-1 text-faint transition-colors hover:bg-panel2 hover:text-accent2" aria-label="Rutini kaldır">
+            <button
+              onClick={onRemove}
+              className="rounded-lg p-1 text-faint transition-colors hover:bg-panel2 hover:text-accent2"
+              aria-label={t("journal.removeRoutine")}
+            >
               <X size={14} />
             </button>
           )}
@@ -182,6 +215,7 @@ export function JournalEditor({
   onSave,
   onDelete,
   onPersistRoutine,
+  onBackfillRoutineLabels,
 }: {
   open: boolean;
   entry: JournalEntry | null;
@@ -189,12 +223,17 @@ export function JournalEditor({
   onClose: () => void;
   onSave: (e: JournalEntry) => void;
   onDelete: (id: string) => void;
-  onPersistRoutine?: (label: string, unit?: RoutineUnit) => void;
+  onPersistRoutine?: (label: string, unit?: RoutineUnit) => void | Promise<void>;
+  onBackfillRoutineLabels?: () => void;
 }) {
-  const { language } = useI18n();
+  const { t, language } = useI18n();
+  const moodScale = useScale("mood");
+  const energyScale = useScale("energy");
+  const focusScale = useScale("focus");
   const [draft, setDraft] = useState<JournalEntry | null>(entry);
   const [presetToAdd, setPresetToAdd] = useState("");
   const [customRoutine, setCustomRoutine] = useState("");
+  const [persisting, setPersisting] = useState(false);
 
   useEffect(() => {
     if (!entry) {
@@ -202,7 +241,6 @@ export function JournalEditor({
       setCustomRoutine("");
       return;
     }
-    // Eski kayıtlarda aynı etiket iki kez gelebilir; açılışta tekilleştir.
     const seen = new Set<string>();
     const routines = entry.routines.filter((r) => {
       const key = r.label.trim().toLowerCase();
@@ -214,7 +252,14 @@ export function JournalEditor({
     setCustomRoutine("");
   }, [entry, open]);
 
-  const routineNames = useMemo(() => new Set((draft?.routines ?? []).map((r) => r.label.toLowerCase())), [draft]);
+  useEffect(() => {
+    if (open) onBackfillRoutineLabels?.();
+  }, [open, onBackfillRoutineLabels]);
+
+  const routineNames = useMemo(
+    () => new Set((draft?.routines ?? []).map((r) => r.label.toLowerCase())),
+    [draft]
+  );
 
   const presetOptions = useMemo(() => {
     const goals = settings.trackingGoals.map((g) => g.label);
@@ -225,28 +270,38 @@ export function JournalEditor({
   useEffect(() => {
     if (presetOptions.length > 0) {
       if (!presetOptions.includes(presetToAdd)) {
-        setPresetToAdd(presetOptions[0]);
+        setPresetToAdd(presetOptions[0]!);
       }
     } else {
       setPresetToAdd("");
     }
   }, [presetOptions, presetToAdd]);
 
+  const labelFor = (label: string) =>
+    displayRoutineLabel(label, language, t, settings.trackingGoals);
+
   if (!draft) return null;
 
-  const set = <K extends keyof JournalEntry>(k: K, v: JournalEntry[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
+  const set = <K extends keyof JournalEntry>(k: K, v: JournalEntry[K]) =>
+    setDraft((d) => (d ? { ...d, [k]: v } : d));
 
   const sleep = estimateSleep(draft.bedtime, draft.wakeTime);
   const sleepGoal = settings.goals.sleep;
   const sleepBadge = sleep == null ? null : sleep >= sleepGoal ? "good" : sleep >= sleepGoal - 1 ? "warn" : "low";
 
   const setRoutineValue = (id: string, value: number) => {
-    set("routines", draft.routines.map((r) => (r.id === id ? { ...r, value } : r)));
+    set(
+      "routines",
+      draft.routines.map((r) => (r.id === id ? { ...r, value } : r))
+    );
   };
   const removeRoutine = (id: string) => {
-    set("routines", draft.routines.filter((r) => r.id !== id));
+    set(
+      "routines",
+      draft.routines.filter((r) => r.id !== id)
+    );
   };
-  const addRoutine = (label: string, persist = false, unit?: RoutineUnit) => {
+  const addRoutine = async (label: string, persist = false, unit?: RoutineUnit) => {
     const clean = label.trim();
     if (!clean) return;
     const lower = clean.toLowerCase();
@@ -257,8 +312,14 @@ export function JournalEditor({
       if (d.routines.some((r) => r.label.trim().toLowerCase() === lower)) return d;
       return { ...d, routines: [...d.routines, makeMetric(clean, resolved)] };
     });
-    // Hesaba yazma ayrı katmanda; aynı etiket varsa tekrar eklenmez.
-    if (persist) onPersistRoutine?.(clean, resolved);
+    if (persist && onPersistRoutine) {
+      setPersisting(true);
+      try {
+        await onPersistRoutine(clean, resolved);
+      } finally {
+        setPersisting(false);
+      }
+    }
   };
 
   const morning = getMorningMetrics(draft);
@@ -269,9 +330,9 @@ export function JournalEditor({
   };
 
   const save = () => {
-    const sports = namedRoutineValue(draft, ["spor", "hareket", "yürüyüş", "egzersiz"]);
-    const nutrition = namedRoutineValue(draft, ["beslen", "diyet", "su"]);
-    const diction = namedRoutineValue(draft, ["diksiyon", "pratik"]);
+    const sports = namedRoutineValue(draft, ["spor", "hareket", "yürüyüş", "egzersiz", "sport", "walk"]);
+    const nutrition = namedRoutineValue(draft, ["beslen", "diyet", "su", "nutrition", "diet"]);
+    const diction = namedRoutineValue(draft, ["diksiyon", "pratik", "language"]);
     const tangible = draft.wins.trim().length > 0 ? true : draft.tangibleOutput;
     onSave(
       syncLegacyMentalFields({
@@ -292,79 +353,105 @@ export function JournalEditor({
       <div className="max-h-[88vh] overflow-y-auto px-5 pb-5 pt-6 sm:px-7">
         <div className="mb-1 flex items-center gap-2">
           <Moon size={18} className="text-accent" />
-          <h2 className="text-lg font-semibold">Günlük kaydı</h2>
+          <h2 className="text-lg font-semibold">{t("journal.entryTitle")}</h2>
         </div>
         <p className="mb-6 text-[13px] text-faint">
           {relativeDay(draft.date, language)} · {formatLong(draft.date, language)}
         </p>
 
-        <Section title="Uyku" hint="dünün gecesi">
+        <Section title={t("journal.sleepSection")} hint={t("journal.sleepHint")}>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Yatış">
+            <Field label={t("journal.bedtime")}>
               <Input type="time" value={draft.bedtime} onChange={(e) => set("bedtime", e.target.value)} />
             </Field>
-            <Field label="Kalkış">
+            <Field label={t("journal.wakeTime")}>
               <Input type="time" value={draft.wakeTime} onChange={(e) => set("wakeTime", e.target.value)} />
             </Field>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <ClockButtons onPick={(b, w) => { set("bedtime", b); set("wakeTime", w); }} />
             {sleep != null && (
-              <span className={cn("rounded-full px-2.5 py-1 text-[12px] font-medium", sleepBadge === "good" && "bg-good/15 text-good", sleepBadge === "warn" && "bg-warn/15 text-warn", sleepBadge === "low" && "bg-accent2/15 text-accent2")}>
-                ~{sleep} saat
+              <span
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-[12px] font-medium",
+                  sleepBadge === "good" && "bg-good/15 text-good",
+                  sleepBadge === "warn" && "bg-warn/15 text-warn",
+                  sleepBadge === "low" && "bg-accent2/15 text-accent2"
+                )}
+              >
+                ~{sleep} {t("unit.hour")}
               </span>
             )}
           </div>
           <div className="mt-4">
-            <RoutineSlider label="Uyku kalitesi" value={draft.sleepQuality ?? 5} index={0} onChange={(v) => set("sleepQuality", v)} />
+            <RoutineSlider
+              label="Uyku kalitesi"
+              displayLabel={t("routine.sleepQuality")}
+              value={draft.sleepQuality ?? 5}
+              index={0}
+              onChange={(v) => set("sleepQuality", v)}
+            />
           </div>
-          <Field label="Uyku değerlendirmesi" className="mt-3">
-            <Textarea placeholder="Uyku bölündü mü, akşam rutini nasıldı, sabah nasıl kalktın…" value={draft.sleepNote} onChange={(e) => set("sleepNote", e.target.value)} />
+          <Field label={t("journal.sleepNote")} className="mt-3">
+            <Textarea
+              placeholder={t("journal.sleepNotePh")}
+              value={draft.sleepNote}
+              onChange={(e) => set("sleepNote", e.target.value)}
+            />
           </Field>
         </Section>
 
-        <Section title="Sabah kotası" hint="uyandıktan sonra">
-          <p className="mb-3 text-[12px] leading-relaxed text-faint">
-            Dün gece uykusunun bugünkü bedelini ölçer. Sabah kaydedip çıkabilirsin; gün sonu kotasını akşam tamamlarsın.
-          </p>
+        <Section title={t("journal.morningQuota")} hint={t("journal.morningQuotaHint")}>
+          <p className="mb-3 text-[12px] leading-relaxed text-faint">{t("journal.morningQuotaText")}</p>
           <div className="space-y-4">
             <div>
-              <p className="mb-2 text-[13px] text-muted">Ruh hali</p>
-              <ScalePicker scale={MOOD_SCALE} value={morning.mood} onChange={(v) => patchSlot("morning", { mood: v })} />
+              <p className="mb-2 text-[13px] text-muted">{t("journal.mood")}</p>
+              <ScalePicker scale={moodScale} value={morning.mood} onChange={(v) => patchSlot("morning", { mood: v })} />
             </div>
             <div>
-              <p className="mb-2 text-[13px] text-muted">Enerji</p>
-              <ScalePicker scale={ENERGY_SCALE} value={morning.energy} onChange={(v) => patchSlot("morning", { energy: v })} />
+              <p className="mb-2 text-[13px] text-muted">{t("journal.energy")}</p>
+              <ScalePicker
+                scale={energyScale}
+                value={morning.energy}
+                onChange={(v) => patchSlot("morning", { energy: v })}
+              />
             </div>
           </div>
         </Section>
 
-        <Section title="Gün sonu kotası" hint="bugünü kapatırken">
-          <p className="mb-3 text-[12px] leading-relaxed text-faint">
-            Gün içi yürütme ve toparlanmayı ölçer. Rutinler ve notlar bu kotaya bağlıdır.
-          </p>
+        <Section title={t("journal.eveningQuota")} hint={t("journal.eveningQuotaHint")}>
+          <p className="mb-3 text-[12px] leading-relaxed text-faint">{t("journal.eveningQuotaText")}</p>
           <div className="space-y-4">
             <div>
-              <p className="mb-2 text-[13px] text-muted">Ruh hali</p>
-              <ScalePicker scale={MOOD_SCALE} value={evening.mood} onChange={(v) => patchSlot("evening", { mood: v })} />
+              <p className="mb-2 text-[13px] text-muted">{t("journal.mood")}</p>
+              <ScalePicker scale={moodScale} value={evening.mood} onChange={(v) => patchSlot("evening", { mood: v })} />
             </div>
             <div>
-              <p className="mb-2 text-[13px] text-muted">Enerji</p>
-              <ScalePicker scale={ENERGY_SCALE} value={evening.energy} onChange={(v) => patchSlot("evening", { energy: v })} />
+              <p className="mb-2 text-[13px] text-muted">{t("journal.energy")}</p>
+              <ScalePicker
+                scale={energyScale}
+                value={evening.energy}
+                onChange={(v) => patchSlot("evening", { energy: v })}
+              />
             </div>
             <div>
-              <p className="mb-2 text-[13px] text-muted">Odak</p>
-              <ScalePicker scale={FOCUS_SCALE} value={evening.focus ?? null} onChange={(v) => patchSlot("evening", { focus: v })} />
+              <p className="mb-2 text-[13px] text-muted">{t("journal.focus")}</p>
+              <ScalePicker
+                scale={focusScale}
+                value={evening.focus ?? null}
+                onChange={(v) => patchSlot("evening", { focus: v })}
+              />
             </div>
           </div>
         </Section>
 
-        <Section title="Rutinler" hint="gün sonu · puan veya süre">
+        <Section title={t("journal.routinesSection")} hint={t("journal.routinesHint")}>
           <div className="space-y-3.5">
             {draft.routines.map((routine, index) => (
               <RoutineSlider
                 key={routine.id}
                 label={routine.label}
+                displayLabel={labelFor(routine.label)}
                 value={routine.value ?? (routine.unit === "minutes" ? 30 : 4)}
                 unit={resolveRoutineUnit(routine.label, routine.unit)}
                 index={index}
@@ -375,19 +462,34 @@ export function JournalEditor({
           </div>
 
           <div className="mt-4 rounded-2xl border border-dashed border-line2 bg-canvas2/35 p-3.5">
-            <p className="mb-2 text-[11px] text-faint">
-              İkisi de listeye rutin ekler; fark kalıcılıkta. Üstteki hazır listeden ekleme yalnızca bugüne yazılır. Alttaki kendi rutinin bugüne eklenir ve hesabına kaydedilir (sonraki günlerde de gelir).
-            </p>
-            <p className="mb-1.5 text-[11px] font-medium text-muted">Hazır listeden (yalnızca bugün)</p>
+            <p className="mb-2 text-[11px] text-faint">{t("journal.routineAddHelp")}</p>
+            <p className="mb-1.5 text-[11px] font-medium text-muted">{t("journal.presetToday")}</p>
             <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-              <Select value={presetToAdd} onChange={(e) => setPresetToAdd(e.target.value)} aria-label="Önerilen rutinler">
-                {presetOptions.length ? presetOptions.map((p) => <option key={p} value={p}>{p}</option>) : <option>Tüm rutinler eklendi</option>}
+              <Select
+                value={presetToAdd}
+                onChange={(e) => setPresetToAdd(e.target.value)}
+                aria-label={t("journal.presetToday")}
+              >
+                {presetOptions.length ? (
+                  presetOptions.map((p) => (
+                    <option key={p} value={p}>
+                      {labelFor(p)}
+                    </option>
+                  ))
+                ) : (
+                  <option>{t("journal.allRoutinesAdded")}</option>
+                )}
               </Select>
-              <Button variant="outline" size="md" onClick={() => addRoutine(presetToAdd, false, presetUnitForLabel(presetToAdd))} disabled={!presetOptions.length}>
-                <Plus size={15} /> Bugüne ekle
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => void addRoutine(presetToAdd, false, presetUnitForLabel(presetToAdd))}
+                disabled={!presetOptions.length}
+              >
+                <Plus size={15} /> {t("journal.addToday")}
               </Button>
             </div>
-            <p className="mb-1.5 mt-3 text-[11px] font-medium text-muted">Yeni rutin (hesaba kaydet)</p>
+            <p className="mb-1.5 mt-3 text-[11px] font-medium text-muted">{t("journal.newRoutineAccount")}</p>
             <div className="flex gap-2">
               <Input
                 value={customRoutine}
@@ -395,47 +497,70 @@ export function JournalEditor({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    addRoutine(customRoutine, true);
-                    setCustomRoutine("");
+                    void addRoutine(customRoutine, true).then(() => setCustomRoutine(""));
                   }
                 }}
-                placeholder="Örn. aile akraba maruziyeti"
+                placeholder={t("journal.customRoutinePh")}
               />
               <Button
                 variant="soft"
                 size="md"
+                disabled={persisting || !customRoutine.trim()}
                 onClick={() => {
-                  addRoutine(customRoutine, true);
-                  setCustomRoutine("");
+                  void addRoutine(customRoutine, true).then(() => setCustomRoutine(""));
                 }}
               >
-                <Plus size={15} /> Hesaba ekle
+                <Plus size={15} /> {t("journal.addToAccount")}
               </Button>
             </div>
           </div>
         </Section>
 
-        <Section title="Notlar" hint="gün sonu">
+        <Section title={t("journal.notesSection")} hint={t("journal.notesHint")}>
           <div className="space-y-3">
-            <Field label="Somut çıktı" hint="kısa">
-              <Textarea placeholder="Bugün ele aldığım görünür 1–3 çıktı…" value={draft.wins} onChange={(e) => set("wins", e.target.value)} className="min-h-[56px]" />
+            <Field label={t("journal.wins")} hint={t("journal.winsHint")}>
+              <Textarea
+                placeholder={t("journal.winsPh")}
+                value={draft.wins}
+                onChange={(e) => set("wins", e.target.value)}
+                className="min-h-[56px]"
+              />
             </Field>
-            <Field label="Değerlendirme" hint="ne yaptım, ne oldu?">
-              <Textarea placeholder="Bugün ne yaptım, zihnim nasıldı, sistem nerede sürtündü, çıktı ile efor uyumlu muydu…" value={draft.comment} onChange={(e) => set("comment", e.target.value)} />
+            <Field label={t("journal.review")} hint={t("journal.reviewHint")}>
+              <Textarea
+                placeholder={t("journal.reviewPh")}
+                value={draft.comment}
+                onChange={(e) => set("comment", e.target.value)}
+              />
             </Field>
-            <Field label="Yarın için plan" hint="net & ölçülebilir">
-              <Textarea placeholder="İlk hareket ne, en önemli teslim nedir, ilk 25 dakikada ne bitecek…" value={draft.nextDay} onChange={(e) => set("nextDay", e.target.value)} />
+            <Field label={t("journal.nextDay")} hint={t("journal.nextDayHint")}>
+              <Textarea
+                placeholder={t("journal.nextDayPh")}
+                value={draft.nextDay}
+                onChange={(e) => set("nextDay", e.target.value)}
+              />
             </Field>
           </div>
         </Section>
 
         <div className="mt-6 flex items-center gap-2 border-t border-line pt-4">
-          <Button variant="danger" size="md" onClick={() => { onDelete(draft.id); onClose(); }}>
-            <Trash2 size={16} /> Sil
+          <Button
+            variant="danger"
+            size="md"
+            onClick={() => {
+              onDelete(draft.id);
+              onClose();
+            }}
+          >
+            <Trash2 size={16} /> {t("common.delete")}
           </Button>
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="ghost" size="md" onClick={onClose}><X size={16} /> Kapat</Button>
-            <Button variant="primary" size="md" onClick={save}><Check size={16} /> Kaydet</Button>
+            <Button variant="ghost" size="md" onClick={onClose}>
+              <X size={16} /> {t("common.close")}
+            </Button>
+            <Button variant="primary" size="md" onClick={save}>
+              <Check size={16} /> {t("common.save")}
+            </Button>
           </div>
         </div>
       </div>
@@ -456,19 +581,23 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 function ClockButtons({ onPick }: { onPick: (bed: string, wake: string) => void }) {
-  const presets = [
-    { label: "Erken", bed: "23:00", wake: "05:00" },
-    { label: "Normal", bed: "00:00", wake: "07:00" },
-    { label: "Geç", bed: "01:30", wake: "08:30" },
+  const { t } = useI18n();
+  const presets: { labelKey: MessageKey; bed: string; wake: string }[] = [
+    { labelKey: "journal.sleepEarly", bed: "23:00", wake: "05:00" },
+    { labelKey: "journal.sleepNormal", bed: "00:00", wake: "07:00" },
+    { labelKey: "journal.sleepLate", bed: "01:30", wake: "08:30" },
   ];
   return (
     <>
       {presets.map((p) => (
-        <button key={p.label} onClick={() => onPick(p.bed, p.wake)} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel2 px-2.5 py-1 text-[12px] text-muted hover:text-ink">
-          <Clock size={12} /> {p.label}
+        <button
+          key={p.labelKey}
+          onClick={() => onPick(p.bed, p.wake)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel2 px-2.5 py-1 text-[12px] text-muted hover:text-ink"
+        >
+          <Clock size={12} /> {t(p.labelKey)}
         </button>
       ))}
     </>
   );
 }
-

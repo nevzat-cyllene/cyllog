@@ -4,8 +4,9 @@ import { Auth } from "./components/Auth";
 import { PasswordRecovery } from "./components/PasswordRecovery";
 import { isRecoveryCallback } from "./lib/authAccounts";
 import { nextPersonalRoutineGoal } from "./lib/content";
+import { backfillRoutineGoalLabels, translateRoutineLabels } from "./lib/routineLabels";
 import { DataProvider, newEntry, useData } from "./lib/storage";
-import type { AppLanguage, JournalEntry, Project, ProjectCreateMeta, View } from "./lib/types";
+import type { AppLanguage, JournalEntry, Project, ProjectCreateMeta, RoutineUnit, View } from "./lib/types";
 import { Sidebar, MobileNav, type NavState } from "./components/Sidebar";
 import { Topbar } from "./components/Topbar";
 import { JournalEditor } from "./components/JournalEditor";
@@ -147,6 +148,25 @@ function Shell() {
     }, 80);
   }, [navigate]);
 
+  const persistRoutine = useCallback(
+    async (label: string, unit?: RoutineUnit) => {
+      const labels = await translateRoutineLabels(settings, label, language);
+      updateSettings((prev) => {
+        const goal = nextPersonalRoutineGoal(prev, label, unit, labels);
+        if (!goal) return {};
+        return { trackingGoals: [...prev.trackingGoals, goal] };
+      });
+    },
+    [settings, language, updateSettings]
+  );
+
+  const backfillRoutines = useCallback(() => {
+    void (async () => {
+      const next = await backfillRoutineGoalLabels(settings, language);
+      if (next) updateSettings({ trackingGoals: next });
+    })();
+  }, [settings, language, updateSettings]);
+
   const titles: Record<View, string> = {
     dashboard: t("nav.home"),
     projects: t("nav.projects"),
@@ -236,13 +256,8 @@ function Shell() {
         onClose={() => setEditor((e) => ({ ...e, open: false }))}
         onSave={(entry) => upsertEntry(entry)}
         onDelete={(id) => deleteEntry(id)}
-        onPersistRoutine={(label, unit) => {
-          updateSettings((prev) => {
-            const goal = nextPersonalRoutineGoal(prev, label, unit);
-            if (!goal) return {};
-            return { trackingGoals: [...prev.trackingGoals, goal] };
-          });
-        }}
+        onPersistRoutine={persistRoutine}
+        onBackfillRoutineLabels={backfillRoutines}
       />
 
       <ShareModal open={share.open} project={share.project} onClose={() => setShare((s) => ({ ...s, open: false }))} />

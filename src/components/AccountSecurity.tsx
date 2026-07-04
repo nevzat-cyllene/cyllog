@@ -24,7 +24,9 @@ export function AccountSecurity() {
   const [confirm, setConfirm] = useState("");
   const [saving, setSaving] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<{ kind: "plain"; text: string } | { kind: "reset"; email: string } | null>(
+    null
+  );
   const [err, setErr] = useState("");
 
   useEffect(() => {
@@ -67,13 +69,16 @@ export function AccountSecurity() {
     try {
       setSaving(true);
       setErr("");
-      setMsg("");
+      setMsg(null);
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       setPassword("");
       setConfirm("");
       setPanel("idle");
-      setMsg(account.hasEmailPassword ? t("account.msgUpdated") : t("account.msgAdded"));
+      setMsg({
+        kind: "plain",
+        text: account.hasEmailPassword ? t("account.msgUpdated") : t("account.msgAdded"),
+      });
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -93,13 +98,13 @@ export function AccountSecurity() {
     try {
       setSendingReset(true);
       setErr("");
-      setMsg("");
+      setMsg(null);
       closePanel();
       const { error } = await supabase.auth.resetPasswordForEmail(account.email, {
         redirectTo: authRedirectUrl(),
       });
       if (error) throw error;
-      setMsg(t("account.msgResetSent", { email: account.email }));
+      setMsg({ kind: "reset", email: account.email });
     } catch (e) {
       setErr(e instanceof Error ? authErrorMessage(e.message) : t("account.errReset"));
     } finally {
@@ -176,7 +181,7 @@ export function AccountSecurity() {
                       className="w-full sm:w-auto"
                       onClick={() => {
                         setPanel("changePassword");
-                        setMsg("");
+                        setMsg(null);
                         setErr("");
                       }}
                     >
@@ -192,7 +197,7 @@ export function AccountSecurity() {
                       className="w-full sm:w-auto"
                       onClick={() => {
                         setPanel("addPassword");
-                        setMsg("");
+                        setMsg(null);
                         setErr("");
                       }}
                     >
@@ -248,9 +253,21 @@ export function AccountSecurity() {
         </div>
       )}
 
-      {msg && (
+      {msg?.kind === "plain" && (
         <p className="rounded-xl border border-good/25 bg-good/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-ink">
-          {msg}
+          {msg.text}
+        </p>
+      )}
+      {msg?.kind === "reset" && (
+        <p className="rounded-xl border border-good/25 bg-good/10 px-3 py-2.5 text-[12.5px] leading-relaxed text-ink">
+          {t("account.msgResetSentPrefix")}{" "}
+          <a
+            href={`mailto:${msg.email}`}
+            className="font-semibold text-accent underline-offset-2 hover:underline"
+          >
+            {msg.email}
+          </a>{" "}
+          {t("account.msgResetSentSuffix")}
         </p>
       )}
       {err && panel === "idle" && (
