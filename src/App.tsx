@@ -338,6 +338,8 @@ export default function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      // Avoid session object churn on tab focus (TOKEN_REFRESHED).
+      if (event === "TOKEN_REFRESHED") return;
       setSession(session);
       if (event === "PASSWORD_RECOVERY") setPasswordRecovery(true);
     });

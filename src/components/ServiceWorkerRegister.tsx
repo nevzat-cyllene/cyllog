@@ -3,9 +3,16 @@ import { useEffect } from "react";
 export function ServiceWorkerRegister() {
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Production HTTPS only; ignore dev/unsupported environments.
-    });
+
+    void navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => {
+        // Pull the latest shell (boot splash / manifest) without forcing a page reload.
+        void reg.update();
+      })
+      .catch(() => {
+        // Production HTTPS only; ignore dev/unsupported environments.
+      });
   }, []);
 
   return null;

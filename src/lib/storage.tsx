@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -211,6 +212,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<AppData>(EMPTY_DATA);
   const [loaded, setLoaded] = useState(false);
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
+  const activeUserIdRef = useRef<string | null>(null);
+  const loadedRef = useRef(false);
+  const inflightKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,57 +222,77 @@ export function DataProvider({ children }: { children: ReactNode }) {
     async function loadForUser(userId: string | null) {
       if (cancelled) return;
 
-      if (!userId) {
-        setActiveUserId(null);
-        setData({ projects: [], journal: [], settings: DEFAULT_SETTINGS, version: DATA_VERSION });
-        setLoaded(true);
+      // Tab focus / token refresh must not blank the UI and re-flash splash.
+      if (userId && userId === activeUserIdRef.current && loadedRef.current) {
         return;
       }
 
-      setLoaded(false);
-      setActiveUserId(userId);
+      const inflightKey = userId ?? "__signed_out__";
+      if (inflightKeyRef.current === inflightKey) return;
+      inflightKeyRef.current = inflightKey;
 
-      let projects: Project[] = [];
-      let journal: JournalEntry[] = [];
-
-      const [projRes, logRes] = await Promise.all([
-        listProjects(userId).order("created_at", { ascending: false }),
-        listDailyLogs(userId).order("date", { ascending: false }),
-      ]);
-
-      if (projRes.error) {
-        console.error("projects load failed:", projRes.error.message);
-      } else {
-        projects = (projRes.data || []).map((row) => normalizeProject(row.metadata || {}));
-      }
-
-      if (logRes.error) {
-        console.error("daily_logs load failed:", logRes.error.message);
-      } else {
-        journal = (logRes.data || []).map((row) => normalizeEntry(row.metadata || {}));
-      }
-
-      let settings = DEFAULT_SETTINGS;
       try {
-        const raw = localStorage.getItem(settingsStorageKey(userId));
-        if (raw) {
-          const parsed = JSON.parse(raw) as Partial<AppData>;
-          if (parsed.settings) settings = normalizeSettings(parsed.settings);
+        if (!userId) {
+          activeUserIdRef.current = null;
+          loadedRef.current = true;
+          setActiveUserId(null);
+          setData({ projects: [], journal: [], settings: DEFAULT_SETTINGS, version: DATA_VERSION });
+          setLoaded(true);
+          return;
         }
-      } catch {
-        /* ignore */
-      }
 
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user?.id === userId && !settings.name.trim()) {
-        const parsed = parseUserProfile(user);
-        if (parsed.fullName) settings = { ...settings, name: parsed.fullName };
-        if (parsed.avatarUrl) settings = { ...settings, avatarUrl: parsed.avatarUrl };
-      }
+        setLoaded(false);
+        loadedRef.current = false;
+        setActiveUserId(userId);
 
-      if (!cancelled) {
-        setData({ projects, journal, settings, version: DATA_VERSION });
-        setLoaded(true);
+        let projects: Project[] = [];
+        let journal: JournalEntry[] = [];
+
+        const [projRes, logRes] = await Promise.all([
+          listProjects(userId).order("created_at", { ascending: false }),
+          listDailyLogs(userId).order("date", { ascending: false }),
+        ]);
+
+        if (projRes.error) {
+          console.error("projects load failed:", projRes.error.message);
+        } else {
+          projects = (projRes.data || []).map((row) => normalizeProject(row.metadata || {}));
+        }
+
+        if (logRes.error) {
+          console.error("daily_logs load failed:", logRes.error.message);
+        } else {
+          journal = (logRes.data || []).map((row) => normalizeEntry(row.metadata || {}));
+        }
+
+        let settings = DEFAULT_SETTINGS;
+        try {
+          const raw = localStorage.getItem(settingsStorageKey(userId));
+          if (raw) {
+            const parsed = JSON.parse(raw) as Partial<AppData>;
+            if (parsed.settings) settings = normalizeSettings(parsed.settings);
+          }
+        } catch {
+          /* ignore */
+        }
+
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (user?.id === userId && !settings.name.trim()) {
+          const parsed = parseUserProfile(user);
+          if (parsed.fullName) settings = { ...settings, name: parsed.fullName };
+          if (parsed.avatarUrl) settings = { ...settings, avatarUrl: parsed.avatarUrl };
+        }
+
+        if (!cancelled) {
+          activeUserIdRef.current = userId;
+          loadedRef.current = true;
+          setData({ projects, journal, settings, version: DATA_VERSION });
+          setLoaded(true);
+        }
+      } finally {
+        if (inflightKeyRef.current === inflightKey) inflightKeyRef.current = null;
       }
     }
 
@@ -276,7 +300,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // TOKEN_REFRESHED fires when returning to a backgrounded tab — never full-reload.
+      if (event === "TOKEN_REFRESHED") return;
       void loadForUser(session?.user?.id ?? null);
     });
 
