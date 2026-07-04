@@ -16,6 +16,47 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <!-- Full-screen launch images so iOS does not show bare icon + "Cyllog" -->
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/iphone14.png"
+      media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/iphone14max.png"
+      media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/iphone-x.png"
+      media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/iphone-xsmax.png"
+      media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/iphone-8.png"
+      media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/ipad.png"
+      media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/iphone14.png"
+      media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      href="/splash/iphone14max.png"
+      media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -188,22 +229,22 @@
     </style>
   </head>
   <body>
-    <div id="root">
-      <div id="boot-splash" role="status" aria-label="Cyllog">
-        <div class="boot-inner">
-          <div class="boot-logo-wrap">
-            <div class="boot-logo-glow"></div>
-            <div class="boot-logo-box">
-              <img src="/logo-mark.png" alt="" width="80" height="26" />
-            </div>
+    <!-- Outside #root so React never wipes this into a bare logo frame -->
+    <div id="boot-splash" role="status" aria-label="Cyllog">
+      <div class="boot-inner">
+        <div class="boot-logo-wrap">
+          <div class="boot-logo-glow"></div>
+          <div class="boot-logo-box">
+            <img src="/logo-mark.png" alt="" width="80" height="26" />
           </div>
-          <div class="boot-name">Cyllog</div>
-          <div class="boot-tag">Rational LifeOS</div>
-          <div class="boot-motto" id="boot-motto"></div>
-          <div class="boot-bar"><i></i></div>
         </div>
+        <div class="boot-name">Cyllog</div>
+        <div class="boot-tag">Rational LifeOS</div>
+        <div class="boot-motto" id="boot-motto">Veriyi işle, bütünü gör, şekillendir.</div>
+        <div class="boot-bar"><i></i></div>
       </div>
     </div>
+    <div id="root"></div>
     <script>
       (function () {
         try {

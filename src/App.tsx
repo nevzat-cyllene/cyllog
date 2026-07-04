@@ -22,9 +22,10 @@ import { Profile } from "./pages/Profile";
 import { I18nProvider, useI18n } from "./lib/i18n/I18nContext";
 import { cn } from "./utils/cn";
 import { CylleneTechLogo } from "./components/CylleneTechLogo";
-import { AppSplash, BrandSignature } from "./components/AppSplash";
+import { BrandSignature } from "./components/AppSplash";
 import { InstallAppHint } from "./components/InstallAppHint";
 import { debugLog } from "./lib/debugLog";
+import { dismissBootSplash } from "./lib/bootSplash";
 
 function Shell() {
   const { settings, updateSettings, addProject, updateProject, getProject, getEntryByDate, upsertEntry, deleteEntry } = useData();
@@ -354,7 +355,10 @@ export default function App() {
     if (loading) return;
 
     if (pathname === "/open") {
-      window.location.replace(session ? "/" : "/login");
+      // Client-side only — full reload was flashing the bare PWA logo splash again.
+      const next = session ? "/" : "/login";
+      window.history.replaceState({}, "", next);
+      setPathname(next);
       return;
     }
 
@@ -370,8 +374,15 @@ export default function App() {
     }
   }, [loading, session, pathname]);
 
+  // Keep HTML boot splash until the first real screen is ready.
+  useEffect(() => {
+    if (loading) return;
+    if (session && !passwordRecovery) return; // DataProvider dismisses after hydrate
+    dismissBootSplash();
+  }, [loading, session, passwordRecovery]);
+
   if (loading) {
-    return <AppSplash language={uiLang} />;
+    return null;
   }
 
   return (

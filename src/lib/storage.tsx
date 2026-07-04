@@ -31,6 +31,7 @@ import {
   upsertDailyLog,
 } from "./dataScope";
 import { AppSplash } from "../components/AppSplash";
+import { bootSplashVisible, dismissBootSplash } from "./bootSplash";
 
 const STORAGE_KEY_PREFIX = "cyllog.v2";
 const DATA_VERSION = 2;
@@ -524,8 +525,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
     ]
   );
 
-  // Premium splash while projects/journal hydrate (avoids blank mobile flash)
-  if (!loaded) return <AppSplash />;
+  // Prefer the HTML boot splash; only mount React splash if boot was already dismissed.
+  useEffect(() => {
+    if (loaded) dismissBootSplash();
+  }, [loaded]);
+
+  if (!loaded) {
+    if (bootSplashVisible()) return null;
+    return <AppSplash />;
+  }
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

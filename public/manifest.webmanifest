@@ -2,7 +2,7 @@
   "name": "Cyllog",
   "short_name": "Cyllog",
   "description": "Kişisel yaşam verini, projelerini ve günlük ritmini yöneten modern komuta merkezi.",
-  "start_url": "/open",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
