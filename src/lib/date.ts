@@ -105,6 +105,17 @@ export function weekdayLong(key: string, lang: AppLanguage = "tr"): string {
   return new Intl.DateTimeFormat(dateLocale(lang), { weekday: "long" }).format(d);
 }
 
+/** Full month names for selects and labels (0 = January). */
+export function monthNames(lang: AppLanguage = "tr"): string[] {
+  if (lang === "ku") return [...MONTHS_KU];
+  if (lang === "en") {
+    return Array.from({ length: 12 }, (_, i) =>
+      new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(2024, i, 1))
+    );
+  }
+  return [...MONTHS_TR];
+}
+
 export function formatMonthYear(year: number, monthIndex0: number, lang: AppLanguage = "tr"): string {
   const d = new Date(year, monthIndex0, 1);
   if (lang === "tr") return `${MONTHS_TR[monthIndex0]} ${year}`;

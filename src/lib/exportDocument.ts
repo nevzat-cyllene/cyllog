@@ -2,15 +2,16 @@ import type { JournalEntry, Project } from "./types";
 import { resolveRoutineUnit } from "./content";
 import { formatRoutineValue } from "./routineUnits";
 import { getEveningMetrics, getMorningMetrics } from "./journalCheckIns";
-import { formatLong, weekdayLong, MONTHS_TR } from "./date";
+import type { AppLanguage } from "./types";
+import { formatLong, weekdayLong, monthNames } from "./date";
 import { buildProjectDocument } from "./projectExport";
 import type { ExportSection } from "./exportTypes";
 
 export type { ExportSection, ExportSubsection } from "./exportTypes";
 export { buildProjectDocument };
 
-export function monthYearLabel(year: number, month: number): string {
-  return `${MONTHS_TR[month - 1]} ${year}`;
+export function monthYearLabel(year: number, month: number, lang: AppLanguage = "tr"): string {
+  return `${monthNames(lang)[month - 1]} ${year}`;
 }
 
 export function filterJournalByMonth(entries: JournalEntry[], year: number, month: number): JournalEntry[] {

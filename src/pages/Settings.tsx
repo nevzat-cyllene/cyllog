@@ -18,7 +18,7 @@ import { APP_NAME, APP_TAGLINE, dedupeTrackingGoals, resolveRoutineUnit } from "
 import { formatRoutineValue } from "../lib/routineUnits";
 import type { HealthProfile, HealthSex, LabReport, TrackingGoal } from "../lib/types";
 import { cn } from "../utils/cn";
-import { MONTHS_TR } from "../lib/date";
+import { monthNames } from "../lib/date";
 import { exportJournalMonth, filterJournalByMonth, monthYearLabel } from "../lib/exportDocument";
 import { AccountSecurity } from "../components/AccountSecurity";
 import { LabImport } from "../components/LabImport";
@@ -36,7 +36,8 @@ const EMPTY_HEALTH: HealthProfile = {
 
 export function Settings() {
   const { data, settings, updateSettings, exportData, importData } = useData();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const months = monthNames(language);
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMsg, setImportMsg] = useState<string>("");
   const now = new Date();
@@ -302,9 +303,7 @@ export function Settings() {
 
       <Card className="p-5">
         <SectionTitle icon={<BookOpen size={16} />} title={t("settings.journalExport")} />
-        <p className="mb-4 text-[12.5px] text-muted">
-          Seçtiğiniz aya ait tüm günlük kayıtlarını (uyku, ruh hali, rutinler, kitap okuma, değerlendirme vb.) tek dosya olarak indirin.
-        </p>
+        <p className="mb-4 text-[12.5px] text-muted">{t("settings.journalExportHint")}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t("settings.year")}>
             <Select value={exportYear} onChange={(e) => setExportYear(Number(e.target.value))}>
@@ -315,21 +314,22 @@ export function Settings() {
           </Field>
           <Field label={t("settings.month")}>
             <Select value={exportMonth} onChange={(e) => setExportMonth(Number(e.target.value))}>
-              {MONTHS_TR.map((label, i) => (
+              {months.map((label, i) => (
                 <option key={label} value={i + 1}>{label}</option>
               ))}
             </Select>
           </Field>
         </div>
         <p className="mt-3 text-[12px] text-faint">
-          {monthYearLabel(exportYear, exportMonth)} · {monthEntries.length} kayıt
+          {monthYearLabel(exportYear, exportMonth, language)} ·{" "}
+          {t("settings.entriesCount", { n: monthEntries.length })}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="outline" size="md" onClick={() => downloadJournal("pdf")} disabled={!!exportBusy}>
-            {exportBusy === "pdf" ? <Spinner /> : <Download size={16} />} PDF indir
+            {exportBusy === "pdf" ? <Spinner /> : <Download size={16} />} {t("project.downloadPdf")}
           </Button>
           <Button variant="outline" size="md" onClick={() => downloadJournal("word")} disabled={!!exportBusy}>
-            {exportBusy === "word" ? <Spinner /> : <FileText size={16} />} Word indir
+            {exportBusy === "word" ? <Spinner /> : <FileText size={16} />} {t("project.downloadWord")}
           </Button>
         </div>
       </Card>

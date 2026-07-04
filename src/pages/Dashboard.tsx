@@ -242,7 +242,7 @@ export function Dashboard({
         <Stat
           interactive={false}
           label={t("dash.sleep7d")}
-          value={stats7.sleep != null ? `${stats7.sleep}s` : "—"}
+          value={stats7.sleep != null ? `${stats7.sleep} ${t("unit.hour")}` : "—"}
           sub={t("dash.threshold", { n: settings.goals.sleep })}
           icon={<Moon size={16} />}
           accent="#93c5fd"
@@ -477,7 +477,7 @@ function HeroSignal({
 function WeekPulse({ stats, onNavigate }: { stats: ReturnType<typeof periodStats>; onNavigate: () => void }) {
   const { t } = useI18n();
   const rows: { label: string; value: number | null; max: number; suffix: string; color: string }[] = [
-    { label: t("dash.sleep"), value: stats.sleep, max: 9, suffix: "s", color: "#93c5fd" },
+    { label: t("dash.sleep"), value: stats.sleep, max: 9, suffix: t("unit.hour"), color: "#93c5fd" },
     { label: t("dash.morningE"), value: stats.morningEnergy, max: 5, suffix: "", color: "#38bdf8" },
     { label: t("dash.eveningMood"), value: stats.eveningMood, max: 5, suffix: "", color: "#60a5fa" },
     { label: t("dash.eveningE"), value: stats.eveningEnergy, max: 5, suffix: "", color: "#818cf8" },

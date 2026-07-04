@@ -221,7 +221,7 @@ export function Analytics() {
       </Card>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label={t("dash.sleep")} value={stats.sleep != null ? `${stats.sleep}s` : "—"} sub={t("analytics.thresholdShort", { n: settings.goals.sleep })} icon={<Moon size={16} />} accent="#93c5fd" />
+        <Stat label={t("dash.sleep")} value={stats.sleep != null ? `${stats.sleep} ${t("unit.hour")}` : "—"} sub={t("analytics.thresholdShort", { n: settings.goals.sleep })} icon={<Moon size={16} />} accent="#93c5fd" />
         <Stat label={t("dash.morningE")} value={fmt(stats.morningEnergy)} sub="/5" icon={<TrendingUp size={16} />} accent="#38bdf8" />
         <Stat label={t("dash.eveningMood")} value={fmt(stats.eveningMood)} sub="/5" icon={<TrendingUp size={16} />} accent="#60a5fa" />
         <Stat label={t("dash.eveningE")} value={fmt(stats.eveningEnergy)} sub="/5" icon={<Activity size={16} />} accent="#818cf8" />
