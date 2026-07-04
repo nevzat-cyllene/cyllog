@@ -524,6 +524,45 @@ const tr = {
   "insight.sleepOkText": "Ortalama uyku {sleep} saat. Bu, tanımladığın {goal} saat eşiğinin üstünde; bilişsel dayanıklılık için iyi bir baz oluşturuyor.",
   "insight.timingTitle": "Zamanlama avantajı",
   "insight.timingText": "{day} günleri ortalama ruh+enerji skoru en yüksek ({score}/10). Zor işleri bu pencereye yığmak rasyonel olur.",
+  "health.panel.disclaimer":
+    "Cyllog tıbbi teşhis koymaz. Yalnızca referans dışı değerler listelenir; notlar WHO, AHA, ESC ve benzeri kamuya açık kılavuzlardaki genel ilişkilendirmeleri özetler.",
+  "health.panel.allOk": "Son tahlilde referans dışı (düşük/yüksek) değer yok.",
+  "health.panel.onlyFlags": "Referans dışı değerler ({n})",
+  "health.panel.refRange": "Referans: {low}–{high} {unit}",
+  "health.evidence.triglyceridesHigh":
+    "AHA ve ESC kılavuzları, yüksek trigliseridi (sıklıkla ≥150–200 mg/dL bandı) kardiyovasküler risk ve metabolik sendrom ile ilişkilendirir. Senin değerin {value} {unit}. Bu bir tanı değildir; klinik yorum hekime aittir.",
+  "health.evidence.hdlLow":
+    "Düşük HDL, AHA ve benzeri kurumların kardiyovasküler risk faktörleri arasında saydığı bir lipid profili özelliğidir ({value} {unit}; referans {low}–{high}). Kesin risk değerlendirmesi klinik bağlam ister.",
+  "health.evidence.ldlHigh":
+    "Yüksek LDL, ESC/EAS ve AHA literatüründe aterosklerotik risk ile ilişkilendirilir ({value} {unit}). Tedavi eşiği bireysel risk skoruna göre hekim tarafından belirlenir.",
+  "health.evidence.glucoseHigh":
+    "Yüksek açlık glukozu, WHO ve ADA çerçevelerinde bozulmuş glukoz regülasyonu / diyabet spektrumu ile ilişkilendirilir ({value} {unit}). Tanı için tekrarlayan ölçüm ve klinik değerlendirme gerekir.",
+  "health.evidence.b12Low":
+    "Düşük B12, NIH ve hematoloji kaynaklarında yorgunluk, nörolojik belirtiler ve anemi spektrumu ile ilişkilendirilir ({value} {unit}). Eksiklik tanısı ek testlerle konur.",
+  "health.evidence.vitdLow":
+    "Düşük D vitamini, kemik sağlığı ve bazı gözlemsel çalışmalarda ruh hali / enerji ile ilişkilendirilir ({value} {unit}). Nedensellik her bireyde aynı değildir.",
+  "health.evidence.ironLow":
+    "Düşük demir/ferritin, WHO anemi çerçevesinde oksijen taşıma kapasitesi ve yorgunluk ile ilişkilendirilir ({value} {unit}). Klinik yorum demir paneli bütününe dayanır.",
+  "health.evidence.hgbLow":
+    "Düşük hemoglobin, WHO anemi tanımlarıyla örtüşebilir ve enerji kapasitesiyle ilişkilendirilir ({value} {unit}). Nedeni ayırt etmek hekim değerlendirmesi ister.",
+  "health.evidence.hgbHigh":
+    "Yüksek hemoglobin; dehidratasyon, sigara veya diğer klinik durumlarla ilişkilendirilebilir ({value} {unit}). Tek başına tanı koymaz.",
+  "health.evidence.tshHigh":
+    "Yüksek TSH, tiroid hipofonksiyon spektrumu ile ilişkilendirilir ve uyku/enerji şikayetleriyle birlikte görülebilir ({value} {unit}). Tiroid tanısı serbest hormonlarla tamamlanır.",
+  "health.evidence.tshLow":
+    "Düşük TSH, tiroid hiperfonksiyon spektrumu ile ilişkilendirilir ({value} {unit}). Klinik tablo ve ek hormonlar olmadan yorumlanmaz.",
+  "health.evidence.crpHigh":
+    "Yüksek CRP, sistemik enflamasyon sinyali olarak kabul edilir ve bazı çalışmalarda yorgunluk / kardiyometabolik risk ile ilişkilendirilir ({value} {unit}). Nedeni geniş bir spektrumu kapsar.",
+  "health.evidence.liverHigh":
+    "Yüksek karaciğer enzimleri (ALT/AST), hepatik yük veya hasar spektrumu ile ilişkilendirilir ({value} {unit}). Tek ölçüm tanı yerine geçmez.",
+  "health.evidence.wbcHigh":
+    "Yüksek lökosit, enfeksiyon veya enflamatuar yanıt ile ilişkilendirilebilir ({value} {unit}). Klinik bulgular olmadan yorumlanmaz.",
+  "health.evidence.wbcLow":
+    "Düşük lökosit, bağışıklık hücresi üretimi / tüketimi spektrumu ile ilişkilendirilebilir ({value} {unit}). Nedeni laboratuvar ve klinik bağlam ister.",
+  "health.evidence.genericHigh":
+    "{name} referans üstünde ({value} {unit}; tipik aralık {low}–{high}). Literatürde bu yöndeki sapmalar çeşitli metabolik ve klinik bağlamlarla ilişkilendirilir; kesin yorum hekime aittir.",
+  "health.evidence.genericLow":
+    "{name} referans altında ({value} {unit}; tipik aralık {low}–{high}). Literatürde bu yöndeki sapmalar çeşitli metabolik ve klinik bağlamlarla ilişkilendirilir; kesin yorum hekime aittir.",
   "experiment.suggestion": "Cyllog'un önerisi",
   "experiment.daysBadge": "{n} gün deney",
   "experiment.newField": "Yeni alan:",
@@ -1056,6 +1095,45 @@ const en = {
   "insight.sleepOkText": "Average sleep {sleep}h. That is above your {goal}h threshold; a solid base for cognitive resilience.",
   "insight.timingTitle": "Timing advantage",
   "insight.timingText": "{day} days have the highest average mood+energy score ({score}/10). Stacking hard work in that window is rational.",
+  "health.panel.disclaimer":
+    "Cyllog does not diagnose. Only out-of-range values are listed; notes summarize general associations from public guidelines such as WHO, AHA, and ESC.",
+  "health.panel.allOk": "No out-of-range (low/high) values in the latest lab.",
+  "health.panel.onlyFlags": "Out-of-range values ({n})",
+  "health.panel.refRange": "Reference: {low}–{high} {unit}",
+  "health.evidence.triglyceridesHigh":
+    "AHA and ESC guidelines associate elevated triglycerides (often ≥150–200 mg/dL) with cardiovascular risk and metabolic syndrome. Your value is {value} {unit}. This is not a diagnosis; clinical interpretation belongs to a clinician.",
+  "health.evidence.hdlLow":
+    "Low HDL is listed by AHA and similar bodies among cardiovascular risk factors ({value} {unit}; reference {low}–{high}). Risk assessment needs clinical context.",
+  "health.evidence.ldlHigh":
+    "Elevated LDL is linked in ESC/EAS and AHA literature to atherosclerotic risk ({value} {unit}). Treatment thresholds depend on individual risk scoring by a clinician.",
+  "health.evidence.glucoseHigh":
+    "High fasting glucose is associated in WHO and ADA frameworks with impaired glucose regulation / diabetes spectrum ({value} {unit}). Diagnosis needs repeat measures and clinical review.",
+  "health.evidence.b12Low":
+    "Low B12 is associated in NIH and hematology sources with fatigue, neurological symptoms, and anemia spectrum ({value} {unit}). Deficiency is confirmed with additional tests.",
+  "health.evidence.vitdLow":
+    "Low vitamin D is linked to bone health and, in observational work, mood/energy ({value} {unit}). Causality is not uniform across individuals.",
+  "health.evidence.ironLow":
+    "Low iron/ferritin is associated in WHO anemia frameworks with oxygen-carrying capacity and fatigue ({value} {unit}). Interpretation uses the full iron panel.",
+  "health.evidence.hgbLow":
+    "Low hemoglobin may align with WHO anemia definitions and energy capacity ({value} {unit}). Cause requires clinical evaluation.",
+  "health.evidence.hgbHigh":
+    "High hemoglobin can be associated with dehydration, smoking, or other clinical states ({value} {unit}). It is not a diagnosis alone.",
+  "health.evidence.tshHigh":
+    "High TSH is associated with hypothyroid spectrum and may co-occur with sleep/energy complaints ({value} {unit}). Thyroid diagnosis needs free hormones.",
+  "health.evidence.tshLow":
+    "Low TSH is associated with hyperthyroid spectrum ({value} {unit}). It is not interpreted without clinical picture and additional hormones.",
+  "health.evidence.crpHigh":
+    "Elevated CRP is treated as a systemic inflammation signal and linked in some studies to fatigue / cardiometabolic risk ({value} {unit}). Causes span a wide spectrum.",
+  "health.evidence.liverHigh":
+    "Elevated liver enzymes (ALT/AST) are associated with hepatic load or injury spectrum ({value} {unit}). A single measure is not a diagnosis.",
+  "health.evidence.wbcHigh":
+    "High white-cell count can be associated with infection or inflammatory response ({value} {unit}). Not interpreted without clinical findings.",
+  "health.evidence.wbcLow":
+    "Low white-cell count can be associated with immune-cell production/consumption spectrum ({value} {unit}). Cause needs lab and clinical context.",
+  "health.evidence.genericHigh":
+    "{name} is above reference ({value} {unit}; typical range {low}–{high}). Literature links such deviations to various metabolic and clinical contexts; definitive interpretation is clinical.",
+  "health.evidence.genericLow":
+    "{name} is below reference ({value} {unit}; typical range {low}–{high}). Literature links such deviations to various metabolic and clinical contexts; definitive interpretation is clinical.",
   "experiment.suggestion": "Cyllog's suggestion",
   "experiment.daysBadge": "{n}-day experiment",
   "experiment.newField": "New field:",
@@ -1556,6 +1634,45 @@ Object.assign(ku, {
   "insight.sleepOkText": "Navîna xewê {sleep} saet e. Ev li jorê sînorê te yê {goal} saetan e; bingeheke baş e.",
   "insight.timingTitle": "Avantaja demê",
   "insight.timingText": "Rojên {day} skora navîn a rewş+energî herî bilind e ({score}/10). Karên dijwar di wê pencereyê de kom kirin aqilane ye.",
+  "health.panel.disclaimer":
+    "Cyllog teşhîsa bijîşkî nake. Tenê nirxên derveyî referansê têne lîstekirin; not rêberên giştî yên WHO, AHA, ESC û hwd. kurt dikin.",
+  "health.panel.allOk": "Di analîza dawî de nirxên derveyî referansê (nizm/bilind) tune.",
+  "health.panel.onlyFlags": "Nirxên derveyî referansê ({n})",
+  "health.panel.refRange": "Referans: {low}–{high} {unit}",
+  "health.evidence.triglyceridesHigh":
+    "Rêberên AHA û ESC, triglîserîda bilind (bi gelemperî ≥150–200 mg/dL) bi rîska dil-damar û sendroma metabolîk ve girê didin. Nirxa te {value} {unit} e. Ev teşhîs nîne; şîroveya klînîkî ya bijîşk e.",
+  "health.evidence.hdlLow":
+    "HDL-ya nizm di nav faktorên rîska dil-damar de ji aliyê AHA û saziyên wekî wê ve tê hejmartin ({value} {unit}; referans {low}–{high}). Nirxandina rîskê çarçoveya klînîkî dixwaze.",
+  "health.evidence.ldlHigh":
+    "LDL-ya bilind di edebiyata ESC/EAS û AHA de bi rîska aterosklerotîk ve tê girêdan ({value} {unit}). Sînorên dermankirinê bi skora rîskê ya kesane ve têne diyarkirin.",
+  "health.evidence.glucoseHigh":
+    "Glukoza bilind a birçîbûnê di çarçoveyên WHO û ADA de bi rêzikbûna glukozê ya xirab / spektruma diyabetê ve tê girêdan ({value} {unit}). Ji bo teşhîsê pîvandinên dubare û nirxandina klînîkî pêwîst in.",
+  "health.evidence.b12Low":
+    "B12-ya nizm di çavkaniyên NIH û hematolojiyê de bi westandin, nîşanên neurologîk û spektruma anemiyê ve tê girêdan ({value} {unit}). Kêmasî bi testên zêde tê pejirandin.",
+  "health.evidence.vitdLow":
+    "Vîtamîna D ya nizm bi tenduristiya hestî û di hin lêkolînên çavdêriyê de bi rewş/energî ve tê girêdan ({value} {unit}). Sedemîtî ji bo her kesî yek nîne.",
+  "health.evidence.ironLow":
+    "Hesin/ferritîna nizm di çarçoveya anemiyê ya WHO de bi kapasîteya hilgirtina oksîjenê û westandinê ve tê girêdan ({value} {unit}). Şîrove li ser tevahiya panela hesinê ye.",
+  "health.evidence.hgbLow":
+    "Hemoglobîna nizm dibe ku bi pênaseyên anemiyê yên WHO re li hev bike û bi kapasîteya energiyê ve were girêdan ({value} {unit}). Sedem nirxandina klînîkî dixwaze.",
+  "health.evidence.hgbHigh":
+    "Hemoglobîna bilind dibe ku bi zuhabûn, cixar an rewşên din ên klînîkî ve were girêdan ({value} {unit}). Bi tena serê xwe teşhîs nake.",
+  "health.evidence.tshHigh":
+    "TSH-ya bilind bi spektruma hîpotîroidê ve tê girêdan û dibe ku bi gilîyên xew/energî re hevbeş be ({value} {unit}). Teşhîsa tîroidê hormonên serbest dixwaze.",
+  "health.evidence.tshLow":
+    "TSH-ya nizm bi spektruma hîpertîroidê ve tê girêdan ({value} {unit}). Bê tabloya klînîkî û hormonên zêde nayê şîrovekirin.",
+  "health.evidence.crpHigh":
+    "CRP-ya bilind wekî sînyala enflamasyona sîstemîk tê dîtin û di hin lêkolînan de bi westandin / rîska kardiyometabolîk ve tê girêdan ({value} {unit}). Sedem spektrumeke fireh digire.",
+  "health.evidence.liverHigh":
+    "Enzîmên kezebê yên bilind (ALT/AST) bi barkirina an zirara hepatîk ve têne girêdan ({value} {unit}). Pîvaneke tenê teşhîs nîne.",
+  "health.evidence.wbcHigh":
+    "Lökosîta bilind dibe ku bi enfeksiyon an bersiva enflamatuar ve were girêdan ({value} {unit}). Bê nîşanên klînîkî nayê şîrovekirin.",
+  "health.evidence.wbcLow":
+    "Lökosîta nizm dibe ku bi hilberîn/xerckirina hucreyên parastinê ve were girêdan ({value} {unit}). Sedem çarçoveya laboratûar û klînîkî dixwaze.",
+  "health.evidence.genericHigh":
+    "{name} li jorê referansê ye ({value} {unit}; rêzika tipîk {low}–{high}). Edebiyat van guherînan bi çarçoveyên metabolîk û klînîkî ve girê dide; şîroveya dawî ya bijîşk e.",
+  "health.evidence.genericLow":
+    "{name} li jêrê referansê ye ({value} {unit}; rêzika tipîk {low}–{high}). Edebiyat van guherînan bi çarçoveyên metabolîk û klînîkî ve girê dide; şîroveya dawî ya bijîşk e.",
   "common.save": "Tomar bike",
   "common.cancel": "Betal",
   "common.close": "Bigire",

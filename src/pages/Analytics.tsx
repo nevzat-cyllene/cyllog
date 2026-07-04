@@ -45,8 +45,9 @@ import {
 } from "../components/ExperimentCards";
 import { buildHealthInsights } from "../lib/healthInsights";
 import { bandLabel, evaluateBand, latestLabReport } from "../lib/labParse";
+import { labEvidenceText, problemLabValues } from "../lib/labEvidence";
 import { LabImport } from "../components/LabImport";
-import type { JournalEntry, LabReport, LabValue, Settings } from "../lib/types";
+import type { AppLanguage, JournalEntry, LabReport, LabValue, Settings } from "../lib/types";
 import { useI18n } from "../lib/i18n/I18nContext";
 
 type Range = 7 | 14 | 30;
@@ -395,7 +396,7 @@ function HealthPanel({
   report: ReturnType<typeof latestLabReport>;
   onUpload: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   if (!report?.values.length) {
     return (
       <Card className="border-violet/20 bg-violet/5 p-5">
@@ -414,19 +415,33 @@ function HealthPanel({
     );
   }
 
+  const problems = problemLabValues(report.values);
+
   return (
     <Card className="p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <HeartPulse size={16} className="text-violet" /> {t("analytics.healthPanel")}
         </h3>
         <span className="text-[12px] text-faint">{t("analytics.labDate", { date: report.date })}</span>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {report.values.slice(0, 9).map((v) => (
-          <LabValueBar key={String(v.code)} value={v} />
-        ))}
-      </div>
+      <p className="mb-3 text-[12px] leading-relaxed text-muted">{t("health.panel.disclaimer")}</p>
+
+      {problems.length === 0 ? (
+        <div className="rounded-xl border border-line2 bg-panel2 px-3.5 py-3 text-[13px] text-muted">
+          {t("health.panel.allOk")}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-faint">
+            {t("health.panel.onlyFlags", { n: problems.length })}
+          </p>
+          {problems.map((v) => (
+            <ProblemLabCard key={String(v.code) + v.name} value={v} language={language} />
+          ))}
+        </div>
+      )}
+
       <Button variant="soft" size="sm" className="mt-4" onClick={onUpload}>
         <Upload size={15} /> {t("analytics.newLab")}
       </Button>
@@ -434,39 +449,29 @@ function HealthPanel({
   );
 }
 
-function LabValueBar({ value }: { value: LabValue }) {
+function ProblemLabCard({ value, language }: { value: LabValue; language: AppLanguage }) {
   const { t } = useI18n();
   const band = evaluateBand(value);
+  const evidence = labEvidenceText(value, language);
   const { refLow, refHigh } = value;
-  let pct = 50;
-  if (refLow != null && refHigh != null && refHigh > refLow) {
-    pct = Math.min(100, Math.max(0, ((value.value - refLow) / (refHigh - refLow)) * 100));
-  }
-  const barColor =
-    band === "low" || band === "high"
-      ? "from-red-400 to-red-300"
-      : band === "lowNormal" || band === "highNormal"
-        ? "from-amber-300 to-amber-200"
-        : "from-accent to-violet";
 
   return (
-    <div className="rounded-xl border border-line/60 bg-canvas2/35 p-3">
-      <div className="mb-1 flex items-center justify-between gap-2 text-[12px]">
-        <span className="truncate font-medium text-ink">{value.name}</span>
-        <span className="shrink-0 text-muted">
+    <div className="rounded-xl border border-line2 bg-canvas2/50 p-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-[13px] font-semibold text-ink">{value.name}</span>
+        <span className="text-[13px] font-medium text-accent2">
           {value.value} {value.unit}
+          {band ? ` · ${bandLabel(band)}` : ""}
         </span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-line">
-        <div
-          className={cn("h-full rounded-full bg-gradient-to-r transition-all", barColor)}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <p className="mt-1 text-[10px] text-faint">
-        {refLow != null && refHigh != null ? `${refLow}–${refHigh} ${value.unit}` : t("analytics.noRef")}
-        {band ? ` · ${bandLabel(band)}` : ""}
+      <p className="mt-0.5 text-[11px] text-faint">
+        {refLow != null && refHigh != null
+          ? t("health.panel.refRange", { low: refLow, high: refHigh, unit: value.unit })
+          : t("analytics.noRef")}
       </p>
+      {evidence && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{evidence}</p>
+      )}
     </div>
   );
 }
