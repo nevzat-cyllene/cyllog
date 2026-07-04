@@ -40,13 +40,12 @@ function PremiumTranscriptShell({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-b from-canvas2/80 via-panel/60 to-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]",
-        fillHeight && "flex min-h-0 flex-1 flex-col",
-        hero && fillHeight && "min-h-[min(52dvh,460px)]",
+        "flex flex-col overflow-hidden rounded-2xl border border-blue-500/20 bg-gradient-to-b from-canvas2/80 via-panel/60 to-canvas2/40 shadow-[inset_0_1px_0_rgba(255,255,255,.05)]",
+        fillHeight && "min-h-0 flex-1 basis-0",
         className
       )}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-blue-500/15 bg-blue-500/[0.06] px-3.5 py-2.5 sm:px-4">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-blue-500/15 bg-blue-500/[0.06] px-3.5 py-2.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <span className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-400">
             {isReview ? <Pencil size={13} /> : <Mic size={14} />}
@@ -72,7 +71,7 @@ function PremiumTranscriptShell({
           {isLive ? "Dinleniyor" : isReview ? "Düzenle" : "Hazır"}
         </span>
       </div>
-      <div className={cn("overflow-y-auto overscroll-contain", bodyClassName)}>{children}</div>
+      <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain", bodyClassName)}>{children}</div>
     </div>
   );
 }
@@ -110,10 +109,7 @@ export function LiveTranscript({
   const displayValue = [value, showLive ? interim : ""].filter(Boolean).join(" ").trim();
   const hasContent = Boolean(value.trim());
   const bodyHeight = fillHeight
-    ? cn(
-        "min-h-0 flex-1 px-4 py-3 sm:px-5 sm:py-4",
-        hero && "min-h-[min(52dvh,460px)]"
-      )
+    ? cn("flex min-h-0 flex-1 flex-col px-4 py-3 sm:px-5 sm:py-4")
     : cn(
         "px-4 py-4 sm:px-5 sm:py-5",
         hero ? "min-h-[min(44dvh,400px)]" : "max-h-[min(32dvh,260px)] sm:max-h-[min(36dvh,300px)]"
@@ -157,12 +153,7 @@ export function LiveTranscript({
   if (premium && !hasContent) {
     return (
       <PremiumTranscriptShell mode="idle" fillHeight={fillHeight} hero={hero} className={className} bodyClassName={bodyHeight}>
-        <div
-          className={cn(
-            "flex h-full min-h-0 flex-col items-center justify-start overflow-y-auto overscroll-contain py-3 sm:py-4",
-            hero ? "min-h-[min(48dvh,420px)]" : "min-h-[200px]"
-          )}
-        >
+        <div className="flex min-h-[280px] flex-1 flex-col items-stretch justify-center sm:min-h-[340px]">
           <VoiceIdeaCarousel paused={showLive} hero={hero} />
         </div>
       </PremiumTranscriptShell>

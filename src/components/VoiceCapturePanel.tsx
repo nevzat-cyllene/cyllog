@@ -35,7 +35,7 @@ export function VoiceCapturePanel({
   const compact = hero;
 
   return (
-    <div className={cn("flex flex-col", compact ? "min-h-0 flex-1 gap-2" : "gap-4", fillHeight && "min-h-0 flex-1")}>
+    <div className={cn("flex flex-col", compact ? "min-h-0 flex-1 basis-0 gap-2" : "gap-4", fillHeight && "min-h-0 flex-1 basis-0")}>
       {intro && (
         <p className={cn("shrink-0 leading-relaxed text-muted", compact ? "text-[11px] sm:text-[12px]" : "text-[13px] sm:text-[14px]")}>
           {intro}
@@ -165,7 +165,7 @@ export function VoiceCapturePanel({
       </div>
 
       <LiveTranscript
-        className={cn(fillHeight && "min-h-0 flex-1")}
+        className={cn(fillHeight && "min-h-0 flex-1 basis-0")}
         fillHeight={fillHeight}
         hero={hero}
         premium

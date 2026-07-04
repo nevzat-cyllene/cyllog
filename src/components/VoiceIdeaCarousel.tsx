@@ -57,8 +57,8 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
   }, [paused]);
 
   return (
-    <div className={cn("flex w-full flex-col items-center px-1", hero ? "gap-3 py-1" : "gap-4 py-2")}>
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-400/80">
+    <div className={cn("flex w-full flex-col items-center px-2 sm:px-4", hero ? "h-full justify-center gap-4 py-2" : "gap-4 py-2")}>
+      <div className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-400/80">
         <Sparkles size={12} className="shrink-0" />
         <span>Örnek fikir</span>
         <span className="rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium normal-case tracking-normal text-blue-300">
@@ -68,8 +68,8 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
 
       <div
         className={cn(
-          "voice-idea-text relative w-full max-w-[min(100%,36rem)] text-center transition-all duration-500 ease-out",
-          hero ? "min-h-[min(26dvh,200px)] sm:min-h-[min(28dvh,220px)]" : "min-h-[5.5rem] sm:min-h-[6rem]",
+          "voice-idea-text relative w-full text-center transition-all duration-500 ease-out",
+          hero ? "min-h-[14rem] max-w-none sm:min-h-[16rem]" : "max-w-[min(100%,36rem)] min-h-[5.5rem] sm:min-h-[6rem]",
           visible ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
         )}
         aria-live="polite"
@@ -77,8 +77,8 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
       >
         <p
           className={cn(
-            "font-medium leading-[1.72] tracking-[0.01em]",
-            hero ? "text-[15px] sm:text-[16px] sm:leading-[1.78]" : "text-[15px] sm:text-[16px] sm:leading-[1.78]"
+            "font-medium tracking-[0.01em]",
+            hero ? "text-[15px] leading-[1.8] sm:text-[16px] sm:leading-[1.85]" : "text-[15px] leading-[1.72] sm:text-[16px] sm:leading-[1.78]"
           )}
         >
           <span className="text-faint">“</span>
@@ -90,11 +90,13 @@ export function VoiceIdeaCarousel({ paused = false, hero = false }: { paused?: b
         </p>
       </div>
 
-      <p className={cn("max-w-[min(100%,32rem)] text-center leading-relaxed text-faint", hero ? "text-[11px]" : "text-[11px] max-w-[280px]")}>
-        Cyllog bunu proje dosyasına dönüştürür — amaç, ölçüm ve yapı birlikte kurulur.
-      </p>
+      {!hero && (
+        <p className="max-w-[280px] text-center text-[11px] leading-relaxed text-faint">
+          Cyllog bunu proje dosyasına dönüştürür — amaç, ölçüm ve yapı birlikte kurulur.
+        </p>
+      )}
 
-      <div className="flex gap-1" aria-hidden>
+      <div className="flex shrink-0 gap-1" aria-hidden>
         {VOICE_PROMPT_IDEAS.map((item, i) => (
           <span
             key={item.id}
