@@ -20,6 +20,7 @@ export const PRESET_LABEL_KEYS: Record<string, MessageKey> = {
   "planlama": "routine.planning",
   "ev düzeni": "routine.home",
   "uyku kalitesi": "routine.sleepQuality",
+  "gerginlik & sinirlilik": "routine.tension",
 };
 
 export function isBuiltInRoutineLabel(label: string): boolean {

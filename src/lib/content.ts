@@ -148,6 +148,7 @@ export const ROUTINE_PRESETS: RoutinePreset[] = [
   { label: "Spor / hareket", unit: "score" },
   { label: "Beslenme / diyet", unit: "score" },
   { label: "Kitap okuma", unit: "minutes" },
+  { label: "Gerginlik & Sinirlilik", unit: "score" },
   { label: "Derin çalışma", unit: "minutes" },
   { label: "Yürüyüş", unit: "minutes" },
   { label: "Meditasyon", unit: "minutes" },
