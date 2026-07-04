@@ -82,20 +82,23 @@ export function AppSplash({
           </div>
         </div>
 
-        <div className="font-display text-[1.65rem] font-semibold tracking-[-0.03em] text-ink sm:text-[1.85rem]">
+        <div className="font-display text-[1.75rem] font-semibold tracking-[-0.03em] text-ink sm:text-[2rem]">
           {APP_NAME}
         </div>
-        <div className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-faint">
+        <div className="mt-1.5 text-[12px] font-semibold uppercase tracking-[0.22em] text-faint">
           {APP_TAGLINE}
         </div>
+        <div className="mt-3 h-px w-12 rounded-full bg-gradient-to-r from-transparent via-accent/50 to-transparent animate-brand-line" />
 
-        <div className="relative mt-5 h-10 w-[min(100%,18rem)]">
+        <div className="relative mt-5 min-h-[2.75rem] w-[min(100%,20rem)]">
           {mottos.map((line, i) => (
             <p
               key={MOTTO_KEYS[i]}
               className={cn(
-                "absolute inset-x-0 text-[13px] leading-relaxed text-muted transition-all duration-500",
-                i === mottoIndex ? "translate-y-0 opacity-100" : "translate-y-1.5 opacity-0"
+                "absolute inset-x-0 text-[14px] leading-relaxed text-muted transition-all duration-700 ease-out",
+                i === mottoIndex
+                  ? "translate-y-0 opacity-100"
+                  : "pointer-events-none translate-y-1.5 opacity-0"
               )}
             >
               {line}
@@ -111,7 +114,7 @@ export function AppSplash({
   );
 }
 
-/** Compact brand block for footers — wordmark, tagline, rotating motto. */
+/** Brand block for footers — wordmark, tagline, rotating motto. */
 export function BrandSignature({ className }: { className?: string }) {
   const { t, language } = useI18n();
   const mottos = useMemo(() => MOTTO_KEYS.map((k) => t(k)), [t, language]);
@@ -126,18 +129,30 @@ export function BrandSignature({ className }: { className?: string }) {
   }, [mottos.length]);
 
   return (
-    <div className={cn("flex flex-col items-center text-center", className)}>
-      <div className="text-[13px] font-semibold tracking-tight text-ink">{APP_NAME}</div>
-      <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-faint">
+    <div
+      className={cn(
+        "relative flex w-full max-w-[20rem] flex-col items-center rounded-2xl border border-line/50",
+        "bg-panel2/35 px-5 py-4 text-center shadow-soft backdrop-blur-sm animate-splash-in",
+        className
+      )}
+    >
+      <div className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-accent/35 to-transparent" />
+      <div className="font-display text-[1.05rem] font-semibold tracking-[-0.03em] text-ink sm:text-[1.15rem]">
+        {APP_NAME}
+      </div>
+      <div className="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-faint">
         {APP_TAGLINE}
       </div>
-      <div className="relative mt-2 h-8 w-[min(100%,16rem)]">
+      <div className="mt-2.5 h-px w-10 rounded-full bg-gradient-to-r from-transparent via-accent/50 to-transparent animate-brand-line" />
+      <div className="relative mt-3 min-h-[2.75rem] w-full">
         {mottos.map((line, i) => (
           <p
             key={MOTTO_KEYS[i]}
             className={cn(
-              "absolute inset-x-0 text-[11px] leading-snug text-muted transition-all duration-500",
-              i === mottoIndex ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0"
+              "absolute inset-x-0 text-[13px] leading-relaxed text-muted transition-all duration-700 ease-out",
+              i === mottoIndex
+                ? "translate-y-0 opacity-100"
+                : "pointer-events-none translate-y-1.5 opacity-0"
             )}
           >
             {line}

@@ -295,6 +295,9 @@
   .animate-splash-bar {
     animation: splashBar 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
+  .animate-brand-line {
+    animation: brandLine 3.6s ease-in-out infinite;
+  }
   .animate-rise {
     animation: rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
@@ -354,6 +357,17 @@
   }
   100% {
     transform: translateX(240%);
+  }
+}
+@keyframes brandLine {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scaleX(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
   }
 }
 @keyframes rise {
