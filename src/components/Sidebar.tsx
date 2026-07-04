@@ -91,13 +91,11 @@ export function Sidebar({
           <CylleneTechLogo />
         </a>
         <div className="text-[10px] leading-tight text-faint">
-          <p>Tüm hakları saklıdır.</p>
+          <p>{t("footer.rights")}</p>
           <p>
-            Bu bir{" "}
             <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-ink">
-              Cyllene Tech
-            </a>{" "}
-            ürünüdür.
+              {t("footer.productOf", { brand: "Cyllene Tech" })}
+            </a>
           </p>
         </div>
       </div>

@@ -214,10 +214,7 @@ function Shell() {
               <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="w-36 opacity-90 transition-opacity hover:opacity-100">
                 <CylleneTechLogo />
               </a>
-              <div className="text-[10px] text-faint leading-tight">
-                <p>Tüm hakları saklıdır.</p>
-                <p>Bu bir <a href="https://cyllentech.com" target="_blank" rel="noopener noreferrer" className="hover:text-ink transition-colors">Cyllene Tech</a> ürünüdür.</p>
-              </div>
+              <FooterCredits />
             </div>
           )}
         </main>
@@ -250,6 +247,25 @@ function Shell() {
         onCreate={createProject}
       />
 
+    </div>
+  );
+}
+
+function FooterCredits() {
+  const { t } = useI18n();
+  return (
+    <div className="text-[10px] leading-tight text-faint">
+      <p>{t("footer.rights")}</p>
+      <p>
+        <a
+          href="https://cyllentech.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="transition-colors hover:text-ink"
+        >
+          {t("footer.productOf", { brand: "Cyllene Tech" })}
+        </a>
+      </p>
     </div>
   );
 }
