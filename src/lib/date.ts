@@ -10,6 +10,12 @@ const MONTHS_SHORT_TR = [
   "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara",
 ];
 
+/** Kurmancî — kurt bi navên mehan (Latin) */
+const MONTHS_SHORT_KU = [
+  "Çil", "Sib", "Ada", "Nîs", "Gul", "Hez",
+  "Tîr", "Teb", "Îlo", "Cot", "Mij", "Ber",
+];
+
 const WEEKDAYS_TR = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
 const WEEKDAYS_LONG_TR = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
 
@@ -87,7 +93,7 @@ export function formatLong(key: string, lang: AppLanguage = "tr"): string {
 export function formatMedium(key: string, lang: AppLanguage = "tr"): string {
   const d = keyToDate(key);
   if (lang === "tr") return `${d.getDate()} ${MONTHS_SHORT_TR[d.getMonth()]}`;
-  if (lang === "ku") return `${d.getDate()} ${MONTHS_KU[d.getMonth()]}`;
+  if (lang === "ku") return `${d.getDate()} ${MONTHS_SHORT_KU[d.getMonth()]}`;
   return new Intl.DateTimeFormat(dateLocale(lang), { day: "numeric", month: "short" }).format(d);
 }
 

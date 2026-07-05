@@ -175,7 +175,7 @@ export function Dashboard({
                 <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-faint sm:text-[11px] sm:tracking-[0.16em]">
                   {t("dash.todaySurface")}
                 </div>
-                <div className="mt-1 truncate text-sm font-semibold text-ink">{formatMedium(today)}</div>
+                <div className="mt-1 truncate text-sm font-semibold text-ink">{formatMedium(today, language)}</div>
               </div>
               <Badge dot={todayEntry ? STATUS_META.building.dot : "#94a3b8"} className="shrink-0">
                 {todayEntry ? t("dash.recorded") : t("dash.open")}
@@ -192,7 +192,7 @@ export function Dashboard({
               <HeroSignal
                 label={t("dash.output")}
                 value={stats7.tangibleRate != null ? `%${stats7.tangibleRate}` : "—"}
-                sub="7d"
+                sub={t("dash.period7d")}
               />
               <HeroSignal
                 label={t("dash.project")}
@@ -382,7 +382,7 @@ export function Dashboard({
                     >
                       <div className="flex w-full shrink-0 items-center justify-between sm:block sm:w-16">
                         <div className="text-[13px] font-medium">{relDay(e.date)}</div>
-                        <div className="text-[11px] text-faint">{formatMedium(e.date)}</div>
+                        <div className="text-[11px] text-faint">{formatMedium(e.date, language)}</div>
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 text-[13px] leading-relaxed text-muted sm:truncate sm:leading-normal">
