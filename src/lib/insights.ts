@@ -19,6 +19,12 @@ export interface Insight {
 
 const MIN_CORR_PAIRS = 7;
 
+const TYPING_LABELS = ["klavye", "keyboard", "wpm", "yazım hızı", "yazma hızı", "typing"];
+
+export function typingWpm(entry: JournalEntry): number | null {
+  return namedRoutineValue(entry, TYPING_LABELS);
+}
+
 function avg(nums: (number | null)[]): number | null {
   const vals = nums.filter((n): n is number => n != null);
   if (!vals.length) return null;
@@ -89,6 +95,7 @@ export interface EntryStat {
   reading: number | null;
   routine: number | null;
   tangible: number | null;
+  typingWpm: number | null;
 }
 
 export function computeStreak(entries: JournalEntry[]): number {
@@ -116,9 +123,11 @@ export function routineValues(entry: JournalEntry): (number | null)[] {
 
 export function routineNormalizedValues(entry: JournalEntry): (number | null)[] {
   if (entry.routines?.length) {
-    return entry.routines.map((r) =>
-      r.value != null ? normalizeRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit), r.label) : null
-    );
+    return entry.routines
+      .filter((r) => resolveRoutineUnit(r.label, r.unit) !== "wpm")
+      .map((r) =>
+        r.value != null ? normalizeRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit), r.label) : null
+      );
   }
   return [
     entry.sports != null ? normalizeRoutineValue(entry.sports, "score") : null,
@@ -172,6 +181,7 @@ export interface PeriodStats {
   movement: number | null;
   nutrition: number | null;
   reading: number | null;
+  typingWpm: number | null;
   tangibleRate: number | null;
 }
 
@@ -205,6 +215,7 @@ export function periodStats(entries: JournalEntry[], settings: Settings): Period
     movement: round1(avg(entries.map((e) => namedRoutineNormalizedValue(e, ["spor", "hareket", "yürüyüş", "egzersiz"])))),
     nutrition: round1(avg(entries.map((e) => namedRoutineNormalizedValue(e, ["beslen", "diyet", "su"])))),
     reading: round1(avg(entries.map((e) => namedRoutineNormalizedValue(e, ["kitap", "okuma", "reading"])))),
+    typingWpm: round1(avg(entries.map((e) => typingWpm(e)))),
     tangibleRate: count > 0 ? Math.round((tangibleCount / count) * 100) : null,
   };
 }
@@ -239,6 +250,7 @@ export function dailySeries(entries: JournalEntry[], days: number): EntryStat[] 
       reading: e ? namedRoutineNormalizedValue(e, ["kitap", "okuma", "reading"]) : null,
       routine: e ? routineScore(e) : null,
       tangible: e?.tangibleOutput === true ? 1 : e?.tangibleOutput === false ? 0 : null,
+      typingWpm: e ? typingWpm(e) : null,
     });
   }
   return out;
@@ -414,6 +426,130 @@ export function buildInsights(
       title: "Seçtiğin ek rutinler düşük kalmış",
       text: `Okuma/öğrenme benzeri ikincil rutinlerde devamlılık düşük.`,
     });
+  }
+
+  out.push(...buildTypingInsights(entries, lang));
+
+  return out;
+}
+
+function buildTypingInsights(entries: JournalEntry[], lang: import("./types").AppLanguage): Insight[] {
+  const out: Insight[] = [];
+  const withWpm = entries.filter((e) => typingWpm(e) != null);
+  if (!withWpm.length) return out;
+
+  const avgWpm = round1(avg(withWpm.map((e) => typingWpm(e)!)));
+
+  if (withWpm.length < MIN_CORR_PAIRS) {
+    out.push({
+      id: "typing-need-data",
+      tone: "info",
+      title: translate(lang, "insight.typingNeedDataTitle"),
+      text: translate(lang, "insight.typingNeedDataText", { n: withWpm.length, avg: avgWpm ?? "—" }),
+    });
+    return out;
+  }
+
+  out.push({
+    id: "typing-what-is-wpm",
+    tone: "info",
+    title: translate(lang, "insight.typingExplainTitle"),
+    text: translate(lang, "insight.typingExplainText", { avg: avgWpm ?? "—", n: withWpm.length }),
+  });
+
+  const wpmEveningFocus = correlationPairs(
+    withWpm,
+    typingWpm,
+    (e) => getEveningMetrics(e).focus ?? null,
+    "spearman"
+  );
+  const cFocus = fmtCorr(wpmEveningFocus.r);
+  if (cFocus && wpmEveningFocus.r != null) {
+    out.push({
+      id: "corr-wpm-evening-focus",
+      tone: cFocus.tone,
+      title: translate(lang, "insight.typingWpmFocusTitle"),
+      text: translate(lang, "insight.typingWpmFocusText", {
+        label: cFocus.label,
+        r: round1(wpmEveningFocus.r),
+        n: wpmEveningFocus.n,
+      }),
+    });
+  }
+
+  const wpmMorningEnergy = correlationPairs(
+    withWpm,
+    typingWpm,
+    (e) => getMorningMetrics(e).energy,
+    "spearman"
+  );
+  const cEnergy = fmtCorr(wpmMorningEnergy.r);
+  if (cEnergy && wpmMorningEnergy.r != null) {
+    out.push({
+      id: "corr-wpm-morning-energy",
+      tone: cEnergy.tone,
+      title: translate(lang, "insight.typingWpmEnergyTitle"),
+      text: translate(lang, "insight.typingWpmEnergyText", {
+        label: cEnergy.label,
+        r: round1(wpmMorningEnergy.r),
+        n: wpmMorningEnergy.n,
+      }),
+    });
+  }
+
+  const wpmSleep = correlationPairs(withWpm, typingWpm, (e) => e.sleepHours, "pearson");
+  const cSleep = fmtCorr(wpmSleep.r);
+  if (cSleep && wpmSleep.r != null) {
+    out.push({
+      id: "corr-wpm-sleep",
+      tone: cSleep.tone,
+      title: translate(lang, "insight.typingWpmSleepTitle"),
+      text: translate(lang, "insight.typingWpmSleepText", {
+        label: cSleep.label,
+        r: round1(wpmSleep.r),
+        n: wpmSleep.n,
+      }),
+    });
+  }
+
+  const highFocus = withWpm.filter((e) => (getEveningMetrics(e).focus ?? 0) >= 4);
+  const lowFocus = withWpm.filter((e) => (getEveningMetrics(e).focus ?? 0) > 0 && (getEveningMetrics(e).focus ?? 0) < 4);
+  const highAvg = round1(avg(highFocus.map((e) => typingWpm(e)!)));
+  const lowAvg = round1(avg(lowFocus.map((e) => typingWpm(e)!)));
+  if (highFocus.length >= 2 && lowFocus.length >= 2 && highAvg != null && lowAvg != null) {
+    const delta = Math.round((highAvg - lowAvg) * 10) / 10;
+    out.push({
+      id: "typing-focus-band",
+      tone: delta >= 3 ? "good" : delta <= -3 ? "warn" : "neutral",
+      title: translate(lang, "insight.typingFocusBandTitle"),
+      text: translate(lang, "insight.typingFocusBandText", {
+        high: highAvg,
+        low: lowAvg,
+        delta: delta > 0 ? `+${delta}` : `${delta}`,
+        highN: highFocus.length,
+        lowN: lowFocus.length,
+      }),
+    });
+  }
+
+  const sorted = [...withWpm].sort((a, b) => a.date.localeCompare(b.date));
+  if (sorted.length >= MIN_CORR_PAIRS) {
+    const idx = sorted.map((_, i) => i);
+    const wpmSeries = sorted.map((e) => typingWpm(e)!);
+    const focusSeries = sorted.map((e) => getEveningMetrics(e).focus ?? null);
+    const wpmTrend = pearson(idx, wpmSeries);
+    const focusVals = focusSeries.filter((v): v is number => v != null);
+    const focusIdx = focusSeries.map((v, i) => (v != null ? i : -1)).filter((i) => i >= 0);
+    const focusTrend =
+      focusVals.length >= MIN_CORR_PAIRS ? pearson(focusIdx, focusVals) : null;
+    if (wpmTrend != null && wpmTrend >= 0.35 && (focusTrend == null || Math.abs(focusTrend) < 0.2)) {
+      out.push({
+        id: "typing-practice-effect",
+        tone: "info",
+        title: translate(lang, "insight.typingPracticeTitle"),
+        text: translate(lang, "insight.typingPracticeText", { r: round1(wpmTrend) }),
+      });
+    }
   }
 
   return out;

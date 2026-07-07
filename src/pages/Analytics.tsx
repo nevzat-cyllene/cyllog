@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   HeartPulse,
   Info,
+  Keyboard,
   Moon,
   TrendingUp,
   Upload,
@@ -227,6 +228,9 @@ export function Analytics() {
         <Stat label={t("dash.eveningMood")} value={fmt(stats.eveningMood)} sub="/5" icon={<TrendingUp size={16} />} accent="#60a5fa" />
         <Stat label={t("dash.eveningE")} value={fmt(stats.eveningEnergy)} sub="/5" icon={<Activity size={16} />} accent="#818cf8" />
         <Stat label={t("dash.drift")} value={stats.avgDayDrift != null ? `${stats.avgDayDrift > 0 ? "+" : ""}${stats.avgDayDrift}` : "—"} sub={t("analytics.driftSub")} icon={<Activity size={16} />} accent="#c084fc" />
+        {stats.typingWpm != null && (
+          <Stat label={t("analytics.typingWpm")} value={`${stats.typingWpm}`} sub={t("analytics.typingWpmSub")} icon={<Keyboard size={16} />} accent="#22d3ee" />
+        )}
         <Stat label={t("dash.output")} value={stats.tangibleRate != null ? `%${stats.tangibleRate}` : "—"} sub={t("analytics.outputSub")} icon={<CheckCircle2 size={16} />} accent="#60a5fa" />
       </div>
 

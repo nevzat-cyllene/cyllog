@@ -159,6 +159,7 @@ export const ROUTINE_PRESETS: RoutinePreset[] = [
   { label: "Dijital detoks", unit: "score" },
   { label: "Aile zamanı", unit: "score" },
   { label: "Ders çalışma", unit: "minutes" },
+  { label: "Klavye / WPM", unit: "wpm" },
   { label: "Planlama", unit: "score" },
   { label: "Ev düzeni", unit: "score" },
 ];

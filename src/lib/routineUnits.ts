@@ -18,6 +18,8 @@ export function inferRoutineUnit(label: string): RoutineUnit {
     "ders",
   ];
   if (minutePatterns.some((p) => l.includes(p))) return "minutes";
+  const wpmPatterns = ["klavye", "keyboard", "wpm", "yazım hızı", "yazma hızı", "typing speed"];
+  if (wpmPatterns.some((p) => l.includes(p))) return "wpm";
   return "score";
 }
 
@@ -35,7 +37,13 @@ function isExtendedMinuteRoutine(label: string): boolean {
   return EXTENDED_MINUTE_LABELS.some((p) => l.includes(p));
 }
 
+export const WPM_MIN = 50;
+export const WPM_MAX = 100;
+
 export function routineSliderConfig(label: string, unit?: RoutineUnit): RoutineSliderConfig {
+  if (routineUnit(unit) === "wpm") {
+    return { min: WPM_MIN, max: WPM_MAX, step: 1, hintKey: "routine.hintWpm" };
+  }
   if (routineUnit(unit) !== "minutes") {
     return { min: 0, max: 10, step: 1, hintKey: "routine.hintScore" };
   }
@@ -55,6 +63,7 @@ export function formatRoutineValue(
   units?: { min: string; hour: string; hourShort: string }
 ): string {
   const u = routineUnit(unit);
+  if (u === "wpm") return `${Math.round(value)} WPM`;
   if (u === "minutes") {
     const h = Math.floor(value / 60);
     const m = value % 60;
@@ -77,6 +86,9 @@ export function clampRoutineValue(value: number, label: string, unit?: RoutineUn
 
 export function normalizeRoutineValue(value: number, unit?: RoutineUnit, label?: string): number {
   const u = routineUnit(unit);
+  if (u === "wpm") {
+    return Math.max(0, Math.min(1, (value - WPM_MIN) / (WPM_MAX - WPM_MIN)));
+  }
   if (u === "minutes") {
     const cap = label ? routineMinutesCap(label) : 120;
     return Math.min(value / cap, 1);

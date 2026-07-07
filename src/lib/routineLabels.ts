@@ -17,6 +17,7 @@ export const PRESET_LABEL_KEYS: Record<string, MessageKey> = {
   "dijital detoks": "routine.digitalDetox",
   "aile zamanı": "routine.family",
   "ders çalışma": "routine.study",
+  "klavye / wpm": "routine.keyboard",
   "planlama": "routine.planning",
   "ev düzeni": "routine.home",
   "uyku kalitesi": "routine.sleepQuality",

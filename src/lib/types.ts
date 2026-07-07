@@ -112,7 +112,7 @@ export interface Project {
   archived: boolean;
 }
 
-export type RoutineUnit = "score" | "minutes";
+export type RoutineUnit = "score" | "minutes" | "wpm";
 
 export interface RoutineMetric {
   id: string;

@@ -139,6 +139,7 @@ function RoutineValueBadge({
   const inputRef = useRef<HTMLInputElement>(null);
   const config = routineSliderConfig(label, unit);
   const isMinutes = unit === "minutes";
+  const isWpm = unit === "wpm";
   const unitLabels = { min: t("unit.min"), hour: t("unit.hour"), hourShort: t("unit.hourShort") };
 
   useEffect(() => {
@@ -173,7 +174,7 @@ function RoutineValueBadge({
           }
         }}
         className="w-[4.5rem] rounded-full border border-accent/40 bg-panel2 px-2 py-0.5 text-center text-[12px] font-semibold text-ink outline-none ring-1 ring-accent/25"
-        aria-label={isMinutes ? t("journal.enterMinutes") : t("journal.enterScore")}
+        aria-label={isMinutes ? t("journal.enterMinutes") : isWpm ? t("journal.enterWpm") : t("journal.enterScore")}
       />
     );
   }
@@ -242,7 +243,7 @@ function RoutineSlider({
 
 function makeMetric(label: string, unit?: RoutineUnit, value: number | null = null): RoutineMetric {
   const resolved = resolveRoutineUnit(label, unit);
-  const defaultValue = resolved === "minutes" ? 30 : 4;
+  const defaultValue = resolved === "minutes" ? 30 : resolved === "wpm" ? 70 : 4;
   return {
     id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     label,
