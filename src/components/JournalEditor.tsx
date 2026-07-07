@@ -17,6 +17,50 @@ import { useI18n } from "../lib/i18n/I18nContext";
 import type { MessageKey } from "../lib/i18n/messages";
 import { displayRoutineLabel } from "../lib/routineLabels";
 
+const JOURNAL_DRAFT_PREFIX = "cyllog.v2.journalDraft";
+
+type JournalDraftSnapshot = {
+  v: 1;
+  entryId: string;
+  date: string;
+  ts: number;
+  draft: JournalEntry;
+};
+
+function journalDraftKey(entryId: string): string {
+  return `${JOURNAL_DRAFT_PREFIX}.${entryId}`;
+}
+
+function loadJournalDraft(entryId: string): JournalDraftSnapshot | null {
+  try {
+    const raw = localStorage.getItem(journalDraftKey(entryId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as JournalDraftSnapshot;
+    if (!parsed || parsed.v !== 1) return null;
+    if (parsed.entryId !== entryId) return null;
+    if (!parsed.draft || typeof parsed.draft !== "object") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveJournalDraft(snapshot: JournalDraftSnapshot) {
+  try {
+    localStorage.setItem(journalDraftKey(snapshot.entryId), JSON.stringify(snapshot));
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearJournalDraft(entryId: string) {
+  try {
+    localStorage.removeItem(journalDraftKey(entryId));
+  } catch {
+    /* ignore */
+  }
+}
+
 function useScale(prefix: "mood" | "energy" | "focus") {
   const { t } = useI18n();
   const mood = [
@@ -234,6 +278,7 @@ export function JournalEditor({
   const [presetToAdd, setPresetToAdd] = useState("");
   const [customRoutine, setCustomRoutine] = useState("");
   const [persisting, setPersisting] = useState(false);
+  const autosaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!entry) {
@@ -248,9 +293,45 @@ export function JournalEditor({
       seen.add(key);
       return true;
     });
-    setDraft(routines.length === entry.routines.length ? entry : { ...entry, routines });
+
+    const base = routines.length === entry.routines.length ? entry : { ...entry, routines };
+    const saved = loadJournalDraft(entry.id);
+    // Restore draft if it belongs to the same day and is newer than the persisted entry.
+    if (saved && saved.date === entry.date) {
+      const savedAt = saved.draft?.updatedAt ? new Date(saved.draft.updatedAt).getTime() : 0;
+      const entryAt = entry.updatedAt ? new Date(entry.updatedAt).getTime() : 0;
+      if (Number.isFinite(savedAt) && savedAt >= entryAt) {
+        setDraft(saved.draft);
+      } else {
+        setDraft(base);
+      }
+    } else {
+      setDraft(base);
+    }
     setCustomRoutine("");
   }, [entry, open]);
+
+  // Debounced local autosave so accidental close/offline doesn't lose text.
+  useEffect(() => {
+    if (!open) return;
+    if (!draft) return;
+    if (!draft.id) return;
+
+    if (autosaveTimerRef.current) window.clearTimeout(autosaveTimerRef.current);
+    autosaveTimerRef.current = window.setTimeout(() => {
+      saveJournalDraft({
+        v: 1,
+        entryId: draft.id,
+        date: draft.date,
+        ts: Date.now(),
+        draft: { ...draft, updatedAt: new Date().toISOString() },
+      });
+    }, 400);
+
+    return () => {
+      if (autosaveTimerRef.current) window.clearTimeout(autosaveTimerRef.current);
+    };
+  }, [draft, open]);
 
   useEffect(() => {
     if (open) onBackfillRoutineLabels?.();
@@ -334,6 +415,7 @@ export function JournalEditor({
     const nutrition = namedRoutineValue(draft, ["beslen", "diyet", "su", "nutrition", "diet"]);
     const diction = namedRoutineValue(draft, ["diksiyon", "pratik", "language"]);
     const tangible = draft.wins.trim().length > 0 ? true : draft.tangibleOutput;
+    clearJournalDraft(draft.id);
     onSave(
       syncLegacyMentalFields({
         ...draft,
@@ -548,6 +630,7 @@ export function JournalEditor({
             variant="danger"
             size="md"
             onClick={() => {
+              clearJournalDraft(draft.id);
               onDelete(draft.id);
               onClose();
             }}
