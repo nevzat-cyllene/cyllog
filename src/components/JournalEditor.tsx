@@ -477,6 +477,7 @@ export function JournalEditor({
           </div>
           <Field label={t("journal.sleepNote")} className="mt-3">
             <Textarea
+              autoGrow
               placeholder={t("journal.sleepNotePh")}
               value={draft.sleepNote}
               onChange={(e) => set("sleepNote", e.target.value)}
@@ -603,6 +604,7 @@ export function JournalEditor({
           <div className="space-y-3">
             <Field label={t("journal.wins")} hint={t("journal.winsHint")}>
               <Textarea
+                autoGrow
                 placeholder={t("journal.winsPh")}
                 value={draft.wins}
                 onChange={(e) => set("wins", e.target.value)}
@@ -611,6 +613,7 @@ export function JournalEditor({
             </Field>
             <Field label={t("journal.review")} hint={t("journal.reviewHint")}>
               <Textarea
+                autoGrow
                 placeholder={t("journal.reviewPh")}
                 value={draft.comment}
                 onChange={(e) => set("comment", e.target.value)}
@@ -618,6 +621,7 @@ export function JournalEditor({
             </Field>
             <Field label={t("journal.nextDay")} hint={t("journal.nextDayHint")}>
               <Textarea
+                autoGrow
                 placeholder={t("journal.nextDayPh")}
                 value={draft.nextDay}
                 onChange={(e) => set("nextDay", e.target.value)}

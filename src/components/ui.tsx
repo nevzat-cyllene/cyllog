@@ -5,12 +5,14 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   useEffect,
+  useLayoutEffect,
   useRef,
 } from "react";
 import { debugLog } from "../lib/debugLog";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "../utils/cn";
+import { resizeTextareaPreservingScroll } from "../utils/resizeTextarea";
 
 /* --------------------------------- Card ---------------------------------- */
 export function Card({
@@ -87,11 +89,35 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cn(inputBase, props.className)} />;
 }
 
-export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function Textarea({
+  autoGrow,
+  className,
+  onChange,
+  value,
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & { autoGrow?: boolean }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const strValue = typeof value === "string" ? value : value == null ? "" : String(value);
+
+  useLayoutEffect(() => {
+    if (!autoGrow || !ref.current) return;
+    resizeTextareaPreservingScroll(ref.current);
+  }, [autoGrow, strValue]);
+
   return (
     <textarea
       {...props}
-      className={cn(inputBase, "min-h-[88px] leading-relaxed", props.className)}
+      ref={ref}
+      value={value}
+      onChange={(e) => {
+        if (autoGrow) resizeTextareaPreservingScroll(e.target);
+        onChange?.(e);
+      }}
+      className={cn(
+        inputBase,
+        autoGrow ? "min-h-[56px] resize-none overflow-hidden leading-relaxed" : "min-h-[88px] leading-relaxed",
+        className
+      )}
     />
   );
 }

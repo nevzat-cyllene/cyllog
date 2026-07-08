@@ -58,7 +58,6 @@ import {
   Select,
   Slider,
   Spinner,
-  Textarea,
 } from "../components/ui";
 import { cn } from "../utils/cn";
 import { projectGuide } from "../lib/projectGuides";
@@ -68,6 +67,7 @@ import {
   isExecutionPlanEmpty,
 } from "../lib/projectExecutionPlan";
 import { LogoMark } from "../components/Brand";
+import { AutoGrowTextarea } from "../components/AutoGrowTextarea";
 import { useI18n } from "../lib/i18n/I18nContext";
 import type { MessageKey } from "../lib/i18n/messages";
 
@@ -502,6 +502,7 @@ export function ProjectDetail({
   };
 
   const selectSectionTab = (section: SectionId) => {
+    if (section === activeSection) return;
     clearSidebarHover();
     setActiveSection(section);
     requestAnimationFrame(() => {
@@ -1912,6 +1913,7 @@ function NotionContent({
   );
 }
 
+/** Auto-grow textarea without collapsing layout and jumping scroll position. */
 function EditableBlock({
   fieldId,
   editing,
@@ -1922,6 +1924,7 @@ function EditableBlock({
   onDelete,
   hidden,
   className,
+  minHeight,
 }: {
   fieldId?: string;
   editing: boolean;
@@ -1932,6 +1935,7 @@ function EditableBlock({
   onDelete?: () => void;
   hidden?: boolean;
   className?: string;
+  minHeight?: string;
 }) {
   const titleRef = useRef<HTMLInputElement>(null);
 
@@ -1960,14 +1964,10 @@ function EditableBlock({
       </div>
       {editing ? (
         <div className="mt-1.5 pl-[11px]">
-          <textarea
+          <AutoGrowTextarea
             value={value}
             spellCheck={false}
-            onChange={(e) => {
-              e.target.style.height = "auto";
-              e.target.style.height = e.target.scrollHeight + "px";
-              onChange(e.target.value);
-            }}
+            onChange={(e) => onChange(e.target.value)}
             onBlur={(e) => {
               const titleEmpty = titleRef.current ? !titleRef.current.value.trim() : false;
               if (!e.target.value.trim() && titleEmpty && onDelete) {
@@ -1975,14 +1975,10 @@ function EditableBlock({
               }
             }}
             placeholder={placeholder}
-            className="w-full resize-none overflow-hidden bg-transparent border-none p-0 focus:outline-none focus:ring-0 text-[15.5px] leading-relaxed text-ink/90 placeholder:text-muted/50"
-            rows={1}
-            ref={(node) => {
-              if (node) {
-                node.style.height = "auto";
-                node.style.height = node.scrollHeight + "px";
-              }
-            }}
+            className={cn(
+              "text-[15.5px] leading-relaxed text-ink/90 placeholder:text-muted/50",
+              minHeight
+            )}
           />
         </div>
       ) : (
