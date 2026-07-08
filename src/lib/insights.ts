@@ -9,6 +9,7 @@ import {
 } from "./journalCheckIns";
 import { resolveRoutineUnit } from "./content";
 import { normalizeRoutineValue } from "./routineUnits";
+import { buildRoutineEffectInsights } from "./routineEffectInsights";
 
 export interface Insight {
   id: string;
@@ -429,6 +430,7 @@ export function buildInsights(
   }
 
   out.push(...buildTypingInsights(entries, lang));
+  out.push(...buildRoutineEffectInsights(entries, lang));
 
   return out;
 }

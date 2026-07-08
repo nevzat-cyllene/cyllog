@@ -33,6 +33,11 @@ import {
 } from "./dataScope";
 import { AppSplash } from "../components/AppSplash";
 import { bootSplashVisible, dismissBootSplash } from "./bootSplash";
+import {
+  buildCyllogSelfProjectPartial,
+  hasCyllogSelfProject,
+  selfProjectSeedKey,
+} from "./cyllogProjectSeed";
 
 const STORAGE_KEY_PREFIX = "cyllog.v2";
 const DATA_VERSION = 2;
@@ -288,7 +293,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           activeUserIdRef.current = userId;
           loadedRef.current = true;
-          setData({ projects, journal, settings, version: DATA_VERSION });
+
+          let nextProjects = projects;
+          const seedKey = selfProjectSeedKey(userId);
+          const alreadySeeded = localStorage.getItem(seedKey) === "1";
+          if (!hasCyllogSelfProject(projects) && !alreadySeeded) {
+            const selfProject = newProject(buildCyllogSelfProjectPartial());
+            nextProjects = [selfProject, ...projects];
+            localStorage.setItem(seedKey, "1");
+            void (async () => {
+              try {
+                await insertProject(userId, {
+                  id: selfProject.id,
+                  title: selfProject.title,
+                  purpose: selfProject.pitch,
+                  budget: selfProject.budget || 0,
+                  tech_architecture: selfProject.sectionData?.tech || "",
+                  metadata: selfProject,
+                });
+              } catch (e) {
+                console.error("cyllog self-project insert failed:", e);
+                localStorage.removeItem(seedKey);
+              }
+            })();
+          }
+
+          setData({ projects: nextProjects, journal, settings, version: DATA_VERSION });
           setLoaded(true);
         }
       } finally {

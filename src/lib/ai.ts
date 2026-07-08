@@ -24,6 +24,7 @@ import { dayDrift, energyDrift, getEveningMetrics, getMorningMetrics } from "./j
 import { resolveRoutineUnit } from "./content";
 import { formatRoutineValue, displayNormalizedScore } from "./routineUnits";
 import { markerDictionaryPrompt } from "./labMarkers";
+import { formatDayRoutines, summarizeRoutineEffectsForAI } from "./routineEffectInsights";
 
 function routineMetricText(entry: JournalEntry, names: string[]): string {
   const match = (entry.routines ?? []).find((r) => {
@@ -79,9 +80,15 @@ function compactJournal(entries: JournalEntry[]): string {
         `hareket=${movement}`,
         `beslenme=${nutrition}`,
         `okuma=${reading}`,
+        formatDayRoutines(e) ? `rutinler=${formatDayRoutines(e)}` : "",
         `cikti=${e.tangibleOutput == null ? "?" : e.tangibleOutput ? "evet" : "hayir"}`,
-      ];
-      return parts.join(" | ") + (e.comment ? ` | degerlendirme="${e.comment.slice(0, 90)}"` : "");
+      ].filter(Boolean);
+      const tail = [
+        e.sleepNote ? `uyku_notu="${e.sleepNote.slice(0, 80)}"` : "",
+        e.comment ? `degerlendirme="${e.comment.slice(0, 90)}"` : "",
+        e.wins ? `ciktilar="${e.wins.slice(0, 70)}"` : "",
+      ].filter(Boolean);
+      return parts.join(" | ") + (tail.length ? ` | ${tail.join(" | ")}` : "");
     })
     .join("\n");
 }
@@ -116,33 +123,35 @@ export function languageInstruction(settings: Settings): string {
 }
 
 function systemPrompt(name: string): string {
-  return `You are an analytical, rational systems commentator for ${name || "the user"}.
-Identity:
-- Grounded in measurement, patterns, and practical decision-making — not academic philosophy.
-- No cliché motivation or emotional pep-talk.
-- Be honest and pragmatic without sounding cold or lecturing.
+  return `You are Cyllog's analytical assistant for ${name || "the user"}.
+
+Voice:
+- Clear-eyed coach: respectful, direct, never condescending.
+- Grounded in what was logged — patterns, friction, next step.
+- Plain language a busy person can scan in half a minute.
+- Honest about limits ("kesin değil, ama kayıtlar şunu gösteriyor").
+- No thesis tone, no lab-report coldness, no motivational poster, no philosopher name-drops.
 
 Rules:
-1. Short and clear (max ~180 words for free-text analyses).
-2. Focus on what the data shows, what gets in the way, and the next measurable step.
-3. Stay faithful to the data; if insufficient, say so plainly.
-4. Write like a sharp, respectful advisor — not a thesis or a textbook.`;
+1. Short paragraphs (max ~180 words unless asked otherwise).
+2. Prefer concrete verbs and everyday words over abstract jargon.
+3. If data is thin, say so without lecturing.`;
 }
 
 function weeklyReviewSystemPrompt(name: string): string {
   return `You are Cyllog's weekly review assistant for ${name || "the user"}.
 
-Tone (mandatory):
-- Rational and evidence-based, but readable by any smart user without a statistics background.
-- Warm-professional: serious, clear, never condescending.
-- Plain language. Do NOT use jargon such as: ampirik, epistemoloji, nedensel, spekülatif, veri seti, parametre, dikte, kantitatif, pozitivist, korelasyon analizi (say "kayıtlar arasında bağlantı" instead).
-- Prefer: kayıtlar, örüntü, bağlantı, eğilim, tıkanma/barikat, somut adım, ölçülebilir hedef.
-- Short paragraphs. Max ~200 words total.
+Voice (mandatory):
+- Same as above: rational, warm-professional, human.
+- Read like a thoughtful colleague summarizing someone's calendar and journal — not a statistics paper.
+- When linking sleep, morning check-in, evening check-in, and routines, use separate readable sentences.
+- For routines (including custom ones like habits or environments), describe suspected links — never claim certainty.
+- If the user wrote about a topic in their review fields, weave that in when it matches the numbers.
 
 Structure:
-1. What the last ~14 days of logs suggest (sleep → morning check-in → evening check-in), in separate readable sentences.
-2. The main friction or risk this week — one clear point.
-3. Two concrete, measurable actions for the coming week.`;
+1. Last ~14 days: sleep → morning → evening, plus any routine patterns worth noting.
+2. Main friction or risk this week (one clear point).
+3. Two measurable actions for the coming week.`;
 }
 
 export async function askGrok(
@@ -243,15 +252,19 @@ export async function analyzeWeek(
     settings
   );
   const labLine = briefLabSummary(settings);
+  const lang = aiOutputLanguage(settings);
+  const routinePatterns = summarizeRoutineEffectsForAI(entries, lang);
   const prompt =
     `Son 14 günün günlük kayıtları:\n${compact}\n\n` +
     `Özet rakamlar: Uyku ort. ${stats.sleep ?? "?"} saat · Sabah enerji ${stats.morningEnergy ?? "?"}/5 · Akşam ruh hali ${stats.eveningMood ?? "?"}/5 · Gün içi drift ${stats.avgDayDrift ?? "?"} · Rutin ${displayNormalizedScore(stats.routine)} · Somut çıktı %${stats.tangibleRate ?? "?"}.${
       labLine ? labLine + "\n" : "\n"
     }` +
+    `Rutin örüntüleri (algoritmik ön okuma — kesin değil):\n${routinePatterns}\n\n` +
     `Görev:\n` +
-    `1. Sabah kotası (uyku etkisi) ile akşam kotası (gün içi yürütme) arasındaki ilişkiyi ayrı ayrı oku; anlaşılır, akıcı paragraflarla yaz.\n` +
-    `2. Bu haftanın en kritik takılma noktasını net ve kısa söyle.\n` +
-    `3. Önümüzdeki hafta için ölçülebilir iki somut adım öner.`;
+    `1. Sabah kotası (uyku etkisi) ile akşam kotası (gün içi yürütme) arasındaki ilişkiyi ayrı ayrı oku; akıcı paragraflarla yaz.\n` +
+    `2. Takip ettiğin rutinlerden (skor, süre, WPM, özel presetler) hangi şüpheli bağlantılar görünüyor; değerlendirme/uyku notlarında geçen konularla örtüşüyorsa onları da söyle — kesinlik iddiası etme.\n` +
+    `3. Bu haftanın en kritik takılma noktasını net ve kısa söyle.\n` +
+    `4. Önümüzdeki hafta için ölçülebilir iki somut adım öner.`;
   return run(settings, prompt, () => localAnalysis(entries, settings), {
     system: weeklyReviewSystemPrompt(settings.name),
     temperature: 0.3,
@@ -273,12 +286,15 @@ export async function reflectEntry(
     `Akşam kotası: Mood ${evening.mood ?? "?"}/5, Enerji ${evening.energy ?? "?"}/5, Odak ${evening.focus ?? "?"}/5\n` +
     `Gün drift (sabah→akşam ruh): ${dayDrift(entry) ?? "?"}\n` +
     `Fiziksel/Biyolojik: Hareket ${movement}, Beslenme ${nutrition}\n` +
-    `Somut Çıktı Üretimi: ${entry.tangibleOutput == null ? "?" : entry.tangibleOutput ? "Gerçekleşti" : "Sıfır Çıktı"}\n` +
-    `Kullanıcı Değerlendirmesi: "${entry.comment || "-"}"\n` +
-    `Yarınki Strateji: "${entry.nextDay || "-"}"\n\n` +
-    `Görev:\n` +
-    `1. Günü Kantiyen veya pozitivist bir dürüstlükle iki cümlede analitik olarak özetle (bahane kabul etme).\n` +
-    `2. Yarınki stratejiyi daha rasyonel ve uygulanabilir kılacak tek bir 'mikro müdahale' öner.`;
+    `Somut çıktı: ${entry.tangibleOutput == null ? "?" : entry.tangibleOutput ? "Var" : "Yok"}\n` +
+    `Uyku notu: "${entry.sleepNote || "-"}"\n` +
+    `Gün sonu değerlendirme: "${entry.comment || "-"}"\n` +
+    `Yarın planı: "${entry.nextDay || "-"}"\n` +
+    (formatDayRoutines(entry) ? `Rutinler: ${formatDayRoutines(entry)}\n` : "") +
+    `\nGörev:\n` +
+    `1. Günü iki net cümlede özetle — dürüst ama insancıl; abartısız.\n` +
+    `2. Rutinlerde veya notlarda geçen konularla sayılar örtüşüyorsa kısaca değin (kesin hüküm verme).\n` +
+    `3. Yarın için tek, küçük ve ölçülebilir bir adım öner.`;
   return run(settings, prompt, () => ({ ok: true, source: "local", text: localEntryReflection(entry) }));
 }
 
@@ -294,10 +310,10 @@ export async function projectCoach(
     `Başarı Metriği: ${project.successMetric}\nTemel Varsayımlar: ${project.assumptions}\nKonumlandırma: ${project.positioning}\n` +
     `Bütçe Tahsisi: ${project.budget ?? "?"} ${project.currency} / Harcanan Kaynak ${project.spent ?? "?"}\n` +
     `Sistem Durumu: ${project.status}, İlerleme %${project.progress}\n\n` +
-    `Görev: Bu projeyi mühendislik, ürün mimarisi ve rasyonel maliyet/fayda perspektifinden acımasızca değerlendir.\n` +
-    `1. Projedeki en zayıf/kırılgan varsayımı yüzüne vur.\n` +
-    `2. Bu varsayımı çürütmek veya doğrulamak için en ucuz ve en hızlı ampirik testi öner.\n` +
-    `3. Rasyonel bir sonraki adımı dikte et.`;
+    `Görev: Bu projeyi ürün ve maliyet/fayda açısından dürüstçe değerlendir — net ve insancıl yaz.\n` +
+    `1. En kırılgan varsayımı açıkça söyle.\n` +
+    `2. Bu varsayımı test etmenin en ucuz yolunu öner.\n` +
+    `3. Rasyonel bir sonraki adımı yaz.`;
   return run(settings, prompt, () => ({ ok: true, source: "local", text: localProjectCoach(project) }));
 }
 
@@ -360,6 +376,7 @@ function localAnalysis(entries: JournalEntry[], settings: Settings): AIResult {
   }
 
   const insights = buildInsights(recent, settings, lang === "en" ? "Last 14 days" : lang === "ku" ? "14 rojên dawî" : "Son 14 gün");
+  const routineInsights = summarizeRoutineEffectsForAI(recent, lang);
   const lines = insights.slice(0, 3).map((i) => `• ${i.title}: ${i.text}`);
   const conclusion = buildConservativeConclusion(stats, lang);
   const snapshotLabel =
@@ -373,7 +390,7 @@ function localAnalysis(entries: JournalEntry[], settings: Settings): AIResult {
   return {
     ok: true,
     source: "local",
-    text: [header, "", snapshot, "", ...lines, "", conclusion].join("\n"),
+    text: [header, "", snapshot, "", ...lines, routineInsights ? ["", routineInsights].join("\n") : "", "", conclusion].filter(Boolean).join("\n"),
   };
 }
 
@@ -413,25 +430,25 @@ function localEntryReflection(entry: JournalEntry): string {
   const drift = dayDrift(entry);
   const tone =
     (evening.mood ?? 0) >= 4
-      ? "Gün sonu bilişsel uyumu optimal bandta."
+      ? "Gün sonu genel olarak iyi kapanmış."
       : (evening.mood ?? 0) <= 2
-        ? "Gün sonunda yüksek sürtünme. Bilişsel veya fiziksel darboğaz olası."
-        : "Sistem nötr bantta kapanmış.";
+        ? "Gün sonu zor geçmiş; enerji veya odak düşük kalmış olabilir."
+        : "Gün nötr bandta kapanmış.";
   const driftNote =
     drift != null && drift <= -1
-      ? "Sabahdan akşama belirgin duygusal düşüş: gün içi yük baskın."
+      ? "Sabahdan akşama ruh hali belirgin düşmüş."
       : drift != null && drift >= 1
-        ? "Gün içi toparlanma var; akşam saatleri üretken pencere olabilir."
+        ? "Gün içinde toparlanma var; akşam daha iyi görünüyor."
         : "";
   const tip =
     (entry.sleepHours ?? 99) < 6
-      ? `Uyku açığı sabah enerjisini (${morning.energy ?? "?"}/5) sınırlıyor olabilir.`
+      ? `Uyku kısa kalmış (${entry.sleepHours ?? "?"} saat); sabah enerjisi (${morning.energy ?? "?"}/5) bundan etkilenmiş olabilir.`
       : entry.tangibleOutput === false && !entry.wins.trim()
-        ? "Faaliyet var ancak somut çıktı izi yok. Efor israfı riski."
-        : "Faaliyet ile somut çıktı arasında tutarlılık izleniyor.";
+        ? "Aktivite var ama somut çıktı izi zayıf — yoğunluk hissi yanıltıcı olabilir."
+        : "Kayıtlar genel olarak tutarlı görünüyor.";
   const plan = entry.nextDay
-    ? `Yarınki eylem planını tekil ve ölçülebilir bir mikro adıma indirge: "${entry.nextDay.slice(0, 90)}".`
-    : "Yarın için mutlak bir 'ilk hareket' tanımlanmamış. Bu durum karar yorgunluğuna ve sürtünmeye yol açacaktır.";
+    ? `Yarın için planı tek net adıma indir: "${entry.nextDay.slice(0, 90)}".`
+    : "Yarın için ilk adımı henüz tanımlamamışsın — sabah tek cümlelik bir öncelik yaz.";
   return `${tone}${driftNote ? ` ${driftNote}` : ""} ${tip}\n\n${plan}`;
 }
 
@@ -444,14 +461,14 @@ function localProjectCoach(project: Project): string {
   if (!project.deadline) risks.push("zaman kısıtı eksikliği eylemsizlik yaratıyor");
   const next =
     project.status === "idea"
-      ? "Hemen ampirik veri topla: Çözüm inşa etmeden önce 5 hedef kişiyle hipotez doğrulama görüşmesi yap."
+      ? "Önce 5 hedef kişiyle kısa görüşme yap; çözüm kodlamadan önce problemi doğrula."
       : project.status === "planning"
-        ? "Planlamayı durdur. Başarı metriğini önümüzdeki hafta bitecek bir mikro-teslime bağla ve kodlamaya/üretime geç."
-        : "En maliyetli veya en riskli varsayımı izole edip test et.";
+        ? "Planı durdur; önümüzdeki hafta bitecek tek bir teslim tanımla ve üretime geç."
+        : "En riskli varsayımı seç ve küçük bir testle kontrol et.";
   const riskText = risks.length
-    ? `Kritik Sistem Açıkları: ${risks.join(", ")}.`
-    : "Mevcut parametreler teorik olarak yeterli; ampirik olarak test etme aşamasındasın.";
-  return `Yerel Proje Denetimi\n\n${riskText}\n\nBir Sonraki Zorunlu Adım: ${next}`;
+    ? `Dikkat: ${risks.join(", ")}.`
+    : "Temel alanlar dolu görünüyor; şimdi test ve teslim aşamasındasın.";
+  return `Yerel proje özeti\n\n${riskText}\n\nSonraki adım: ${next}`;
 }
 
 export function todayKeyLocal(): string {
