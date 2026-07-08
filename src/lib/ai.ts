@@ -118,16 +118,31 @@ export function languageInstruction(settings: Settings): string {
 function systemPrompt(name: string): string {
   return `You are an analytical, rational systems commentator for ${name || "the user"}.
 Identity:
-- Think along Kant, Hegel, Nietzsche, Sartre, Camus, Foucault and modern game theory / behavioral science.
+- Grounded in measurement, patterns, and practical decision-making — not academic philosophy.
 - No cliché motivation or emotional pep-talk.
-- Be structurally honest and pragmatic.
-- Prefer terms like friction, allocation, deviation, causality over cheerleading.
+- Be honest and pragmatic without sounding cold or lecturing.
 
 Rules:
 1. Short and clear (max ~180 words for free-text analyses).
-2. Focus on measurement, patterns, risk, friction, and the next rational step.
-3. Stay faithful to the data; if insufficient, say so.
-4. Output is a structural report, not literature.`;
+2. Focus on what the data shows, what gets in the way, and the next measurable step.
+3. Stay faithful to the data; if insufficient, say so plainly.
+4. Write like a sharp, respectful advisor — not a thesis or a textbook.`;
+}
+
+function weeklyReviewSystemPrompt(name: string): string {
+  return `You are Cyllog's weekly review assistant for ${name || "the user"}.
+
+Tone (mandatory):
+- Rational and evidence-based, but readable by any smart user without a statistics background.
+- Warm-professional: serious, clear, never condescending.
+- Plain language. Do NOT use jargon such as: ampirik, epistemoloji, nedensel, spekülatif, veri seti, parametre, dikte, kantitatif, pozitivist, korelasyon analizi (say "kayıtlar arasında bağlantı" instead).
+- Prefer: kayıtlar, örüntü, bağlantı, eğilim, tıkanma/barikat, somut adım, ölçülebilir hedef.
+- Short paragraphs. Max ~200 words total.
+
+Structure:
+1. What the last ~14 days of logs suggest (sleep → morning check-in → evening check-in), in separate readable sentences.
+2. The main friction or risk this week — one clear point.
+3. Two concrete, measurable actions for the coming week.`;
 }
 
 export async function askGrok(
@@ -229,15 +244,18 @@ export async function analyzeWeek(
   );
   const labLine = briefLabSummary(settings);
   const prompt =
-    `Son 14 günlük ampirik veri seti:\n${compact}\n\n` +
-    `Özet Metrikler: Uyku ${stats.sleep ?? "?"}s, Sabah E ${stats.morningEnergy ?? "?"}/5, Akşam Mood ${stats.eveningMood ?? "?"}/5, Drift ${stats.avgDayDrift ?? "?"}, Rutin ${displayNormalizedScore(stats.routine)}, Somut Çıktı %${stats.tangibleRate ?? "?"}.${
+    `Son 14 günün günlük kayıtları:\n${compact}\n\n` +
+    `Özet rakamlar: Uyku ort. ${stats.sleep ?? "?"} saat · Sabah enerji ${stats.morningEnergy ?? "?"}/5 · Akşam ruh hali ${stats.eveningMood ?? "?"}/5 · Gün içi drift ${stats.avgDayDrift ?? "?"} · Rutin ${displayNormalizedScore(stats.routine)} · Somut çıktı %${stats.tangibleRate ?? "?"}.${
       labLine ? labLine + "\n" : "\n"
     }` +
     `Görev:\n` +
-    `1. Sabah kotası (uyku etkisi) ile akşam kotası (gün içi yürütme) arasındaki nedensel örüntüyü ayır.\n` +
-    `2. Sistemin işleyişindeki en kritik sürtünmeyi (friction) acımasızca yüzleştir.\n` +
-    `3. Önümüzdeki hafta için rasyonel ve ölçülebilir iki kesin müdahale dikte et.`;
-  return run(settings, prompt, () => localAnalysis(entries, settings));
+    `1. Sabah kotası (uyku etkisi) ile akşam kotası (gün içi yürütme) arasındaki ilişkiyi ayrı ayrı oku; anlaşılır, akıcı paragraflarla yaz.\n` +
+    `2. Bu haftanın en kritik takılma noktasını net ve kısa söyle.\n` +
+    `3. Önümüzdeki hafta için ölçülebilir iki somut adım öner.`;
+  return run(settings, prompt, () => localAnalysis(entries, settings), {
+    system: weeklyReviewSystemPrompt(settings.name),
+    temperature: 0.3,
+  });
 }
 
 export async function reflectEntry(
@@ -286,14 +304,19 @@ export async function projectCoach(
 async function run(
   settings: Settings,
   prompt: string,
-  fallback: () => AIResult
+  fallback: () => AIResult,
+  opts?: { system?: string; temperature?: number; maxTokens?: number }
 ): Promise<AIResult> {
   if (!hasGrok(settings)) {
     await new Promise((r) => setTimeout(r, 450));
     return fallback();
   }
   try {
-    const text = await askGrok(settings, [{ role: "user", content: prompt }]);
+    const text = await askGrok(settings, [{ role: "user", content: prompt }], {
+      system: opts?.system,
+      temperature: opts?.temperature,
+      maxTokens: opts?.maxTokens,
+    });
     return { ok: true, text, source: "grok" };
   } catch (e) {
     return {
@@ -301,60 +324,87 @@ async function run(
       source: "error",
       text:
         (e as Error).message +
-        "\n\nBağlantı kurulamadı. Sistem, yerel algoritmik inceleme katmanına geçiş yaptı.",
+        "\n\nBağlantı kurulamadı. Yerel özet katmanına geçildi.",
     };
   }
 }
 
 function localAnalysis(entries: JournalEntry[], settings: Settings): AIResult {
+  const lang = aiOutputLanguage(settings);
   const series = dailySeries(entries, 14);
   const recent = entries.filter((e) => series.some((s) => s.date === e.date));
   const stats = periodStats(recent, settings);
   const streak = computeStreak(entries);
 
+  const header =
+    lang === "en" ? "Local weekly summary" : lang === "ku" ? "Kurteya hefteyê ya herêmî" : "Yerel haftalık özet";
+
   if (recent.length < 7) {
+    const needMore =
+      lang === "en"
+        ? `Not enough logs yet (${recent.length} days). A solid weekly summary needs at least 7 days.`
+        : lang === "ku"
+          ? `Hîn tomar têr nîn (${recent.length} roj). Ji bo kurteyeke saxlem herî kêm 7 roj pêwîst in.`
+          : `Henüz yeterli kayıt yok (${recent.length} gün). Sağlam bir haftalık özet için en az 7 gün lazım.`;
+    const snapshot =
+      lang === "en"
+        ? `So far: Sleep ${stats.sleep ?? "?"}h · Routine ${stats.routine ?? "?"}/10 · Tangible output ${stats.tangibleRate ?? "?"}%. Streak: ${streak} days.`
+        : lang === "ku"
+          ? `Niha: Xew ${stats.sleep ?? "?"} saet · Rûtîn ${stats.routine ?? "?"}/10 · Encam ${stats.tangibleRate ?? "?"}%. Zincîre: ${streak} roj.`
+          : `Şimdilik: Uyku ${stats.sleep ?? "?"} saat · Rutin ${stats.routine ?? "?"}/10 · Somut çıktı %${stats.tangibleRate ?? "?"}. Seri: ${streak} gün.`;
     return {
       ok: true,
       source: "local",
-      text: [
-        "Sistematik Yerel İnceleme",
-        "",
-        `Ampirik veri yetersiz. Güvenilir bir korelasyon analizi için yeterli girdi yok (${recent.length} gün).`,
-        "En az bir haftalık kesintisiz girdi olmadan nedensel bir yorum yapmak spekülatif olur.",
-        `Mevcut ham durum: Uyku ${stats.sleep ?? "?"}s · Rutin ${stats.routine ?? "?"}/10 · Somut Çıktı %${stats.tangibleRate ?? "?"}. Süreklilik: ${streak} gün.`,
-      ].join("\n"),
+      text: [header, "", needMore, snapshot].join("\n"),
     };
   }
 
-  const insights = buildInsights(recent, settings, "Son 14 gün");
-  const lines = insights.slice(0, 3).map((i) => `• [${i.title.toUpperCase()}]: ${i.text}`);
-  const conclusion = buildConservativeConclusion(stats);
+  const insights = buildInsights(recent, settings, lang === "en" ? "Last 14 days" : lang === "ku" ? "14 rojên dawî" : "Son 14 gün");
+  const lines = insights.slice(0, 3).map((i) => `• ${i.title}: ${i.text}`);
+  const conclusion = buildConservativeConclusion(stats, lang);
+  const snapshotLabel =
+    lang === "en" ? "Snapshot" : lang === "ku" ? "Kurte" : "Özet";
+  const snapshot =
+    lang === "en"
+      ? `${snapshotLabel}: Sleep ${stats.sleep ?? "?"}h · Morning energy ${stats.morningEnergy ?? "?"}/5 · Evening mood ${stats.eveningMood ?? "?"}/5 · Drift ${stats.avgDayDrift ?? "?"} · Routine ${stats.routine ?? "?"}/10 · Output ${stats.tangibleRate ?? "?"}%. Streak: ${streak} days.`
+      : lang === "ku"
+        ? `${snapshotLabel}: Xew ${stats.sleep ?? "?"} saet · Enerjiya sibê ${stats.morningEnergy ?? "?"}/5 · Rewşa êvarê ${stats.eveningMood ?? "?"}/5 · Drift ${stats.avgDayDrift ?? "?"} · Rûtîn ${stats.routine ?? "?"}/10 · Encam ${stats.tangibleRate ?? "?"}%. Zincîre: ${streak} roj.`
+        : `${snapshotLabel}: Uyku ${stats.sleep ?? "?"} saat · Sabah enerji ${stats.morningEnergy ?? "?"}/5 · Akşam ruh hali ${stats.eveningMood ?? "?"}/5 · Drift ${stats.avgDayDrift ?? "?"} · Rutin ${stats.routine ?? "?"}/10 · Somut çıktı %${stats.tangibleRate ?? "?"}. Seri: ${streak} gün.`;
   return {
     ok: true,
     source: "local",
-    text: [
-      "Sistematik Yerel İnceleme",
-      "",
-      `Veri Kesiti: Uyku ${stats.sleep ?? "?"}s · Sabah E ${stats.morningEnergy ?? "?"}/5 · Akşam Mood ${stats.eveningMood ?? "?"}/5 · Drift ${stats.avgDayDrift ?? "?"} · Rutin ${stats.routine ?? "?"}/10 · Somut Çıktı %${stats.tangibleRate ?? "?"}. Süreklilik: ${streak} gün.`,
-      "",
-      ...lines,
-      "",
-      conclusion,
-    ].join("\n"),
+    text: [header, "", snapshot, "", ...lines, "", conclusion].join("\n"),
   };
 }
 
-function buildConservativeConclusion(stats: ReturnType<typeof periodStats>): string {
+function buildConservativeConclusion(stats: ReturnType<typeof periodStats>, lang: AppLanguage = "tr"): string {
+  const label = lang === "en" ? "Takeaway" : lang === "ku" ? "Encam" : "Sonuç";
   if ((stats.tangibleRate ?? 0) >= 70 && (stats.routine ?? 0) >= 6) {
-    return "Analiz: Yürütme disiplini ve somut çıktı korelasyonu yüksek. Sisteme müdahale etmeyin, mevcut rutini koruyun.";
+    return lang === "en"
+      ? `${label}: Output and routine look strong. Keep the current rhythm; no need to overhaul.`
+      : lang === "ku"
+        ? `${label}: Encam û rûtîn xurt in. Rîtmê parastinê — guhertina mezin pêwîst nîne.`
+        : `${label}: Çıktı ve rutin güçlü görünüyor. Mevcut ritmi koru; büyük değişiklik gerekmiyor.`;
   }
   if ((stats.sleep ?? 0) < 6 && (stats.morningEnergy ?? 5) <= 2.5) {
-    return "Analiz: Uyku açığı sabah enerjisini baskılıyor. Daha karmaşık stratejilerden önce biyolojik temel ritmi onarın.";
+    return lang === "en"
+      ? `${label}: Sleep is likely holding back morning energy. Fix rest before adding more tactics.`
+      : lang === "ku"
+        ? `${label}: Kêmasiya xewê dibe ku energiya sibê sînordar bike. Berî taktîkên nû, bingeha xewê rast bikin.`
+        : `${label}: Uyku açığı sabah enerjisini baskılıyor olabilir. Yeni taktiklerden önce uyku temelini düzelt.`;
   }
   if ((stats.routine ?? 0) < 4 && (stats.tangibleRate ?? 100) < 40) {
-    return "Analiz: Disiplinsizlik ve verimsizlik sarmalı mevcut. Mikro hedeflere dönerek sistem sürtünmesini acilen sıfırlamanız gerekiyor.";
+    return lang === "en"
+      ? `${label}: Routine and visible output are both low. Shrink goals to one or two daily wins.`
+      : lang === "ku"
+        ? `${label}: Rûtîn û encama berçav her du lawaz in. Armancan biçûk bikin — rojane 1–2 biserketin.`
+        : `${label}: Rutin ve somut çıktı ikisi de düşük. Hedefleri küçült; günlük 1–2 net kazanıma odaklan.`;
   }
-  return "Analiz: Verilerde belirgin bir yapısal kırılma yok; ancak sistem optimal verimlilikte de çalışmıyor. Parametreleri kaydetmeye devam edin.";
+  return lang === "en"
+    ? `${label}: No major break in the pattern, but you're not at peak either. Keep logging; the picture will sharpen.`
+    : lang === "ku"
+      ? `${label}: Şikestineke mezin nîne, lê li ser asta herî bilind jî nînî. Tomarê berdewam bike; dîmen zelaltir dibe.`
+      : `${label}: Belirgin bir kırılma yok ama zirvede de değilsin. Kayıt tutmaya devam et; tablo netleşecek.`;
 }
 
 function localEntryReflection(entry: JournalEntry): string {
