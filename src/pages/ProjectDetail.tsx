@@ -1063,6 +1063,11 @@ export function ProjectDetail({
         onClose={() => setVoiceUpdateOpen(false)}
         project={p}
         settings={settings}
+        activeSection={activeSection}
+        sectionLabel={
+          allSections.find((s) => s.id === activeSection)?.label ??
+          (SECTION_I18N[activeSection] ? t(SECTION_I18N[activeSection]!) : activeSection)
+        }
         onApply={async (patch, attachment, changes) => {
           const next: Partial<Project> = { ...patch };
           if (attachment) {
@@ -1074,11 +1079,14 @@ export function ProjectDetail({
             setSeenVoiceChangeIds(new Set());
             setExpandedVoiceChangeId(changes[0].id);
           }
-          // Ses kaydı Belge & döküman'da; metin değişiklikleri banner ile görünür
-          if (attachment) {
+          // Metin değiştiyse o bölüme git; yalnızca ses eklendiyse medyaya düş
+          const textChanges = (changes ?? []).filter((c) => c.id !== "attachments");
+          if (textChanges.length) {
+            const preferred =
+              textChanges.find((c) => c.sectionId === activeSection) ?? textChanges[0];
+            jumpToVoiceChange(preferred);
+          } else if (attachment) {
             activateSection("media");
-          } else if (changes?.length) {
-            jumpToVoiceChange(changes[0]);
           }
         }}
       />

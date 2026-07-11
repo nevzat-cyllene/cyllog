@@ -16,12 +16,17 @@ export function ProjectVoiceUpdateModal({
   onClose,
   project,
   settings,
+  activeSection,
+  sectionLabel,
   onApply,
 }: {
   open: boolean;
   onClose: () => void;
   project: Project;
   settings: Settings;
+  /** Section the user is viewing — voice note is biased here. */
+  activeSection?: string;
+  sectionLabel?: string;
   onApply: (
     patch: Partial<Project>,
     attachment?: Awaited<ReturnType<typeof buildVoiceAttachment>>,
@@ -101,7 +106,8 @@ export function ProjectVoiceUpdateModal({
         settings,
         project,
         voiceText,
-        audioBlobRef.current
+        audioBlobRef.current,
+        { activeSection }
       );
 
       setPhase("saving");
@@ -138,7 +144,9 @@ export function ProjectVoiceUpdateModal({
           <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line2 sm:hidden" aria-hidden />
           <h2 className="pr-8 text-lg font-semibold tracking-tight sm:text-xl">Sesle güncelle</h2>
           <p className="mt-2 max-w-prose text-[13px] leading-relaxed text-muted sm:text-[14px]">
-            Aklına geleni söyle — AI mevcut projede doğru alanları günceller veya ekler; yapıyı bozmaz.
+            {sectionLabel
+              ? `Şu an “${sectionLabel}” bölümündesin — fikrini söyle, buraya eklenir. Başka bir konudan bahsedersen AI onu da doğru alana yazar.`
+              : "Aklına geleni söyle — AI mevcut projede doğru alanları günceller veya ekler; yapıyı bozmaz."}
           </p>
         </div>
 

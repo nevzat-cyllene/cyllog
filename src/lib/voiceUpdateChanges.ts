@@ -1,4 +1,5 @@
 import type { Project } from "./types";
+import { SECTION_DATA_KEYS } from "./projectVoiceUpdate";
 
 export interface VoiceUpdateChange {
   id: string;
@@ -25,33 +26,7 @@ const TEXT_FIELD_META: Record<string, { sectionId: string; label: string }> = {
   notes: { sectionId: "notes", label: "Notlar" },
 };
 
-const SECTION_DATA_META: Record<string, { sectionId: string; label: string }> = {
-  "finance-notes": { sectionId: "finance", label: "Finansal notlar" },
-  "market-size": { sectionId: "market", label: "Pazar büyüklüğü" },
-  alternatives: { sectionId: "market", label: "Mevcut alternatifler" },
-  opportunity: { sectionId: "market", label: "Fırsat penceresi" },
-  "benchmark-companies": { sectionId: "competitors", label: "Pazar oyuncuları" },
-  "direct-competitors": { sectionId: "competitors", label: "Doğrudan rakipler" },
-  "indirect-competitors": { sectionId: "competitors", label: "Dolaylı rakipler" },
-  differentiation: { sectionId: "competitors", label: "Farklılaşma" },
-  moat: { sectionId: "competitors", label: "Savunulabilirlik" },
-  "marketing-strategy": { sectionId: "marketing", label: "Pazarlama stratejisi" },
-  channels: { sectionId: "marketing", label: "Kanal stratejisi" },
-  message: { sectionId: "marketing", label: "Mesaj / yaratıcı açı" },
-  campaign: { sectionId: "marketing", label: "Deneme kampanyası" },
-  "primary-metric": { sectionId: "metrics", label: "Birincil metrik" },
-  "secondary-metrics": { sectionId: "metrics", label: "İkincil sinyaller" },
-  "risk-signals": { sectionId: "metrics", label: "Risk göstergeleri" },
-  "market-references": { sectionId: "materials", label: "Kaynaklar" },
-  materials: { sectionId: "materials", label: "Gerekli kaynaklar" },
-  checklist: { sectionId: "materials", label: "Kontrol listesi" },
-  "exec-summary": { sectionId: "execution", label: "Yürütme özeti" },
-  "exec-discovery": { sectionId: "execution", label: "Keşif & araştırma" },
-  "exec-design": { sectionId: "execution", label: "Tasarım (UX/UI)" },
-  "exec-build": { sectionId: "execution", label: "Geliştirme / üretim" },
-  "exec-qa-launch": { sectionId: "execution", label: "Test & lansman" },
-  "exec-tools": { sectionId: "execution", label: "Araç envanteri" },
-};
+const SECTION_DATA_META = SECTION_DATA_KEYS;
 
 function clip(text: string, max = 320): string {
   const t = text.trim();
