@@ -479,9 +479,12 @@ function buildPortableMarkdown(data: ReturnType<typeof useData>["data"]): string
     lines.push(`- Uyku: ${e.sleepHours ?? "?"} saat | Kalite: ${e.sleepQuality ?? "?"}/10`);
     lines.push(`- Sabah: mood ${e.checkIns?.morning?.mood ?? "?"}/5 | enerji ${e.checkIns?.morning?.energy ?? "?"}/5`);
     lines.push(`- Akşam: mood ${e.checkIns?.evening?.mood ?? e.mood ?? "?"}/5 | enerji ${e.checkIns?.evening?.energy ?? e.energy ?? "?"}/5 | odak ${e.checkIns?.evening?.focus ?? e.focus ?? "?"}/5`);
-    if (e.routines.length) {
+    const routineLines = e.routines
+      .filter((r) => r.value != null)
+      .map((r) => `${r.label}=${formatRoutineValue(r.value!, resolveRoutineUnit(r.label, r.unit))}`);
+    if (routineLines.length) {
       lines.push(
-        `- Rutinler: ${e.routines.map((r) => `${r.label}=${r.value != null ? formatRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit)) : "?"}`).join(", ")}`
+        `- Rutinler: ${routineLines.join(", ")}`
       );
     }
     if (e.wins) lines.push(`- Somut çıktı: ${e.wins}`);

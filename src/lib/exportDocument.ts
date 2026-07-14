@@ -36,8 +36,8 @@ export function buildJournalEntrySections(entries: JournalEntry[]): ExportSectio
 
   return entries.map((e) => {
     const routineLines = e.routines
-      .filter((r) => r.label.trim())
-      .map((r) => `  • ${r.label}: ${r.value == null ? "—" : formatRoutineValue(r.value, resolveRoutineUnit(r.label, r.unit))}`);
+      .filter((r) => r.label.trim() && r.value != null)
+      .map((r) => `  • ${r.label}: ${formatRoutineValue(r.value!, resolveRoutineUnit(r.label, r.unit))}`);
 
     const morning = getMorningMetrics(e);
     const evening = getEveningMetrics(e);

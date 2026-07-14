@@ -16,7 +16,7 @@ import type {
   RoutineUnit,
   Settings,
 } from "./types";
-import { DEFAULT_ROUTINES, DEFAULT_SETTINGS, dedupeTrackingGoals, resolveRoutineUnit } from "./content";
+import { DEFAULT_SETTINGS, dedupeTrackingGoals, resolveRoutineUnit } from "./content";
 import { dateKey } from "./date";
 import { supabase } from "./supabase";
 import { parseUserProfile } from "./userProfile";
@@ -62,10 +62,6 @@ export function makeRoutine(label: string, value: number | null = null, unit?: R
   return { id: uid(), label, value, unit: resolveRoutineUnit(label, unit) };
 }
 
-function defaultRoutines(): RoutineMetric[] {
-  return DEFAULT_ROUTINES.map((preset) => makeRoutine(preset.label, null, preset.unit));
-}
-
 function normalizeProject(raw: Partial<Project>): Project {
   const now = new Date().toISOString();
   return {
@@ -103,12 +99,20 @@ function normalizeProject(raw: Partial<Project>): Project {
   };
 }
 
-function dedupeRoutines(routines: RoutineMetric[]): RoutineMetric[] {
+type NormalizeEntryOptions = {
+  preserveRoutinePlaceholders?: boolean;
+};
+
+function dedupeRoutines(
+  routines: RoutineMetric[],
+  options: NormalizeEntryOptions = {}
+): RoutineMetric[] {
   const seen = new Set<string>();
   const out: RoutineMetric[] = [];
   for (const r of routines) {
     const key = (r.label ?? "").trim().toLowerCase();
     if (!key || seen.has(key)) continue;
+    if (!options.preserveRoutinePlaceholders && r.value == null) continue;
     seen.add(key);
     out.push({
       id: r.id ?? uid(),
@@ -120,6 +124,29 @@ function dedupeRoutines(routines: RoutineMetric[]): RoutineMetric[] {
   return out;
 }
 
+function legacyRoutines(raw: Partial<JournalEntry>): RoutineMetric[] {
+  const routines: RoutineMetric[] = [];
+  if (raw.sports != null) routines.push(makeRoutine("Spor / hareket", raw.sports, "score"));
+  if (raw.nutrition != null) routines.push(makeRoutine("Beslenme / diyet", raw.nutrition, "score"));
+  if (raw.diction != null) routines.push(makeRoutine("Diksiyon / pratik", raw.diction, "score"));
+  return routines;
+}
+
+function mergeLegacyRoutineValues(
+  raw: Partial<JournalEntry>,
+  routines: RoutineMetric[]
+): RoutineMetric[] {
+  const seen = new Set(routines.map((r) => r.label.trim().toLowerCase()));
+  const merged = [...routines];
+  for (const routine of legacyRoutines(raw)) {
+    const key = routine.label.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(routine);
+  }
+  return merged;
+}
+
 function normalizeSettings(raw: Partial<Settings> | undefined): Settings {
   const merged = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
   return {
@@ -128,16 +155,15 @@ function normalizeSettings(raw: Partial<Settings> | undefined): Settings {
   };
 }
 
-function normalizeEntry(raw: Partial<JournalEntry>): JournalEntry {
+function normalizeEntry(
+  raw: Partial<JournalEntry>,
+  options: NormalizeEntryOptions = {}
+): JournalEntry {
   const now = new Date().toISOString();
   const derivedRoutines =
     raw.routines && raw.routines.length
-      ? dedupeRoutines(raw.routines)
-      : [
-          makeRoutine("Spor / hareket", raw.sports ?? null, "score"),
-          makeRoutine("Beslenme / diyet", raw.nutrition ?? null, "score"),
-          makeRoutine("Kitap okuma", null, "minutes"),
-        ];
+      ? mergeLegacyRoutineValues(raw, dedupeRoutines(raw.routines, options))
+      : legacyRoutines(raw);
 
   return syncLegacyMentalFields({
     id: raw.id ?? uid(),
@@ -169,25 +195,29 @@ export function newProject(partial?: Partial<Project>): Project {
   return normalizeProject(partial ?? {});
 }
 
-export function newEntry(date: string, settings?: Settings): JournalEntry {
+function carryForwardRoutinePlaceholders(previousEntry?: JournalEntry): RoutineMetric[] {
   const seen = new Set<string>();
   const routines: RoutineMetric[] = [];
+  const previousRoutines = previousEntry
+    ? mergeLegacyRoutineValues(previousEntry, dedupeRoutines(previousEntry.routines ?? []))
+    : [];
 
-  for (const goal of settings?.trackingGoals ?? []) {
-    const key = goal.label.toLowerCase();
+  for (const routine of previousRoutines) {
+    if (routine.value == null) continue;
+    const key = routine.label.trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    routines.push(makeRoutine(goal.label, null, goal.unit));
+    routines.push(makeRoutine(routine.label, null, routine.unit));
   }
 
-  for (const preset of DEFAULT_ROUTINES) {
-    const key = preset.label.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    routines.push(makeRoutine(preset.label, null, preset.unit));
-  }
+  return routines;
+}
 
-  return normalizeEntry({ date, routines });
+export function newEntry(date: string, previousEntry?: JournalEntry): JournalEntry {
+  return normalizeEntry(
+    { date, routines: carryForwardRoutinePlaceholders(previousEntry) },
+    { preserveRoutinePlaceholders: true }
+  );
 }
 
 interface DataContextValue {

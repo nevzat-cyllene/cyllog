@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ChevronDown,
   Check,
   Globe,
   LogOut,
-  Menu,
   Moon,
   Settings as SettingsIcon,
   Shield,
@@ -72,6 +72,8 @@ export function Topbar({
   };
 
   const displayName = userName?.trim() || t("menu.myAccount");
+  const initial = displayName.trim().charAt(0).toLocaleUpperCase(language === "tr" ? "tr-TR" : "en-US") || "C";
+  const avatar = avatarUrl?.trim();
 
   return (
     <header className="sticky top-0 z-50 -mx-4 mb-2 flex items-center justify-between gap-2 border-b border-line bg-canvas/95 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:gap-3 sm:px-6 sm:py-3">
@@ -95,18 +97,31 @@ export function Topbar({
       <div ref={ref} className="relative shrink-0">
         <Button
           type="button"
-          variant="soft"
-          size="icon"
           aria-expanded={menu}
           aria-haspopup="menu"
-          aria-label="Menu"
+          aria-label={t("menu.accountMenu")}
           onClick={() => setMenu((open) => !open)}
           className={cn(
-            "h-10 w-10 rounded-xl border border-line/80",
-            menu && "border-accent/30 bg-accent/10 text-accent"
+            "h-10 w-10 rounded-xl border border-line/80 bg-panel2 p-0 text-ink shadow-soft hover:border-accent/30 hover:bg-panel2/90 sm:h-12 sm:w-auto sm:min-w-[190px] sm:max-w-[260px] sm:justify-start sm:gap-2.5 sm:rounded-2xl sm:px-2.5",
+            menu && "border-accent/35 bg-accent/10 text-accent"
           )}
         >
-          {menu ? <X size={18} strokeWidth={2} /> : <Menu size={18} strokeWidth={2} />}
+          <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-canvas2 text-[12px] font-semibold text-accent sm:h-9 sm:w-9">
+            {avatar ? (
+              <img src={avatar} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+            ) : menu ? (
+              <X size={17} strokeWidth={2} />
+            ) : (
+              <span>{initial}</span>
+            )}
+          </span>
+          <span className="hidden min-w-0 flex-1 text-left sm:block">
+            <span className="block truncate text-[12px] font-semibold leading-4 text-ink">{displayName}</span>
+            <span className="block truncate text-[10px] font-medium leading-4 text-faint">{t("menu.activeAccount")}</span>
+          </span>
+          <span className="hidden shrink-0 text-faint sm:block">
+            {menu ? <X size={15} strokeWidth={2} /> : <ChevronDown size={15} strokeWidth={2} />}
+          </span>
         </Button>
 
         {menu && (

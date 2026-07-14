@@ -3,6 +3,7 @@ import { supabase } from "./lib/supabase";
 import { Auth } from "./components/Auth";
 import { PasswordRecovery } from "./components/PasswordRecovery";
 import { isRecoveryCallback } from "./lib/authAccounts";
+import { addDaysKey } from "./lib/date";
 import { nextPersonalRoutineGoal } from "./lib/content";
 import { backfillRoutineGoalLabels, translateRoutineLabels } from "./lib/routineLabels";
 import { DataProvider, newEntry, useData } from "./lib/storage";
@@ -92,8 +93,9 @@ function Shell() {
 
   const openEntry = useCallback((date: string) => {
     const existing = getEntryByDate(date);
-    setEditor({ open: true, entry: existing ?? newEntry(date, settings) });
-  }, [getEntryByDate, settings]);
+    const previous = getEntryByDate(addDaysKey(date, -1));
+    setEditor({ open: true, entry: existing ?? newEntry(date, previous) });
+  }, [getEntryByDate]);
 
   const startProject = useCallback(() => {
     if (document.activeElement instanceof HTMLElement) {

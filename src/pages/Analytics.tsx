@@ -130,7 +130,7 @@ export function Analytics() {
 
   const routineNames = useMemo(() => {
     const set = new Set<string>();
-    journal.forEach((entry) => entry.routines.forEach((r) => r.label && set.add(r.label)));
+    journal.forEach((entry) => entry.routines.forEach((r) => r.value != null && r.label && set.add(r.label)));
     return Array.from(set);
   }, [journal]);
 

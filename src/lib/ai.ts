@@ -26,7 +26,7 @@ import { formatRoutineValue, displayNormalizedScore } from "./routineUnits";
 import { markerDictionaryPrompt } from "./labMarkers";
 import { formatDayRoutines, summarizeRoutineEffectsForAI } from "./routineEffectInsights";
 
-function routineMetricText(entry: JournalEntry, names: string[]): string {
+function routineMetricText(entry: JournalEntry, names: string[]): string | null {
   const match = (entry.routines ?? []).find((r) => {
     const l = r.label.toLowerCase();
     return names.some((n) => l.includes(n));
@@ -39,7 +39,7 @@ function routineMetricText(entry: JournalEntry, names: string[]): string {
     : names.some((n) => n.includes("beslen") || n.includes("diyet")) ? entry.nutrition
     : names.some((n) => n.includes("diksiyon") || n.includes("pratik")) ? entry.diction
     : null;
-  return legacy != null ? formatRoutineValue(legacy, "score") : "?";
+  return legacy != null ? formatRoutineValue(legacy, "score") : null;
 }
 
 export interface AIResult {
@@ -77,9 +77,9 @@ function compactJournal(entries: JournalEntry[]): string {
         `aksam_odak=${evening.focus ?? "?"}/5`,
         `drift_ruh=${drift ?? "?"}`,
         `drift_enerji=${energyDrift(e) ?? "?"}`,
-        `hareket=${movement}`,
-        `beslenme=${nutrition}`,
-        `okuma=${reading}`,
+        movement ? `hareket=${movement}` : "",
+        nutrition ? `beslenme=${nutrition}` : "",
+        reading ? `okuma=${reading}` : "",
         formatDayRoutines(e) ? `rutinler=${formatDayRoutines(e)}` : "",
         `cikti=${e.tangibleOutput == null ? "?" : e.tangibleOutput ? "evet" : "hayir"}`,
       ].filter(Boolean);
@@ -279,13 +279,17 @@ export async function reflectEntry(
   const evening = getEveningMetrics(entry);
   const movement = routineMetricText(entry, ["spor", "hareket", "yürüyüş", "egzersiz"]);
   const nutrition = routineMetricText(entry, ["beslen", "diyet", "su"]);
+  const physicalParts = [
+    movement ? `Hareket ${movement}` : "",
+    nutrition ? `Beslenme ${nutrition}` : "",
+  ].filter(Boolean);
   const prompt =
     `Bugünün girdi verileri (${entry.date}):\n` +
     `Uyku (dün gece): ${entry.sleepHours ?? "?"}s (Kalite: ${entry.sleepQuality ?? "?"}/10)\n` +
     `Sabah kotası: Mood ${morning.mood ?? "?"}/5, Enerji ${morning.energy ?? "?"}/5\n` +
     `Akşam kotası: Mood ${evening.mood ?? "?"}/5, Enerji ${evening.energy ?? "?"}/5, Odak ${evening.focus ?? "?"}/5\n` +
     `Gün drift (sabah→akşam ruh): ${dayDrift(entry) ?? "?"}\n` +
-    `Fiziksel/Biyolojik: Hareket ${movement}, Beslenme ${nutrition}\n` +
+    (physicalParts.length ? `Fiziksel/Biyolojik: ${physicalParts.join(", ")}\n` : "") +
     `Somut çıktı: ${entry.tangibleOutput == null ? "?" : entry.tangibleOutput ? "Var" : "Yok"}\n` +
     `Uyku notu: "${entry.sleepNote || "-"}"\n` +
     `Gün sonu değerlendirme: "${entry.comment || "-"}"\n` +

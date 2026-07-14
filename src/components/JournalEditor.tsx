@@ -4,7 +4,6 @@ import type { JournalEntry, RoutineMetric, RoutineUnit, Settings } from "../lib/
 import { Button, Field, Input, Modal, Select, Slider, Textarea } from "./ui";
 import { ROUTINE_PRESETS, presetUnitForLabel, resolveRoutineUnit, routineAccent } from "../lib/content";
 import { estimateSleep, formatLong, relativeDay } from "../lib/date";
-import { namedRoutineValue } from "../lib/insights";
 import { clampRoutineValue, formatRoutineValue, routineSliderConfig } from "../lib/routineUnits";
 import {
   getEveningMetrics,
@@ -123,19 +122,21 @@ function ScalePicker({
 function RoutineValueBadge({
   label,
   value,
+  defaultValue,
   unit,
   accent,
   onChange,
 }: {
   label: string;
-  value: number;
+  value: number | null;
+  defaultValue: number;
   unit: RoutineUnit;
   accent: string;
   onChange: (v: number) => void;
 }) {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(String(value));
+  const [draft, setDraft] = useState(String(value ?? defaultValue));
   const inputRef = useRef<HTMLInputElement>(null);
   const config = routineSliderConfig(label, unit);
   const isMinutes = unit === "minutes";
@@ -169,7 +170,7 @@ function RoutineValueBadge({
             commit();
           }
           if (e.key === "Escape") {
-            setDraft(String(value));
+            setDraft(String(value ?? defaultValue));
             setEditing(false);
           }
         }}
@@ -183,14 +184,14 @@ function RoutineValueBadge({
     <button
       type="button"
       onClick={() => {
-        setDraft(String(value));
+        setDraft(String(value ?? defaultValue));
         setEditing(true);
       }}
       className="rounded-full border border-line bg-panel2 px-2 py-0.5 text-[12px] font-semibold transition-colors hover:border-accent/35 hover:bg-panel"
-      style={{ color: accent }}
+      style={{ color: value == null ? "var(--color-faint)" : accent }}
       title={t("journal.tapExact")}
     >
-      {formatRoutineValue(value, unit, unitLabels)}
+      {value == null ? "--" : formatRoutineValue(value, unit, unitLabels)}
     </button>
   );
 }
@@ -206,7 +207,7 @@ function RoutineSlider({
 }: {
   label: string;
   displayLabel: string;
-  value: number;
+  value: number | null;
   index: number;
   unit?: RoutineUnit;
   onChange: (v: number) => void;
@@ -216,6 +217,8 @@ function RoutineSlider({
   const accent = routineAccent(index);
   const resolved = resolveRoutineUnit(label, unit);
   const { min, max, step, hintKey } = routineSliderConfig(label, resolved);
+  const defaultValue = resolved === "minutes" ? 30 : resolved === "wpm" ? 70 : 4;
+  const sliderValue = value ?? defaultValue;
   return (
     <div className="rounded-2xl border border-line bg-canvas2/55 p-3.5 shadow-soft">
       <div className="mb-2 flex items-center justify-between gap-3 text-[13px]">
@@ -224,7 +227,14 @@ function RoutineSlider({
           <div className="text-[11px] text-faint">{t(hintKey)}</div>
         </div>
         <div className="flex items-center gap-2">
-          <RoutineValueBadge label={label} value={value} unit={resolved} accent={accent} onChange={onChange} />
+          <RoutineValueBadge
+            label={label}
+            value={value}
+            defaultValue={defaultValue}
+            unit={resolved}
+            accent={accent}
+            onChange={onChange}
+          />
           {onRemove && (
             <button
               onClick={onRemove}
@@ -236,7 +246,7 @@ function RoutineSlider({
           )}
         </div>
       </div>
-      <Slider value={value} min={min} max={max} step={step} onChange={onChange} accent={accent} />
+      <Slider value={sliderValue} min={min} max={max} step={step} onChange={onChange} accent={accent} />
     </div>
   );
 }
@@ -250,6 +260,20 @@ function makeMetric(label: string, unit?: RoutineUnit, value: number | null = nu
     value: value ?? defaultValue,
     unit: resolved,
   };
+}
+
+function hasRoutineLabel(label: string, names: string[]): boolean {
+  const lower = label.toLowerCase();
+  return names.some((name) => lower.includes(name));
+}
+
+function enteredRoutines(routines: RoutineMetric[]): RoutineMetric[] {
+  return routines.filter((routine) => routine.label.trim() && routine.value != null);
+}
+
+function namedValueFromRoutines(routines: RoutineMetric[], names: string[]): number | null {
+  const match = routines.find((routine) => hasRoutineLabel(routine.label, names));
+  return match?.value ?? null;
 }
 
 export function JournalEditor({
@@ -412,14 +436,16 @@ export function JournalEditor({
   };
 
   const save = () => {
-    const sports = namedRoutineValue(draft, ["spor", "hareket", "yürüyüş", "egzersiz", "sport", "walk"]);
-    const nutrition = namedRoutineValue(draft, ["beslen", "diyet", "su", "nutrition", "diet"]);
-    const diction = namedRoutineValue(draft, ["diksiyon", "pratik", "language"]);
+    const routines = enteredRoutines(draft.routines);
+    const sports = namedValueFromRoutines(routines, ["spor", "hareket", "yürüyüş", "egzersiz", "sport", "walk"]);
+    const nutrition = namedValueFromRoutines(routines, ["beslen", "diyet", "su", "nutrition", "diet"]);
+    const diction = namedValueFromRoutines(routines, ["diksiyon", "pratik", "language"]);
     const tangible = draft.wins.trim().length > 0 ? true : draft.tangibleOutput;
     clearJournalDraft(draft.id);
     onSave(
       syncLegacyMentalFields({
         ...draft,
+        routines,
         sleepHours: sleep ?? draft.sleepHours,
         sports,
         nutrition,
@@ -536,11 +562,11 @@ export function JournalEditor({
                 key={routine.id}
                 label={routine.label}
                 displayLabel={labelFor(routine.label)}
-                value={routine.value ?? (routine.unit === "minutes" ? 30 : 4)}
+                value={routine.value}
                 unit={resolveRoutineUnit(routine.label, routine.unit)}
                 index={index}
                 onChange={(v) => setRoutineValue(routine.id, v)}
-                onRemove={draft.routines.length > 1 ? () => removeRoutine(routine.id) : undefined}
+                onRemove={() => removeRoutine(routine.id)}
               />
             ))}
           </div>
