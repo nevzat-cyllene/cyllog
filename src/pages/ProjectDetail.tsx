@@ -279,6 +279,9 @@ export function ProjectDetail({
   const baseSections = useMemo(() => projectSections(project?.type ?? "other"), [project?.type]);
   const [activeSection, setActiveSection] = useState<SectionId>("vision");
   const [mobileReading, setMobileReading] = useState(false);
+  const [isLg, setIsLg] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
+  );
   const [exportOpen, setExportOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState<"pdf" | "word" | null>(null);
   const exportRef = useRef<HTMLDivElement>(null);
@@ -367,6 +370,14 @@ export function ProjectDetail({
   }, []);
 
   useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsLg(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
     setMobileReading(false);
     setActiveSection("vision");
     setExportOpen(false);
@@ -401,6 +412,7 @@ export function ProjectDetail({
 
   const p = project;
   const guide = projectGuide(p.type);
+  const showSectionContent = isLg || mobileReading;
 
   const activeVoiceChanges = useMemo(
     () => voiceChanges.filter((c) => !seenVoiceChangeIds.has(c.id)),
@@ -989,11 +1001,11 @@ export function ProjectDetail({
           <div
             ref={contentRef}
             className={cn(
-              "relative mx-auto w-full max-w-3xl flex scroll-mt-[52px] flex-col lg:translate-x-10 lg:scroll-mt-[76px]",
-              // Mobilde bölüm listesindeyken yalnızca sidebar; içerik masaüstünde her zaman
-              !mobileReading && "hidden lg:flex"
+              "relative mx-auto w-full max-w-3xl scroll-mt-[52px] flex-col lg:translate-x-10 lg:scroll-mt-[76px]",
+              showSectionContent ? "flex" : "hidden"
             )}
           >
+            {showSectionContent && (
             <VoiceHighlightProvider
                 changes={activeVoiceChanges}
                 expandedId={expandedVoiceChangeId}
@@ -1009,7 +1021,7 @@ export function ProjectDetail({
                   }}
                 />
                 <NotionContent
-                  key={activeSection}
+                  key={`${activeSection}-${mobileReading ? "read" : "desk"}`}
                   section={activeSection}
                   guide={guide}
                   editMode={editMode}
@@ -1022,6 +1034,7 @@ export function ProjectDetail({
                   )}
                 />
               </VoiceHighlightProvider>
+            )}
           </div>
         </div>
 

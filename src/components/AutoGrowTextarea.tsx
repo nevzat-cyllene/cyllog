@@ -18,7 +18,28 @@ export function AutoGrowTextarea({
   const strValue = typeof value === "string" ? value : value == null ? "" : String(value);
 
   useLayoutEffect(() => {
-    if (ref.current) resizeTextareaPreservingScroll(ref.current);
+    const el = ref.current;
+    if (!el) return;
+
+    const measure = () => {
+      if (!el.isConnected) return;
+      resizeTextareaPreservingScroll(el);
+    };
+
+    measure();
+
+    const intersection = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) measure();
+    });
+    intersection.observe(el);
+
+    const resize = new ResizeObserver(measure);
+    resize.observe(el);
+
+    return () => {
+      intersection.disconnect();
+      resize.disconnect();
+    };
   }, [strValue]);
 
   return (
