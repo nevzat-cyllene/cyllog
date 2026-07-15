@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import {
   Activity,
   BookOpen,
@@ -113,36 +114,81 @@ export function MobileNav({
   onNavigate: (view: View) => void;
 }) {
   const { t } = useI18n();
+  const pointerNavRef = useRef(false);
+  const activeOf = (v: View) => nav.view === v || (v === "projects" && nav.view === "project");
+  const navigateIfNeeded = (view: View, active: boolean) => {
+    if (!active) onNavigate(view);
+  };
+
   return (
     <nav
-      style={{ backgroundColor: "var(--color-panel)" }}
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden"
+      aria-label="Primary"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
     >
-      {ITEMS.map((it) => {
-        const active = nav.view === it.view || (it.view === "projects" && nav.view === "project");
-        const Icon = it.icon;
-        return (
-          <button
-            key={it.view}
-            onClick={() => onNavigate(it.view)}
-            className={cn(
-              "flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2 transition-colors sm:gap-1 sm:py-2.5",
-              active ? "text-accent" : "text-muted"
-            )}
-          >
-            <Icon size={18} strokeWidth={active ? 2.25 : 2} className="sm:hidden" />
-            <Icon size={20} strokeWidth={active ? 2.25 : 2} className="hidden sm:block" />
-            <span
+      <div className="pointer-events-auto mx-auto grid max-w-[460px] grid-cols-4 gap-1.5 rounded-[26px] border border-line/75 bg-panel/88 p-1.5 shadow-[0_22px_80px_-34px_rgba(2,8,23,.95),0_0_0_1px_rgba(255,255,255,.035)] backdrop-blur-xl">
+        {ITEMS.map((it) => {
+          const active = activeOf(it.view);
+          const Icon = it.icon;
+          return (
+            <button
+              key={it.view}
+              onPointerDown={(event) => {
+                if (event.pointerType === "mouse" && event.button !== 0) return;
+                pointerNavRef.current = true;
+                window.setTimeout(() => {
+                  pointerNavRef.current = false;
+                }, 350);
+                navigateIfNeeded(it.view, active);
+              }}
+              onClick={() => {
+                if (pointerNavRef.current) {
+                  pointerNavRef.current = false;
+                  return;
+                }
+                navigateIfNeeded(it.view, active);
+              }}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "max-w-full truncate text-[10px] font-semibold sm:text-[11px]",
-                active ? "text-accent" : "text-muted"
+                "group relative flex h-[58px] min-w-0 touch-manipulation flex-col items-center justify-center gap-1 overflow-hidden rounded-[20px] px-1.5 text-center transition-all duration-150 ease-out will-change-transform active:scale-[0.985]",
+                active
+                  ? "text-ink shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_14px_38px_-24px_rgba(96,165,250,.8)]"
+                  : "text-muted hover:bg-panel2/60 hover:text-ink"
               )}
             >
-              {t(it.labelKey)}
-            </span>
-          </button>
-        );
-      })}
+              <span
+                className={cn(
+                  "absolute inset-0 rounded-[20px] bg-[linear-gradient(135deg,rgba(96,165,250,.20),rgba(129,140,248,.10)_52%,rgba(226,232,240,.08))] opacity-0 transition-opacity duration-150",
+                  active && "opacity-100"
+                )}
+              />
+              <span
+                className={cn(
+                  "absolute inset-x-5 top-0 h-px rounded-full bg-accent/0 transition-colors duration-150",
+                  active && "bg-accent/70"
+                )}
+              />
+              <span
+                className={cn(
+                  "relative grid h-7 w-7 place-items-center rounded-2xl border transition-all duration-150 ease-out",
+                  active
+                    ? "-translate-y-0.5 border-accent/25 bg-accent/14 text-accent shadow-[0_0_22px_rgba(96,165,250,.28)]"
+                    : "border-transparent bg-transparent text-faint group-hover:border-line2 group-hover:bg-panel2 group-hover:text-ink"
+                )}
+              >
+                <Icon size={18} strokeWidth={active ? 2.45 : 2} />
+              </span>
+              <span
+                className={cn(
+                  "relative max-w-full truncate text-[10px] font-semibold leading-none transition-colors duration-150 sm:text-[11px]",
+                  active ? "text-ink" : "text-muted group-hover:text-ink"
+                )}
+              >
+                {t(it.labelKey)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </nav>
   );
 }
