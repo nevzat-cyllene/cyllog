@@ -9,7 +9,7 @@ WITH ranked_daily_logs AS (
     id,
     ROW_NUMBER() OVER (
       PARTITION BY user_id, date
-      ORDER BY updated_at DESC NULLS LAST, created_at DESC NULLS LAST, id DESC
+      ORDER BY created_at DESC NULLS LAST, id DESC
     ) AS rn
   FROM public.daily_logs
   WHERE user_id IS NOT NULL

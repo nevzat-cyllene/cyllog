@@ -85,7 +85,7 @@ function isMissingDailyLogConflictTarget(error: { code?: string; message?: strin
 async function upsertDailyLogCompat(userId: string, scopedRow: Record<string, unknown>, date: string) {
   const existing = await supabase
     .from("daily_logs")
-    .select("id, metadata, created_at, updated_at")
+    .select("id, metadata, created_at")
     .eq("user_id", userId)
     .eq("date", date);
 
