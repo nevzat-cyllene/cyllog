@@ -54,10 +54,6 @@ function journalPendingSyncKey(userId: string): string {
   return `${STORAGE_KEY_PREFIX}.${userId}.journalPendingSync`;
 }
 
-function journalBackupSyncPrimedKey(userId: string): string {
-  return `${STORAGE_KEY_PREFIX}.${userId}.journalBackupSyncPrimed`;
-}
-
 const EMPTY_DATA: AppData = {
   projects: [],
   journal: [],
@@ -356,18 +352,6 @@ function clearJournalPendingSync(userId: string, date: string) {
   savePendingJournalSyncDates(userId, pending);
 }
 
-function primeJournalBackupSync(userId: string, localJournal: JournalEntry[]) {
-  try {
-    if (localStorage.getItem(journalBackupSyncPrimedKey(userId)) === "1") return;
-    const pending = loadPendingJournalSyncDates(userId);
-    for (const entry of localJournal) pending.add(entry.date);
-    savePendingJournalSyncDates(userId, pending);
-    localStorage.setItem(journalBackupSyncPrimedKey(userId), "1");
-  } catch {
-    /* ignore */
-  }
-}
-
 function dailyLogPayload(entry: JournalEntry): Record<string, unknown> {
   return {
     id: entry.id,
@@ -514,9 +498,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           );
         }
 
-        const localJournal = loadLocalJournal(userId);
-        if (localJournal.length) primeJournalBackupSync(userId, localJournal);
-        journal = dedupeJournalByDate([...journal, ...localJournal]);
+        journal = dedupeJournalByDate([...journal, ...loadLocalJournal(userId)]);
 
         let settings = DEFAULT_SETTINGS;
         try {

@@ -39,31 +39,19 @@ export async function upsertDailyLog(userId: string, row: Record<string, unknown
   const scopedRow = { ...row, user_id: userId };
 
   if (date) {
-    const existing = await supabase
+    const standard = await supabase
       .from("daily_logs")
-      .select("id, metadata, created_at, updated_at")
-      .eq("user_id", userId)
-      .eq("date", date);
+      .upsert(scopedRow, { onConflict: "user_id,date" })
+      .select("id")
+      .maybeSingle();
 
-    if (existing.error) return existing;
+    if (!standard.error || !isMissingDailyLogConflictTarget(standard.error)) return standard;
 
-    const latest = pickLatestDailyLogRow(existing.data ?? []);
-    if (latest?.id) {
-      const id = String(latest.id);
-      const metadata =
-        row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
-          ? { ...(row.metadata as Record<string, unknown>), id, date }
-          : row.metadata;
-
-      return supabase
-        .from("daily_logs")
-        .update({ ...scopedRow, id, metadata })
-        .eq("id", id)
-        .eq("user_id", userId);
-    }
+    console.warn("daily_logs unique(user_id,date) constraint is missing; using compatibility upsert.");
+    return upsertDailyLogCompat(userId, scopedRow, date);
   }
 
-  return supabase.from("daily_logs").insert(scopedRow);
+  return supabase.from("daily_logs").upsert(scopedRow).select("id").maybeSingle();
 }
 
 /** Kullanıcının günlük kaydını siler. */
@@ -85,4 +73,40 @@ function dailyLogRowTime(row: { metadata?: unknown; created_at?: unknown; update
   const rowCreatedAt = typeof row.created_at === "string" ? row.created_at : "";
   const time = new Date(updatedAt || rowUpdatedAt || createdAt || rowCreatedAt).getTime();
   return Number.isFinite(time) ? time : 0;
+}
+
+function isMissingDailyLogConflictTarget(error: { code?: string; message?: string }) {
+  return (
+    error.code === "42P10" ||
+    /no unique|no exclusion|on conflict/i.test(error.message ?? "")
+  );
+}
+
+async function upsertDailyLogCompat(userId: string, scopedRow: Record<string, unknown>, date: string) {
+  const existing = await supabase
+    .from("daily_logs")
+    .select("id, metadata, created_at, updated_at")
+    .eq("user_id", userId)
+    .eq("date", date);
+
+  if (existing.error) return existing;
+
+  const latest = pickLatestDailyLogRow(existing.data ?? []);
+  if (latest?.id) {
+    const id = String(latest.id);
+    const metadata =
+      scopedRow.metadata && typeof scopedRow.metadata === "object" && !Array.isArray(scopedRow.metadata)
+        ? { ...(scopedRow.metadata as Record<string, unknown>), id, date }
+        : scopedRow.metadata;
+
+    return supabase
+      .from("daily_logs")
+      .update({ ...scopedRow, id, metadata })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select("id")
+      .maybeSingle();
+  }
+
+  return supabase.from("daily_logs").insert(scopedRow).select("id").maybeSingle();
 }
