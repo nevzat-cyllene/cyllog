@@ -50,6 +50,14 @@ function journalStorageKey(userId: string): string {
   return `${STORAGE_KEY_PREFIX}.${userId}.journal`;
 }
 
+function journalPendingSyncKey(userId: string): string {
+  return `${STORAGE_KEY_PREFIX}.${userId}.journalPendingSync`;
+}
+
+function journalBackupSyncPrimedKey(userId: string): string {
+  return `${STORAGE_KEY_PREFIX}.${userId}.journalBackupSyncPrimed`;
+}
+
 const EMPTY_DATA: AppData = {
   projects: [],
   journal: [],
@@ -311,6 +319,90 @@ function saveLocalJournal(userId: string, journal: JournalEntry[]) {
   }
 }
 
+function loadPendingJournalSyncDates(userId: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(journalPendingSyncKey(userId));
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((date): date is string => typeof date === "string" && date.length > 0));
+  } catch {
+    return new Set();
+  }
+}
+
+function savePendingJournalSyncDates(userId: string, dates: Set<string>) {
+  try {
+    const list = [...dates].sort((a, b) => b.localeCompare(a));
+    if (list.length) {
+      localStorage.setItem(journalPendingSyncKey(userId), JSON.stringify(list));
+    } else {
+      localStorage.removeItem(journalPendingSyncKey(userId));
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function markJournalPendingSync(userId: string, date: string) {
+  const pending = loadPendingJournalSyncDates(userId);
+  pending.add(date);
+  savePendingJournalSyncDates(userId, pending);
+}
+
+function clearJournalPendingSync(userId: string, date: string) {
+  const pending = loadPendingJournalSyncDates(userId);
+  if (!pending.delete(date)) return;
+  savePendingJournalSyncDates(userId, pending);
+}
+
+function primeJournalBackupSync(userId: string, localJournal: JournalEntry[]) {
+  try {
+    if (localStorage.getItem(journalBackupSyncPrimedKey(userId)) === "1") return;
+    const pending = loadPendingJournalSyncDates(userId);
+    for (const entry of localJournal) pending.add(entry.date);
+    savePendingJournalSyncDates(userId, pending);
+    localStorage.setItem(journalBackupSyncPrimedKey(userId), "1");
+  } catch {
+    /* ignore */
+  }
+}
+
+function dailyLogPayload(entry: JournalEntry): Record<string, unknown> {
+  return {
+    id: entry.id,
+    date: entry.date,
+    sleep_hours: entry.sleepHours ?? null,
+    sleep_score: entry.sleepQuality ?? null,
+    sport_score: entry.sports ?? null,
+    nutrition_score: entry.nutrition ?? null,
+    concrete_output: entry.tangibleOutput ?? false,
+    mental_notes: entry.comment || "",
+    metadata: entry,
+  };
+}
+
+async function persistJournalEntryToCloud(userId: string, entry: JournalEntry): Promise<boolean> {
+  const result = await upsertDailyLog(userId, dailyLogPayload(entry));
+  if (result.error) {
+    console.error("daily_log upsert failed:", result.error);
+    return false;
+  }
+  clearJournalPendingSync(userId, entry.date);
+  return true;
+}
+
+async function syncJournalBackupToCloud(userId: string, journal: JournalEntry[]) {
+  const pendingDates = loadPendingJournalSyncDates(userId);
+  if (!pendingDates.size) return;
+  const entries = journal.filter((entry) => pendingDates.has(entry.date));
+
+  for (const entry of entries) {
+    const ok = await persistJournalEntryToCloud(userId, entry);
+    if (!ok) markJournalPendingSync(userId, entry.date);
+  }
+}
+
 export function newProject(partial?: Partial<Project>): Project {
   return normalizeProject(partial ?? {});
 }
@@ -422,7 +514,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           );
         }
 
-        journal = dedupeJournalByDate([...journal, ...loadLocalJournal(userId)]);
+        const localJournal = loadLocalJournal(userId);
+        if (localJournal.length) primeJournalBackupSync(userId, localJournal);
+        journal = dedupeJournalByDate([...journal, ...localJournal]);
 
         let settings = DEFAULT_SETTINGS;
         try {
@@ -473,6 +567,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }
 
           saveLocalJournal(userId, journal);
+          void syncJournalBackupToCloud(userId, journal);
           setData({ projects: nextProjects, journal, settings, version: DATA_VERSION });
           setLoaded(true);
         }
@@ -639,25 +734,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
         ...d.journal.filter((e) => e.id !== stamped.id && e.date !== stamped.date),
       ]);
 
-      if (backupUserId) saveLocalJournal(backupUserId, journal);
+      if (backupUserId) {
+        saveLocalJournal(backupUserId, journal);
+        markJournalPendingSync(backupUserId, stamped.date);
+      }
         
       void (async () => {
         try {
           const user = await requireUser();
-          const result = await upsertDailyLog(user.id, {
-            id: stamped.id,
-            date: stamped.date,
-            sleep_hours: stamped.sleepHours ?? null,
-            sleep_score: stamped.sleepQuality ?? null,
-            sport_score: stamped.sports ?? null,
-            nutrition_score: stamped.nutrition ?? null,
-            concrete_output: stamped.tangibleOutput ?? false,
-            mental_notes: stamped.comment || "",
-            metadata: stamped,
-          });
-          if (result.error) throw result.error;
+          const ok = await persistJournalEntryToCloud(user.id, stamped);
+          if (!ok) markJournalPendingSync(user.id, stamped.date);
         } catch (e) {
           console.error("daily_log upsert failed:", e);
+          if (backupUserId) markJournalPendingSync(backupUserId, stamped.date);
         }
       })();
 
