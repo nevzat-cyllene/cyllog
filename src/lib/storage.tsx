@@ -46,6 +46,10 @@ function settingsStorageKey(userId: string | null): string {
   return userId ? `${STORAGE_KEY_PREFIX}.${userId}` : `${STORAGE_KEY_PREFIX}.guest`;
 }
 
+function journalStorageKey(userId: string): string {
+  return `${STORAGE_KEY_PREFIX}.${userId}.journal`;
+}
+
 const EMPTY_DATA: AppData = {
   projects: [],
   journal: [],
@@ -191,6 +195,122 @@ function normalizeEntry(
   });
 }
 
+function normalizeDailyLogRow(row: Record<string, unknown>): JournalEntry {
+  const metadata =
+    row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+      ? (row.metadata as Partial<JournalEntry>)
+      : {};
+
+  return normalizeEntry({
+    sleepHours: numberOrNull(row.sleep_hours),
+    sleepQuality: numberOrNull(row.sleep_score),
+    sports: numberOrNull(row.sport_score),
+    nutrition: numberOrNull(row.nutrition_score),
+    tangibleOutput: booleanOrNull(row.concrete_output),
+    comment: stringOrUndefined(row.mental_notes) ?? "",
+    createdAt: stringOrUndefined(row.created_at),
+    updatedAt: stringOrUndefined(row.updated_at),
+    ...metadata,
+    id: stringOrUndefined(row.id) ?? metadata.id,
+    date: stringOrUndefined(row.date) ?? metadata.date,
+  });
+}
+
+function numberOrNull(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function booleanOrNull(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
+function stringOrUndefined(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function journalEntryTime(entry: JournalEntry): number {
+  const time = new Date(entry.updatedAt || entry.createdAt).getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+
+function journalEntryWeight(entry: JournalEntry): number {
+  const checkIns = normalizeCheckIns(entry);
+  const textWeight = [
+    entry.bedtime,
+    entry.wakeTime,
+    entry.sleepNote,
+    entry.wins,
+    entry.comment,
+    entry.nextDay,
+    entry.gratitude,
+  ].join("").trim().length;
+  const numericWeight = [
+    entry.sleepHours,
+    entry.sleepQuality,
+    entry.sports,
+    entry.diction,
+    entry.nutrition,
+    entry.mood,
+    entry.energy,
+    entry.focus,
+    checkIns.morning?.mood,
+    checkIns.morning?.energy,
+    checkIns.evening?.mood,
+    checkIns.evening?.energy,
+    checkIns.evening?.focus,
+  ].filter((value) => value != null).length;
+  const routineWeight = entry.routines.filter((routine) => routine.value != null).length;
+  return textWeight + numericWeight * 20 + routineWeight * 20;
+}
+
+function shouldPreferJournalEntry(candidate: JournalEntry, current: JournalEntry): boolean {
+  const candidateTime = journalEntryTime(candidate);
+  const currentTime = journalEntryTime(current);
+  if (candidateTime !== currentTime) return candidateTime > currentTime;
+  return journalEntryWeight(candidate) >= journalEntryWeight(current);
+}
+
+function dedupeJournalByDate(entries: JournalEntry[]): JournalEntry[] {
+  const byDate = new Map<string, JournalEntry>();
+  for (const entry of entries) {
+    const normalized = normalizeEntry(entry);
+    const current = byDate.get(normalized.date);
+    if (!current || shouldPreferJournalEntry(normalized, current)) {
+      byDate.set(normalized.date, normalized);
+    }
+  }
+  return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function loadLocalJournal(userId: string): JournalEntry[] {
+  try {
+    const raw = localStorage.getItem(journalStorageKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as Partial<AppData>).journal)
+        ? (parsed as Partial<AppData>).journal
+        : [];
+    return dedupeJournalByDate(list.map((entry) => normalizeEntry(entry as Partial<JournalEntry>)));
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalJournal(userId: string, journal: JournalEntry[]) {
+  try {
+    localStorage.setItem(journalStorageKey(userId), JSON.stringify(dedupeJournalByDate(journal)));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function newProject(partial?: Partial<Project>): Project {
   return normalizeProject(partial ?? {});
 }
@@ -297,8 +417,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (logRes.error) {
           console.error("daily_logs load failed:", logRes.error.message);
         } else {
-          journal = (logRes.data || []).map((row) => normalizeEntry(row.metadata || {}));
+          journal = dedupeJournalByDate(
+            (logRes.data || []).map((row) => normalizeDailyLogRow(row as Record<string, unknown>))
+          );
         }
+
+        journal = dedupeJournalByDate([...journal, ...loadLocalJournal(userId)]);
 
         let settings = DEFAULT_SETTINGS;
         try {
@@ -348,6 +472,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             })();
           }
 
+          saveLocalJournal(userId, journal);
           setData({ projects: nextProjects, journal, settings, version: DATA_VERSION });
           setLoaded(true);
         }
@@ -499,27 +624,38 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const upsertEntry = useCallback((entry: JournalEntry) => {
+    const backupUserId = activeUserIdRef.current;
     setData((d) => {
-      const exists = d.journal.some((e) => e.id === entry.id);
-      const stamped = normalizeEntry({ ...entry, updatedAt: new Date().toISOString() });
-      const journal = exists
-        ? d.journal.map((e) => (e.id === entry.id ? stamped : e))
-        : [stamped, ...d.journal];
+      const existing = d.journal.find((e) => e.id === entry.id || e.date === entry.date);
+      const stamped = normalizeEntry({
+        ...existing,
+        ...entry,
+        id: existing?.id ?? entry.id,
+        createdAt: existing?.createdAt ?? entry.createdAt,
+        updatedAt: new Date().toISOString(),
+      });
+      const journal = dedupeJournalByDate([
+        stamped,
+        ...d.journal.filter((e) => e.id !== stamped.id && e.date !== stamped.date),
+      ]);
+
+      if (backupUserId) saveLocalJournal(backupUserId, journal);
         
       void (async () => {
         try {
           const user = await requireUser();
-          await upsertDailyLog(user.id, {
+          const result = await upsertDailyLog(user.id, {
             id: stamped.id,
             date: stamped.date,
-            sleep_hours: stamped.sleepHours || null,
-            sleep_score: stamped.sleepQuality || null,
-            sport_score: stamped.sports || null,
-            nutrition_score: stamped.nutrition || null,
-            concrete_output: stamped.tangibleOutput || false,
+            sleep_hours: stamped.sleepHours ?? null,
+            sleep_score: stamped.sleepQuality ?? null,
+            sport_score: stamped.sports ?? null,
+            nutrition_score: stamped.nutrition ?? null,
+            concrete_output: stamped.tangibleOutput ?? false,
             mental_notes: stamped.comment || "",
             metadata: stamped,
           });
+          if (result.error) throw result.error;
         } catch (e) {
           console.error("daily_log upsert failed:", e);
         }
@@ -530,7 +666,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const deleteEntry = useCallback((id: string) => {
-    setData((d) => ({ ...d, journal: d.journal.filter((e) => e.id !== id) }));
+    const backupUserId = activeUserIdRef.current;
+    setData((d) => {
+      const journal = d.journal.filter((e) => e.id !== id);
+      if (backupUserId) saveLocalJournal(backupUserId, journal);
+      return { ...d, journal };
+    });
     void (async () => {
       try {
         const user = await requireUser();

@@ -34,11 +34,55 @@ export function listDailyLogs(userId: string) {
 }
 
 /** Günlük kaydı ekler/günceller. */
-export function upsertDailyLog(userId: string, row: Record<string, unknown>) {
-  return supabase.from("daily_logs").upsert({ ...row, user_id: userId });
+export async function upsertDailyLog(userId: string, row: Record<string, unknown>) {
+  const date = typeof row.date === "string" ? row.date : null;
+  const scopedRow = { ...row, user_id: userId };
+
+  if (date) {
+    const existing = await supabase
+      .from("daily_logs")
+      .select("id, metadata, created_at, updated_at")
+      .eq("user_id", userId)
+      .eq("date", date);
+
+    if (existing.error) return existing;
+
+    const latest = pickLatestDailyLogRow(existing.data ?? []);
+    if (latest?.id) {
+      const id = String(latest.id);
+      const metadata =
+        row.metadata && typeof row.metadata === "object" && !Array.isArray(row.metadata)
+          ? { ...(row.metadata as Record<string, unknown>), id, date }
+          : row.metadata;
+
+      return supabase
+        .from("daily_logs")
+        .update({ ...scopedRow, id, metadata })
+        .eq("id", id)
+        .eq("user_id", userId);
+    }
+  }
+
+  return supabase.from("daily_logs").insert(scopedRow);
 }
 
 /** Kullanıcının günlük kaydını siler. */
 export function deleteDailyLog(userId: string, id: string) {
   return supabase.from("daily_logs").delete().eq("id", id).eq("user_id", userId);
+}
+
+function pickLatestDailyLogRow(rows: { id?: unknown; metadata?: unknown; created_at?: unknown; updated_at?: unknown }[]) {
+  return rows
+    .filter((row) => row.id)
+    .sort((a, b) => dailyLogRowTime(b) - dailyLogRowTime(a))[0];
+}
+
+function dailyLogRowTime(row: { metadata?: unknown; created_at?: unknown; updated_at?: unknown }): number {
+  const metadata = row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : null;
+  const updatedAt = typeof metadata?.updatedAt === "string" ? metadata.updatedAt : "";
+  const createdAt = typeof metadata?.createdAt === "string" ? metadata.createdAt : "";
+  const rowUpdatedAt = typeof row.updated_at === "string" ? row.updated_at : "";
+  const rowCreatedAt = typeof row.created_at === "string" ? row.created_at : "";
+  const time = new Date(updatedAt || rowUpdatedAt || createdAt || rowCreatedAt).getTime();
+  return Number.isFinite(time) ? time : 0;
 }
