@@ -1,25 +1,16 @@
 import type { AppLanguage, JournalEntry } from "./types";
-import { translate, type MessageKey } from "./i18n/messages";
 
 export const DEFAULT_SLEEP_GOAL = 3;
 
 export type SleepLevel = 1 | 2 | 3 | 4 | 5;
 
-const LEVEL_KEYS: Record<SleepLevel, MessageKey> = {
-  1: "sleep.level1",
-  2: "sleep.level2",
-  3: "sleep.level3",
-  4: "sleep.level4",
-  5: "sleep.level5",
-};
-
 /** Representative hours so existing numeric pipelines stay comparable. */
 const HOURS_BY_LEVEL: Record<SleepLevel, number> = {
   1: 4,
-  2: 5.5,
-  3: 7.5,
-  4: 8.5,
-  5: 9.5,
+  2: 5,
+  3: 6,
+  4: 7,
+  5: 8,
 };
 
 export const SLEEP_LEVEL_META: {
@@ -64,15 +55,39 @@ export const SLEEP_LEVEL_META: {
   },
 ];
 
+const SLEEP_LEVEL_LABELS: Record<AppLanguage, Record<SleepLevel, string>> = {
+  tr: {
+    1: "berbat",
+    2: "kötü",
+    3: "normal",
+    4: "iyi",
+    5: "efsane",
+  },
+  en: {
+    1: "terrible",
+    2: "bad",
+    3: "normal",
+    4: "good",
+    5: "legendary",
+  },
+  ku: {
+    1: "xirab",
+    2: "kêm",
+    3: "normal",
+    4: "baş",
+    5: "efsane",
+  },
+};
+
 export function clampSleepLevel(n: number): SleepLevel {
   return Math.max(1, Math.min(5, Math.round(n))) as SleepLevel;
 }
 
 export function hoursToSleepLevel(hours: number): SleepLevel {
-  if (hours < 5) return 1;
-  if (hours < 6.5) return 2;
-  if (hours < 8) return 3;
-  if (hours < 9) return 4;
+  if (hours < 4.5) return 1;
+  if (hours < 5.5) return 2;
+  if (hours < 6.5) return 3;
+  if (hours < 7.5) return 4;
   return 5;
 }
 
@@ -103,7 +118,7 @@ export function normalizeSleepGoal(goal: number | null | undefined): number {
 
 export function sleepLevelLabel(level: number | null | undefined, lang: AppLanguage): string {
   if (level == null) return "—";
-  return translate(lang, LEVEL_KEYS[clampSleepLevel(level)]);
+  return SLEEP_LEVEL_LABELS[lang]?.[clampSleepLevel(level)] ?? SLEEP_LEVEL_LABELS.tr[clampSleepLevel(level)];
 }
 
 export function sleepLevelLabelFromAvg(avg: number | null | undefined, lang: AppLanguage): string {

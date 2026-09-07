@@ -11,7 +11,7 @@ import {
   patchCheckIn,
   syncLegacyMentalFields,
 } from "../lib/journalCheckIns";
-import { hoursFromSleepLevel, sleepLevelFromEntry, SLEEP_LEVEL_META } from "../lib/sleepQuality";
+import { hoursFromSleepLevel, sleepLevelFromEntry, sleepLevelLabel, SLEEP_LEVEL_META } from "../lib/sleepQuality";
 import { cn } from "../utils/cn";
 import { useI18n } from "../lib/i18n/I18nContext";
 import { displayRoutineLabel } from "../lib/routineLabels";
@@ -126,19 +126,13 @@ function SleepLevelPicker({
   value: number;
   onChange: (v: 1 | 2 | 3 | 4 | 5) => void;
 }) {
-  const { t } = useI18n();
-  const labels = [
-    t("sleep.level1"),
-    t("sleep.level2"),
-    t("sleep.level3"),
-    t("sleep.level4"),
-    t("sleep.level5"),
-  ];
+  const { language } = useI18n();
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
       {SLEEP_LEVEL_META.map((meta, index) => {
         const active = value === meta.value;
+        const label = sleepLevelLabel(meta.value, language);
         return (
           <button
             key={meta.value}
@@ -149,10 +143,10 @@ function SleepLevelPicker({
               active ? meta.activeClass : meta.idleClass
             )}
             aria-pressed={active}
-            title={labels[index]}
+            title={label}
           >
             <span className="text-lg leading-none">{meta.emoji}</span>
-            <span className="text-[11px] font-medium leading-tight">{labels[index]}</span>
+            <span className="text-[11px] font-medium leading-tight">{label}</span>
           </button>
         );
       })}
