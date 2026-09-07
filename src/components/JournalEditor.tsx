@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Clock, Moon, Plus, Trash2, X } from "lucide-react";
+import { Check, Moon, Plus, Trash2, X } from "lucide-react";
 import type { JournalEntry, RoutineMetric, RoutineUnit, Settings } from "../lib/types";
 import { Button, Field, Input, Modal, Select, Slider, Textarea } from "./ui";
 import { ROUTINE_PRESETS, presetUnitForLabel, resolveRoutineUnit, routineAccent } from "../lib/content";
-import { estimateSleep, formatLong, relativeDay } from "../lib/date";
+import { formatLong, relativeDay } from "../lib/date";
 import { clampRoutineValue, formatRoutineValue, routineSliderConfig } from "../lib/routineUnits";
 import {
   getEveningMetrics,
@@ -11,9 +11,9 @@ import {
   patchCheckIn,
   syncLegacyMentalFields,
 } from "../lib/journalCheckIns";
+import { hoursFromSleepLevel, sleepLevelFromEntry, SLEEP_LEVEL_META } from "../lib/sleepQuality";
 import { cn } from "../utils/cn";
 import { useI18n } from "../lib/i18n/I18nContext";
-import type { MessageKey } from "../lib/i18n/messages";
 import { displayRoutineLabel } from "../lib/routineLabels";
 
 const JOURNAL_DRAFT_PREFIX = "cyllog.v2.journalDraft";
@@ -115,6 +115,47 @@ function ScalePicker({
           <span className="text-[10px] text-faint">{s.label}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+function SleepLevelPicker({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (v: 1 | 2 | 3 | 4 | 5) => void;
+}) {
+  const { t } = useI18n();
+  const labels = [
+    t("sleep.level1"),
+    t("sleep.level2"),
+    t("sleep.level3"),
+    t("sleep.level4"),
+    t("sleep.level5"),
+  ];
+
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      {SLEEP_LEVEL_META.map((meta, index) => {
+        const active = value === meta.value;
+        return (
+          <button
+            key={meta.value}
+            type="button"
+            onClick={() => onChange(meta.value)}
+            className={cn(
+              "flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-[18px] border px-2 py-2.5 text-center transition-all duration-200 ease-[cubic-bezier(.2,.8,.2,1)] active:scale-[0.985]",
+              active ? meta.activeClass : meta.idleClass
+            )}
+            aria-pressed={active}
+            title={labels[index]}
+          >
+            <span className="text-lg leading-none">{meta.emoji}</span>
+            <span className="text-[11px] font-medium leading-tight">{labels[index]}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -391,9 +432,10 @@ export function JournalEditor({
   const set = <K extends keyof JournalEntry>(k: K, v: JournalEntry[K]) =>
     setDraft((d) => (d ? { ...d, [k]: v } : d));
 
-  const sleep = estimateSleep(draft.bedtime, draft.wakeTime);
+  const sleepLevel = sleepLevelFromEntry(draft) ?? 3;
   const sleepGoal = settings.goals.sleep;
-  const sleepBadge = sleep == null ? null : sleep >= sleepGoal ? "good" : sleep >= sleepGoal - 1 ? "warn" : "low";
+  const sleepHours = hoursFromSleepLevel(sleepLevel);
+  const sleepBadge = sleepLevel >= sleepGoal ? "good" : sleepLevel >= sleepGoal - 1 ? "warn" : "low";
 
   const setRoutineValue = (id: string, value: number) => {
     set(
@@ -446,7 +488,10 @@ export function JournalEditor({
       syncLegacyMentalFields({
         ...draft,
         routines,
-        sleepHours: sleep ?? draft.sleepHours,
+        bedtime: "",
+        wakeTime: "",
+        sleepHours: sleepHours ?? draft.sleepHours,
+        sleepQuality: sleepLevel,
         sports,
         nutrition,
         diction,
@@ -469,17 +514,9 @@ export function JournalEditor({
         </p>
 
         <Section title={t("journal.sleepSection")} hint={t("journal.sleepHint")}>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={t("journal.bedtime")}>
-              <Input type="time" value={draft.bedtime} onChange={(e) => set("bedtime", e.target.value)} />
-            </Field>
-            <Field label={t("journal.wakeTime")}>
-              <Input type="time" value={draft.wakeTime} onChange={(e) => set("wakeTime", e.target.value)} />
-            </Field>
-          </div>
+          <p className="mb-3 text-[12px] leading-relaxed text-faint">{t("journal.sleepPick")}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <ClockButtons onPick={(b, w) => { set("bedtime", b); set("wakeTime", w); }} />
-            {sleep != null && (
+            {sleepBadge != null && (
               <span
                 className={cn(
                   "rounded-full px-2.5 py-1 text-[12px] font-medium",
@@ -488,16 +525,13 @@ export function JournalEditor({
                   sleepBadge === "low" && "bg-accent2/15 text-accent2"
                 )}
               >
-                ~{sleep} {t("unit.hour")}
+                ~{sleepHours} {t("unit.hour")}
               </span>
             )}
           </div>
           <div className="mt-4">
-            <RoutineSlider
-              label="Uyku kalitesi"
-              displayLabel={t("routine.sleepQuality")}
-              value={draft.sleepQuality ?? 5}
-              index={0}
+            <SleepLevelPicker
+              value={sleepLevel}
               onChange={(v) => set("sleepQuality", v)}
             />
           </div>
@@ -691,27 +725,5 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
       </div>
       {children}
     </section>
-  );
-}
-
-function ClockButtons({ onPick }: { onPick: (bed: string, wake: string) => void }) {
-  const { t } = useI18n();
-  const presets: { labelKey: MessageKey; bed: string; wake: string }[] = [
-    { labelKey: "journal.sleepEarly", bed: "23:00", wake: "05:00" },
-    { labelKey: "journal.sleepNormal", bed: "00:00", wake: "07:00" },
-    { labelKey: "journal.sleepLate", bed: "01:30", wake: "08:30" },
-  ];
-  return (
-    <>
-      {presets.map((p) => (
-        <button
-          key={p.labelKey}
-          onClick={() => onPick(p.bed, p.wake)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-panel2 px-2.5 py-1 text-[12px] text-muted hover:text-ink"
-        >
-          <Clock size={12} /> {t(p.labelKey)}
-        </button>
-      ))}
-    </>
   );
 }

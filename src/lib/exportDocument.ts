@@ -41,9 +41,10 @@ export function buildJournalEntrySections(entries: JournalEntry[]): ExportSectio
 
     const morning = getMorningMetrics(e);
     const evening = getEveningMetrics(e);
+    const hasSleepTiming = Boolean(e.bedtime || e.wakeTime);
     const lines = [
       `Uyku: ${val(e.sleepHours, " saat")} · Kalite: ${val(e.sleepQuality, "/10")}`,
-      `Yatış: ${val(e.bedtime)} · Kalkış: ${val(e.wakeTime)}`,
+      hasSleepTiming ? `Yatış: ${val(e.bedtime)} · Kalkış: ${val(e.wakeTime)}` : "",
       e.sleepNote ? `Uyku notu: ${e.sleepNote}` : "",
       `Sabah: ruh ${val(morning.mood, "/5")} · enerji ${val(morning.energy, "/5")}`,
       `Akşam: ruh ${val(evening.mood, "/5")} · enerji ${val(evening.energy, "/5")} · odak ${val(evening.focus ?? null, "/5")}`,
