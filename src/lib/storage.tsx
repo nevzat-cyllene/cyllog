@@ -17,6 +17,7 @@ import type {
   Settings,
 } from "./types";
 import { DEFAULT_SETTINGS, dedupeTrackingGoals, resolveRoutineUnit } from "./content";
+import { normalizeSleepGoal } from "./sleepQuality";
 import { dateKey } from "./date";
 import { supabase } from "./supabase";
 import { parseUserProfile } from "./userProfile";
@@ -159,6 +160,11 @@ function normalizeSettings(raw: Partial<Settings> | undefined): Settings {
   const merged = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
   return {
     ...merged,
+    goals: {
+      ...DEFAULT_SETTINGS.goals,
+      ...merged.goals,
+      sleep: normalizeSleepGoal(merged.goals?.sleep),
+    },
     trackingGoals: dedupeTrackingGoals(merged.trackingGoals ?? []),
   };
 }

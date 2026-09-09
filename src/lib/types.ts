@@ -139,7 +139,9 @@ export interface JournalEntry {
   date: string;
   bedtime: string;
   wakeTime: string;
+  /** Legacy / derived hours mapped from quality so older analyses stay numeric. */
   sleepHours: number | null;
+  /** Sleep quality 1–5: berbat → efsane. Older logs may still be 1–10. */
   sleepQuality: number | null;
   sleepNote: string;
   routines: RoutineMetric[];

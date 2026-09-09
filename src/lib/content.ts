@@ -224,7 +224,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: "tr",
   grokApiKey: "",
   grokModel: "grok-4.1-fast",
-  goals: { sleep: 7.5, journalDaysPerWeek: 7, moveDaysPerWeek: 4 },
+  goals: { sleep: 3, journalDaysPerWeek: 7, moveDaysPerWeek: 4 },
   trackingGoals: [],
   experiments: [],
   health: {
