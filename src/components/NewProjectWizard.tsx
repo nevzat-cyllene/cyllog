@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+
 import {
   ArrowLeft,
   ArrowRight,
@@ -12,14 +13,22 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { Project, ProjectCreateMeta, ProjectType, Settings } from "../lib/types";
+
+import type {
+  Project,
+  ProjectCreateMeta,
+  ProjectType,
+  Settings,
+} from "../lib/types";
 import { Button, Card, Field, Input, Modal, Spinner, Textarea } from "./ui";
+
 import {
   parseProjectFromFile,
   parseProjectFromText,
   parseProjectFromVoiceTranscript,
   ProjectRejectedError,
 } from "../lib/projectImport";
+
 import { PROJECT_IMPORT_ACCEPT } from "../lib/extractDocumentText";
 import { hasGrok } from "../lib/ai";
 import { transcribeAudio } from "../lib/speech";
@@ -28,22 +37,43 @@ import { VoiceCapturePanel } from "./VoiceCapturePanel";
 import { PROJECT_TYPE_OPTIONS, TYPE_META } from "../lib/content";
 import { projectGuide } from "../lib/projectGuides";
 import { cn } from "../utils/cn";
+import { useI18n } from "../lib/i18n/I18nContext";
 
 export type WizardMethod = "voice" | "classic" | "file" | "paste";
-
 type Phase = "idle" | "transcribing" | "ai" | "saving";
 
 const METHODS: {
   id: WizardMethod;
-  title: string;
-  desc: string;
+  titleKey: string;
+  descKey: string;
   icon: typeof Mic;
   recommended?: boolean;
 }[] = [
-  { id: "voice", title: "Sesle anlat", desc: "Kayda bas, fikrini anlat — AI taslağı hazırlar", icon: Mic, recommended: true },
-  { id: "classic", title: "Klasik oluştur", desc: "İsim ve tür seç, boş proje aç", icon: FolderPlus },
-  { id: "file", title: "Dosyadan aktar", desc: "PDF veya Word dosyası yükle", icon: Upload },
-  { id: "paste", title: "Metin yapıştır", desc: "Panodan metin + AI analizi", icon: ClipboardPaste },
+  {
+    id: "voice",
+    titleKey: "project.createVoiceTitle",
+    descKey: "project.createVoiceDesc",
+    icon: Mic,
+    recommended: true,
+  },
+  {
+    id: "classic",
+    titleKey: "project.createClassicTitle",
+    descKey: "project.createClassicDesc",
+    icon: FolderPlus,
+  },
+  {
+    id: "file",
+    titleKey: "project.createFileTitle",
+    descKey: "project.createFileDesc",
+    icon: Upload,
+  },
+  {
+    id: "paste",
+    titleKey: "project.createPasteTitle",
+    descKey: "project.createPasteDesc",
+    icon: ClipboardPaste,
+  },
 ];
 
 export function NewProjectWizard({
@@ -55,8 +85,13 @@ export function NewProjectWizard({
   open: boolean;
   onClose: () => void;
   settings: Settings;
-  onCreate: (partial: Partial<Project>, meta?: ProjectCreateMeta) => void | Promise<void>;
+  onCreate: (
+    partial: Partial<Project>,
+    meta?: ProjectCreateMeta
+  ) => void | Promise<void>;
 }) {
+  const { t } = useI18n();
+
   const fileRef = useRef<HTMLInputElement>(null);
   const audioBlobRef = useRef<Blob | null>(null);
 
@@ -89,6 +124,7 @@ export function NewProjectWizard({
     setPhase("idle");
     setHasRecording(false);
     audioBlobRef.current = null;
+
     if (fileRef.current) fileRef.current.value = "";
     if (speech.listening) void speech.stop();
   };
@@ -106,6 +142,7 @@ export function NewProjectWizard({
 
   const pickMethod = (m: WizardMethod) => {
     if (speech.listening) void speech.stop();
+
     setMethod(m);
     setStep("form");
     setError("");
@@ -114,6 +151,7 @@ export function NewProjectWizard({
 
   const goBack = () => {
     if (speech.listening) void speech.stop();
+
     setStep("pick");
     setError("");
     setRejectMessage("");
@@ -121,17 +159,22 @@ export function NewProjectWizard({
 
   const stopAndTranscribe = async () => {
     const blob = await speech.stop();
+
     if (blob && blob.size > 0) {
       audioBlobRef.current = blob;
       setHasRecording(true);
+
       if (!voiceText.trim() || speech.useWhisperLive) {
         setPhase("transcribing");
+
         try {
           const whisperText = await transcribeAudio(blob);
           setVoiceText(whisperText);
         } catch (e) {
           if (!voiceText.trim()) {
-            setError(e instanceof Error ? e.message : "Ses metne çevrilemedi.");
+            setError(
+              e instanceof Error ? e.message : t("project.voiceTranscribeError")
+            );
           }
         } finally {
           setPhase("idle");
@@ -143,25 +186,30 @@ export function NewProjectWizard({
   const toggleVoice = async () => {
     setError("");
     setRejectMessage("");
+
     if (speech.listening) {
       await stopAndTranscribe();
       return;
     }
+
     try {
       await speech.startListening(({ final }) => setVoiceText(final));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Ses kaydı başlatılamadı.");
+      setError(e instanceof Error ? e.message : t("project.voiceStartError"));
     }
   };
 
   const submitClassic = async () => {
     const cleanTitle = title.trim();
+
     if (!cleanTitle) {
-      setError("Proje adı gerekli.");
+      setError(t("project.nameRequired"));
       return;
     }
+
     setLoading(true);
     setPhase("saving");
+
     try {
       await onCreate({
         title: cleanTitle,
@@ -187,6 +235,7 @@ export function NewProjectWizard({
         budgetItems: [],
         notes: "",
       });
+
       reset();
       onClose();
     } finally {
@@ -197,15 +246,22 @@ export function NewProjectWizard({
 
   const submitAi = async () => {
     if (method === "file" && !file) {
-      setError("Lütfen bir dosya seçin.");
+      setError(t("project.selectFile"));
       return;
     }
+
     if (method === "paste" && !pasteText.trim()) {
-      setError("Lütfen proje metnini yapıştırın.");
+      setError(t("project.pasteRequired"));
       return;
     }
-    if (method === "voice" && !voiceText.trim() && !audioBlobRef.current && !speech.listening) {
-      setError("Önce kaydı başlatıp proje fikrini anlatın.");
+
+    if (
+      method === "voice" &&
+      !voiceText.trim() &&
+      !audioBlobRef.current &&
+      !speech.listening
+    ) {
+      setError(t("project.voiceRequired"));
       return;
     }
 
@@ -232,19 +288,25 @@ export function NewProjectWizard({
           voiceText,
           audioBlobRef.current
         );
+
         partial = voiceResult.partial;
         voiceTranscript = voiceResult.transcript;
       } else {
-        throw new Error("Geçersiz yöntem.");
+        throw new Error(t("project.invalidMethod"));
       }
 
       setPhase("saving");
+
       await onCreate(
         partial,
         method === "voice"
-          ? { voiceRecording: audioBlobRef.current, voiceTranscript }
+          ? {
+              voiceRecording: audioBlobRef.current,
+              voiceTranscript,
+            }
           : undefined
       );
+
       reset();
       onClose();
     } catch (e) {
@@ -253,7 +315,7 @@ export function NewProjectWizard({
         setError("");
       } else {
         setRejectMessage("");
-        setError(e instanceof Error ? e.message : "Proje oluşturulamadı.");
+        setError(e instanceof Error ? e.message : t("project.createFailed"));
       }
     } finally {
       setLoading(false);
@@ -267,11 +329,11 @@ export function NewProjectWizard({
 
   const phaseLabel =
     phase === "transcribing"
-      ? "Ses metne çevriliyor…"
+      ? t("project.phaseTranscribing")
       : phase === "ai"
-        ? "AI uzman danışman gibi detaylı proje taslağı hazırlıyor…"
+        ? t("project.phaseAi")
         : phase === "saving"
-          ? "Proje kaydediliyor…"
+          ? t("project.phaseSaving")
           : "";
 
   const canSubmitAi =
@@ -280,6 +342,8 @@ export function NewProjectWizard({
       : method === "paste"
         ? !!pasteText.trim()
         : !!voiceText.trim() || !!audioBlobRef.current || speech.listening;
+
+  const selectedMethod = METHODS.find((m) => m.id === method);
 
   return (
     <Modal
@@ -293,7 +357,11 @@ export function NewProjectWizard({
     >
       <div className="flex h-full min-h-0 flex-col">
         <div className="shrink-0 border-b border-line/50 px-6 pb-4 pt-3 sm:px-7 sm:pt-5">
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line2 sm:hidden" aria-hidden />
+          <div
+            className="mx-auto mb-3 h-1 w-10 rounded-full bg-line2 sm:hidden"
+            aria-hidden
+          />
+
           {step === "form" && (
             <button
               type="button"
@@ -301,20 +369,27 @@ export function NewProjectWizard({
               disabled={busy}
               className="mb-3 flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink"
             >
-              <ArrowLeft size={14} /> Yöntem seç
+              <ArrowLeft size={14} /> {t("project.chooseMethod")}
             </button>
           )}
+
           <div className="flex items-start gap-3 pr-8">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-accent">
               <FolderPlus size={18} />
             </span>
+
             <div className="min-w-0 flex-1">
               <h2 className="text-lg font-semibold leading-snug tracking-tight sm:text-xl">
-                {step === "pick" ? "Nasıl oluşturmak istersin?" : METHODS.find((m) => m.id === method)?.title}
+                {step === "pick"
+                  ? t("project.createTitle")
+                  : selectedMethod
+                    ? t(selectedMethod.titleKey as never)
+                    : ""}
               </h2>
+
               {step === "pick" && (
                 <p className="mt-2 max-w-prose text-[13px] leading-relaxed text-muted sm:text-[14px]">
-                  Sesle anlatabilir, klasik şekilde isim ve tür seçebilir, dosya yükleyebilir veya metin yapıştırabilirsin.
+                  {t("project.createSubtitle")}
                 </p>
               )}
             </div>
@@ -323,20 +398,27 @@ export function NewProjectWizard({
 
         {step === "form" && rejectMessage && (
           <div className="shrink-0 border-b border-line/50 bg-panel/98 px-6 py-3 sm:px-7 sm:py-3.5">
-            <ProjectRejectCard message={rejectMessage} onDismiss={() => setRejectMessage("")} />
+            <ProjectRejectCard
+              message={rejectMessage}
+              onDismiss={() => setRejectMessage("")}
+              t={t}
+            />
           </div>
         )}
 
         <div
           className={cn(
             "min-h-0 flex-1 overscroll-contain px-6 sm:px-7",
-            isVoiceForm ? "flex flex-col overflow-hidden py-2 sm:py-3" : "overflow-y-auto py-4 sm:py-5"
+            isVoiceForm
+              ? "flex flex-col overflow-hidden py-2 sm:py-3"
+              : "overflow-y-auto py-4 sm:py-5"
           )}
         >
-        {step === "pick" ? (
+          {step === "pick" ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {METHODS.map((m) => {
                 const Icon = m.icon;
+
                 return (
                   <button
                     key={m.id}
@@ -346,153 +428,212 @@ export function NewProjectWizard({
                   >
                     {m.recommended && (
                       <span className="absolute right-3 top-3 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">
-                        Önerilen
+                        {t("project.recommended")}
                       </span>
                     )}
+
                     <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-panel text-accent group-hover:bg-accent/10">
                       <Icon size={20} />
                     </span>
-                    <span className="text-[14px] font-semibold text-ink">{m.title}</span>
-                    <span className="mt-1 text-[12px] leading-relaxed text-faint">{m.desc}</span>
+
+                    <span className="text-[14px] font-semibold text-ink">
+                      {t(m.titleKey as never)}
+                    </span>
+
+                    <span className="mt-1 text-[12px] leading-relaxed text-faint">
+                      {t(m.descKey as never)}
+                    </span>
                   </button>
                 );
               })}
             </div>
-        ) : method === "voice" ? (
-          <VoiceCapturePanel
-            fillHeight
-            hero
-            layout="create"
-            voiceText={voiceText}
-            onVoiceTextChange={setVoiceText}
-            speech={speech}
-            onToggleVoice={toggleVoice}
-            busy={busy}
-            hasRecording={hasRecording}
-            intro="Kayıt proje eklerine saklanır; AI türü ve bölümleri doldurur."
-          />
-        ) : method === "classic" ? (
-          <>
-            <p className="mb-4 text-[13px] leading-relaxed text-faint">
-              Proje adını ve türünü seç. Devam edince boş proje sunum ekranı açılır.
-            </p>
-            <Card className="p-5 sm:p-6">
-              <div className="grid gap-4 lg:grid-cols-2">
-                <Field label="Proje adı">
-                  <Input
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && title.trim() && void submitClassic()}
-                    placeholder="Projeniz için bir isim yazınız"
-                    disabled={busy}
-                  />
-                </Field>
-                <Field label="Proje türü">
-                  <ProjectTypeDropdown value={type} onChange={setType} />
-                </Field>
-              </div>
-              {guide && (
-                <div className="mt-5 rounded-2xl border border-line bg-canvas2/45 p-4">
-                  <div className="text-[12px] font-semibold uppercase tracking-wide text-faint">Seçilen yapı</div>
-                  <div className="mt-1 text-sm font-medium text-ink">{TYPE_META[type]}</div>
-                  <p className="mt-2 text-[13px] leading-relaxed text-muted">{guide.intro}</p>
+          ) : method === "voice" ? (
+            <VoiceCapturePanel
+              fillHeight
+              hero
+              layout="create"
+              voiceText={voiceText}
+              onVoiceTextChange={setVoiceText}
+              speech={speech}
+              onToggleVoice={toggleVoice}
+              busy={busy}
+              hasRecording={hasRecording}
+              intro={t("project.voiceIntro")}
+            />
+          ) : method === "classic" ? (
+            <>
+              <p className="mb-4 text-[13px] leading-relaxed text-faint">
+                {t("project.classicIntro")}
+              </p>
+
+              <Card className="p-5 sm:p-6">
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <Field label={t("project.nameLabel")}>
+                    <Input
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      onKeyDown={(e) =>
+                        e.key === "Enter" &&
+                        title.trim() &&
+                        void submitClassic()
+                      }
+                      placeholder={t("project.namePlaceholder")}
+                      disabled={busy}
+                    />
+                  </Field>
+
+                  <Field label={t("project.typeLabel")}>
+                    <ProjectTypeDropdown
+                      value={type}
+                      onChange={setType}
+                      t={t}
+                    />
+                  </Field>
                 </div>
-              )}
-            </Card>
-          </>
-        ) : method === "file" ? (
-          <>
-            <p className="mb-4 text-[13px] leading-relaxed text-faint">
-              PDF veya Word dosyasından AI ile proje taslağı oluşturun.
-            </p>
-            <Field label="Proje dosyası" hint="PDF, Word (.docx), .txt, .md">
-              <div
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setFile(e.dataTransfer.files?.[0] ?? null);
-                  setError("");
-                  setRejectMessage("");
-                }}
-                className={cn(
-                  "flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-canvas2/40 px-4 py-8 text-center",
-                  busy && "pointer-events-none opacity-60"
+
+                {guide && (
+                  <div className="mt-5 rounded-2xl border border-line bg-canvas2/45 p-4">
+                    <div className="text-[12px] font-semibold uppercase tracking-wide text-faint">
+                      {t("project.selectedStructure")}
+                    </div>
+
+                    <div className="mt-1 text-sm font-medium text-ink">
+                      {TYPE_META[type]}
+                    </div>
+
+                    <p className="mt-2 text-[13px] leading-relaxed text-muted">
+                      {guide.intro}
+                    </p>
+                  </div>
                 )}
+              </Card>
+            </>
+          ) : method === "file" ? (
+            <>
+              <p className="mb-4 text-[13px] leading-relaxed text-faint">
+                {t("project.fileIntro")}
+              </p>
+
+              <Field
+                label={t("project.fileLabel")}
+                hint={t("project.fileHint")}
               >
-                <Upload size={28} className="mb-3 text-accent" />
-                <p className="text-[13px] font-medium text-ink">Dosyayı sürükleyin veya seçin</p>
-                <Button
-                  variant="soft"
-                  size="md"
-                  className="mt-4"
-                  onClick={() => fileRef.current?.click()}
-                  disabled={busy}
-                >
-                  <FileText size={15} /> Dosya seç
-                </Button>
-                {file && (
-                  <p className="mt-3 max-w-full truncate text-[12px] text-muted">
-                    Seçili: <span className="font-medium text-ink">{file.name}</span>
-                  </p>
-                )}
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept={PROJECT_IMPORT_ACCEPT}
-                  className="hidden"
-                  onChange={(e) => {
-                    setFile(e.target.files?.[0] ?? null);
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setFile(e.dataTransfer.files?.[0] ?? null);
                     setError("");
                     setRejectMessage("");
                   }}
-                />
-              </div>
-            </Field>
-          </>
-        ) : method === "paste" ? (
-          <>
-            <p className="mb-4 text-[13px] leading-relaxed text-faint">
-              Word, Notion veya e-postadan kopyaladığın metni yapıştır — AI proje alanlarına ayırır.
-            </p>
-            <Field label="Proje metni">
-              <Textarea
-                value={pasteText}
-                onChange={(e) => setPasteText(e.target.value)}
-                rows={12}
-                placeholder="Proje başlığı&#10;&#10;Amaç ve vizyon…&#10;Hedef kitle…&#10;Bütçe…"
-                className="min-h-[200px] text-[13px] leading-relaxed"
-                disabled={busy}
-              />
-            </Field>
-          </>
-        ) : null}
+                  className={cn(
+                    "flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-canvas2/40 px-4 py-8 text-center",
+                    busy && "pointer-events-none opacity-60"
+                  )}
+                >
+                  <Upload size={28} className="mb-3 text-accent" />
 
-        {phaseLabel && (
-          <p className="mt-3 flex items-center gap-2 text-[12px] text-accent">
-            <Spinner /> {phaseLabel}
-          </p>
-        )}
-        {displayError && !rejectMessage && (
-          <p className="mt-3 text-[13px] leading-relaxed text-accent2">{displayError}</p>
-        )}
+                  <p className="text-[13px] font-medium text-ink">
+                    {t("project.fileDrop")}
+                  </p>
+
+                  <Button
+                    variant="soft"
+                    size="md"
+                    className="mt-4"
+                    onClick={() => fileRef.current?.click()}
+                    disabled={busy}
+                  >
+                    <FileText size={15} /> {t("project.chooseFile")}
+                  </Button>
+
+                  {file && (
+                    <p className="mt-3 max-w-full truncate text-[12px] text-muted">
+                      {t("project.selectedFile")}:{" "}
+                      <span className="font-medium text-ink">{file.name}</span>
+                    </p>
+                  )}
+
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept={PROJECT_IMPORT_ACCEPT}
+                    className="hidden"
+                    onChange={(e) => {
+                      setFile(e.target.files?.[0] ?? null);
+                      setError("");
+                      setRejectMessage("");
+                    }}
+                  />
+                </div>
+              </Field>
+            </>
+          ) : method === "paste" ? (
+            <>
+              <p className="mb-4 text-[13px] leading-relaxed text-faint">
+                {t("project.pasteIntro")}
+              </p>
+
+              <Field label={t("project.textLabel")}>
+                <Textarea
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                  rows={12}
+                  placeholder={t("project.textPlaceholder")}
+                  className="min-h-[200px] text-[13px] leading-relaxed"
+                  disabled={busy}
+                />
+              </Field>
+            </>
+          ) : null}
+
+          {phaseLabel && (
+            <p className="mt-3 flex items-center gap-2 text-[12px] text-accent">
+              <Spinner /> {phaseLabel}
+            </p>
+          )}
+
+          {displayError && !rejectMessage && (
+            <p className="mt-3 text-[13px] leading-relaxed text-accent2">
+              {displayError}
+            </p>
+          )}
         </div>
 
         {step === "form" && (
           <div className="shrink-0 border-t border-line/80 bg-panel px-6 py-3.5 shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-7 sm:py-4">
             <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" size="md" onClick={close} disabled={busy}>
-              Vazgeç
-            </Button>
-            {method === "classic" ? (
-              <Button variant="primary" size="md" onClick={() => void submitClassic()} disabled={busy || !title.trim()}>
-                <ArrowRight size={15} /> Devam et
+              <Button variant="ghost" size="md" onClick={close} disabled={busy}>
+                {t("common.cancel")}
               </Button>
-            ) : (
-              <Button variant="primary" size="md" onClick={() => void submitAi()} disabled={busy || !canSubmitAi}>
-                {busy ? <Spinner /> : hasGrok(settings) ? <Sparkles size={15} /> : <FolderPlus size={15} />}
-                {busy ? "Hazırlanıyor…" : "Projeyi oluştur"}
-              </Button>
-            )}
+
+              {method === "classic" ? (
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => void submitClassic()}
+                  disabled={busy || !title.trim()}
+                >
+                  <ArrowRight size={15} /> {t("project.continue")}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => void submitAi()}
+                  disabled={busy || !canSubmitAi}
+                >
+                  {busy ? (
+                    <Spinner />
+                  ) : hasGrok(settings) ? (
+                    <Sparkles size={15} />
+                  ) : (
+                    <FolderPlus size={15} />
+                  )}
+
+                  {busy ? t("project.preparing") : t("project.createButton")}
+                </Button>
+              )}
             </div>
           </div>
         )}
@@ -500,9 +641,9 @@ export function NewProjectWizard({
         {step === "pick" && (
           <div className="shrink-0 border-t border-line/80 bg-panel px-6 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] shadow-[0_-14px_40px_-12px_rgba(2,8,23,.5)] sm:px-7 sm:py-4">
             <div className="flex justify-end">
-            <Button variant="ghost" size="md" onClick={close}>
-              Vazgeç
-            </Button>
+              <Button variant="ghost" size="md" onClick={close}>
+                {t("common.cancel")}
+              </Button>
             </div>
           </div>
         )}
@@ -515,10 +656,12 @@ function ProjectRejectCard({
   message,
   className,
   onDismiss,
+  t,
 }: {
   message: string;
   className?: string;
   onDismiss?: () => void;
+  t: (key: never, params?: Record<string, string | number>) => string;
 }) {
   return (
     <div
@@ -529,33 +672,48 @@ function ProjectRejectCard({
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500/70 via-rose-400/60 to-amber-400/50" />
       <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-violet-500/[0.06] blur-2xl" />
+
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
           className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-lg text-faint transition-colors hover:bg-canvas2 hover:text-ink"
-          aria-label="Uyarıyı kapat"
+          aria-label={t("project.closeWarning" as never)}
         >
           <X size={16} />
         </button>
       )}
+
       <div className="relative flex items-start gap-4 pr-8">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line bg-canvas2 text-[15px] font-semibold text-violet-300">
           ✦
         </span>
+
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">Cyllog değerlendirmesi</p>
-          <p className="mt-1 text-[15px] font-semibold tracking-tight text-ink">Bu fikir henüz proje dosyasına girmedi</p>
-          <p className="mt-2.5 text-[14px] leading-[1.68] text-muted sm:text-[15px] sm:leading-[1.72]">{message}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-faint">
+            {t("project.rejectionLabel" as never)}
+          </p>
+
+          <p className="mt-1 text-[15px] font-semibold tracking-tight text-ink">
+            {t("project.rejectionTitle" as never)}
+          </p>
+
+          <p className="mt-2.5 text-[14px] leading-[1.68] text-muted sm:text-[15px] sm:leading-[1.72]">
+            {message}
+          </p>
+
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <p className="text-[12px] leading-relaxed text-faint">Somut bir problem ve net bir hedefle yeniden deneyebilirsin.</p>
+            <p className="text-[12px] leading-relaxed text-faint">
+              {t("project.rejectionHint" as never)}
+            </p>
+
             {onDismiss && (
               <button
                 type="button"
                 onClick={onDismiss}
                 className="text-[12px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
               >
-                Kapat
+                {t("common.close" as never)}
               </button>
             )}
           </div>
@@ -568,9 +726,11 @@ function ProjectRejectCard({
 function ProjectTypeDropdown({
   value,
   onChange,
+  t,
 }: {
   value: ProjectType;
   onChange: (value: ProjectType) => void;
+  t: (key: never, params?: Record<string, string | number>) => string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -579,6 +739,7 @@ function ProjectTypeDropdown({
     const onDown = (event: MouseEvent) => {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     };
+
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, []);
@@ -591,8 +752,15 @@ function ProjectTypeDropdown({
         className="flex h-11 w-full items-center justify-between rounded-xl border border-line bg-canvas2/90 px-3.5 text-left text-sm text-ink transition-all hover:border-accent/30 focus:border-accent/60 focus:ring-2 focus:ring-accent/15"
       >
         <span>{TYPE_META[value]}</span>
-        <ChevronDown size={16} className={cn("text-faint transition-transform", open && "rotate-180")} />
+        <ChevronDown
+          size={16}
+          className={cn(
+            "text-faint transition-transform",
+            open && "rotate-180"
+          )}
+        />
       </button>
+
       {open && (
         <div className="absolute left-0 right-0 top-12 z-[110] max-h-[240px] overflow-y-auto rounded-2xl border border-line bg-panel p-1.5 shadow-[0_24px_80px_-34px_rgba(2,8,23,.65)]">
           {PROJECT_TYPE_OPTIONS.map((item) => (
@@ -605,7 +773,9 @@ function ProjectTypeDropdown({
               }}
               className={cn(
                 "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition-colors",
-                item === value ? "bg-accent/10 text-ink" : "text-muted hover:bg-panel2 hover:text-ink"
+                item === value
+                  ? "bg-accent/10 text-ink"
+                  : "text-muted hover:bg-panel2 hover:text-ink"
               )}
             >
               <span>{TYPE_META[item]}</span>
