@@ -49,6 +49,9 @@ export interface AIResult {
 }
 
 const ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+// Groq retired the old Llama model IDs for free/developer usage. Keep this
+// configurable so a future model migration only needs an environment change.
+const GROQ_MODEL = import.meta.env.VITE_GROQ_MODEL || "openai/gpt-oss-20b";
 
 export function hasGrok(_settings: Settings): boolean {
   return Boolean(import.meta.env.VITE_GROQ_API_KEY);
@@ -170,7 +173,7 @@ export async function askGrok(
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: "llama-3.3-70b-versatile",
+      model: GROQ_MODEL,
       temperature: opts?.temperature ?? 0.35,
       max_tokens: opts?.maxTokens ?? 900,
       messages: [{ role: "system", content: system }, ...messages],
@@ -178,7 +181,14 @@ export async function askGrok(
   });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
-    throw new Error(`Grok hatası (${res.status}): ${t.slice(0, 160)}`);
+    let detail = t.slice(0, 240);
+    try {
+      const parsed = JSON.parse(t) as { error?: { message?: string } };
+      detail = parsed.error?.message || detail;
+    } catch {
+      // Keep the raw response when Groq does not return JSON.
+    }
+    throw new Error(`Groq hatası (${res.status}): ${detail}`);
   }
   const json = await res.json();
   const text = json?.choices?.[0]?.message?.content;

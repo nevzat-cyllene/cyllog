@@ -70,7 +70,7 @@ export function buildCyllogSelfProjectPartial(): Partial<Project> {
         { id: "custom_flow", label: "Sistem akışı" },
         { id: "custom_priority", label: "İlk doğrulama" },
       ],
-      tech: "React 19, Vite 7, Tailwind 4, TypeScript, Recharts, Supabase, Groq llama-3.3-70b, PWA.",
+      tech: "React 19, Vite 7, Tailwind 4, TypeScript, Recharts, Supabase, Groq GPT-OSS 20B, PWA.",
       "market-size":
         "Wellness kalabalık; Cyllog 'yapılandırılmış günlük + rutin + çıktı izi + proje' birleşiminde duruyor.",
       alternatives: "Day One, Stoic, Notion şablonları, Excel, Apple Health + manuel not.",
