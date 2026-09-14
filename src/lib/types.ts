@@ -124,6 +124,8 @@ export interface RoutineMetric {
 export interface CheckInMetrics {
   mood: number | null;
   energy: number | null;
+  /** Morning alertness, separate from last night's sleep quality. */
+  alertness?: number | null;
   focus?: number | null;
   completedAt?: string | null;
 }

@@ -477,7 +477,7 @@ function buildPortableMarkdown(data: ReturnType<typeof useData>["data"]): string
   for (const e of data.journal.sort((a, b) => a.date.localeCompare(b.date))) {
     lines.push(`### ${e.date}`);
     lines.push(`- Uyku: ${e.sleepHours ?? "?"} saat | Kalite: ${e.sleepQuality ?? "?"}/10`);
-    lines.push(`- Sabah: mood ${e.checkIns?.morning?.mood ?? "?"}/5 | enerji ${e.checkIns?.morning?.energy ?? "?"}/5`);
+    lines.push(`- Sabah: mood ${e.checkIns?.morning?.mood ?? "?"}/5 | enerji ${e.checkIns?.morning?.energy ?? "?"}/5 | uyanıklık ${e.checkIns?.morning?.alertness ?? "?"}/5`);
     lines.push(`- Akşam: mood ${e.checkIns?.evening?.mood ?? e.mood ?? "?"}/5 | enerji ${e.checkIns?.evening?.energy ?? e.energy ?? "?"}/5 | odak ${e.checkIns?.evening?.focus ?? e.focus ?? "?"}/5`);
     const routineLines = e.routines
       .filter((r) => r.value != null)

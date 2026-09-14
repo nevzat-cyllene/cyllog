@@ -60,7 +60,7 @@ function clearJournalDraft(entryId: string) {
   }
 }
 
-function useScale(prefix: "mood" | "energy" | "focus") {
+function useScale(prefix: "mood" | "energy" | "focus" | "alertness") {
   const { t } = useI18n();
   const mood = [
     { value: 1, emoji: "🫥", label: t("scale.mood1") },
@@ -83,8 +83,16 @@ function useScale(prefix: "mood" | "energy" | "focus") {
     { value: 4, emoji: "🎯", label: t("scale.focus4") },
     { value: 5, emoji: "🧲", label: t("scale.focus5") },
   ];
+  const alertness = [
+    { value: 1, emoji: "🥱", label: t("scale.alertness1") },
+    { value: 2, emoji: "😴", label: t("scale.alertness2") },
+    { value: 3, emoji: "🌤️", label: t("scale.alertness3") },
+    { value: 4, emoji: "👀", label: t("scale.alertness4") },
+    { value: 5, emoji: "☀️", label: t("scale.alertness5") },
+  ];
   if (prefix === "mood") return mood;
   if (prefix === "energy") return energy;
+  if (prefix === "alertness") return alertness;
   return focus;
 }
 
@@ -334,6 +342,7 @@ export function JournalEditor({
   const moodScale = useScale("mood");
   const energyScale = useScale("energy");
   const focusScale = useScale("focus");
+  const alertnessScale = useScale("alertness");
   const [draft, setDraft] = useState<JournalEntry | null>(entry);
   const [presetToAdd, setPresetToAdd] = useState("");
   const [customRoutine, setCustomRoutine] = useState("");
@@ -467,7 +476,7 @@ export function JournalEditor({
   const morning = getMorningMetrics(draft);
   const evening = getEveningMetrics(draft);
 
-  const patchSlot = (slot: "morning" | "evening", patch: { mood?: number; energy?: number; focus?: number }) => {
+  const patchSlot = (slot: "morning" | "evening", patch: { mood?: number; energy?: number; alertness?: number; focus?: number }) => {
     setDraft((d) => (d ? patchCheckIn(d, slot, patch) : d));
   };
 
@@ -552,6 +561,14 @@ export function JournalEditor({
                 scale={energyScale}
                 value={morning.energy}
                 onChange={(v) => patchSlot("morning", { energy: v })}
+              />
+            </div>
+            <div>
+              <p className="mb-2 text-[13px] text-muted">{t("journal.alertness")}</p>
+              <ScalePicker
+                scale={alertnessScale}
+                value={morning.alertness ?? null}
+                onChange={(v) => patchSlot("morning", { alertness: v })}
               />
             </div>
           </div>

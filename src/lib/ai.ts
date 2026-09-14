@@ -75,6 +75,7 @@ function compactJournal(entries: JournalEntry[]): string {
         `kalite=${e.sleepQuality ?? "?"}/10`,
         `sabah_mood=${morning.mood ?? "?"}/5`,
         `sabah_enerji=${morning.energy ?? "?"}/5`,
+        `sabah_uyanıklık=${morning.alertness ?? "?"}/5`,
         `aksam_mood=${evening.mood ?? "?"}/5`,
         `aksam_enerji=${evening.energy ?? "?"}/5`,
         `aksam_odak=${evening.focus ?? "?"}/5`,

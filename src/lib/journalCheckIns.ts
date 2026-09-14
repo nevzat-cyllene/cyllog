@@ -2,7 +2,7 @@ import type { CheckInMetrics, JournalCheckIns, JournalEntry } from "./types";
 
 export type CheckInSlot = "morning" | "evening" | "midday";
 
-const EMPTY_METRICS: CheckInMetrics = { mood: null, energy: null, focus: null };
+const EMPTY_METRICS: CheckInMetrics = { mood: null, energy: null, alertness: null, focus: null };
 
 export function emptyCheckInMetrics(): CheckInMetrics {
   return { ...EMPTY_METRICS };
@@ -19,6 +19,7 @@ export function normalizeCheckIns(raw: Partial<JournalEntry>): JournalCheckIns {
   const legacyEvening: CheckInMetrics = {
     mood: raw.mood ?? null,
     energy: raw.energy ?? null,
+    alertness: null,
     focus: raw.focus ?? null,
     completedAt: null,
   };
@@ -30,6 +31,7 @@ export function normalizeCheckIns(raw: Partial<JournalEntry>): JournalCheckIns {
     checkIns.evening = {
       mood: checkIns.evening.mood ?? legacyEvening.mood,
       energy: checkIns.evening.energy ?? legacyEvening.energy,
+      alertness: checkIns.evening.alertness ?? legacyEvening.alertness,
       focus: checkIns.evening.focus ?? legacyEvening.focus,
       completedAt: checkIns.evening.completedAt ?? null,
     };
@@ -74,7 +76,7 @@ export function getMiddayMetrics(entry: JournalEntry): CheckInMetrics {
 }
 
 export function hasMorningData(m: CheckInMetrics): boolean {
-  return m.mood != null || m.energy != null;
+  return m.mood != null || m.energy != null || m.alertness != null;
 }
 
 export function hasEveningData(m: CheckInMetrics): boolean {
@@ -123,7 +125,7 @@ export function patchCheckIn(
 
   const updated: JournalCheckIns = { ...checkIns };
   if (hasData) {
-    if (!next.completedAt && (patch.mood != null || patch.energy != null || patch.focus != null)) {
+    if (!next.completedAt && (patch.mood != null || patch.energy != null || patch.alertness != null || patch.focus != null)) {
       next.completedAt = new Date().toISOString();
     }
     updated[slot] = next;
