@@ -1,4 +1,4 @@
-# Cyllog (Sylog)
+# Cyllog
 
 Web application for daily logging, structured self-evaluation, and pattern tracking across routines and projects.
 
